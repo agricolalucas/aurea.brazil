@@ -352,6 +352,12 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </style>
 <style id="aesTraderReconciledRows">#aesTraderRows tr.aes-trade-reconciled>td{background:#dff4e9!important}#aesTraderRows tr.aes-trade-reconciled>td:nth-child(8){color:#197a50}</style>
 <link rel="stylesheet" href="css/freight-trade.css?v=20261024-1">
+
+<style id="contracts-list-columns-20261129">
+/* Keep internal cell positions used by operational screens. */
+#contractsTable>thead>tr>th:nth-child(2),
+#contractsTable>tbody>tr>td:nth-child(2){display:none!important}
+</style>
 </head>
 <body><datalist id="aesCarrierList"></datalist><datalist id="aesBookingAgentList"></datalist><datalist id="aesBookingResponsibleList"></datalist>
 <div class="app">
@@ -556,7 +562,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="pagehead contract-list-title"><h3>Lista de Contratos</h3><div class="sub"><span id="contractCount">6</span> contratos encontrados</div></div>
     <div class="tablewrap">
       <table id="contractsTable">
-        <thead><tr><th>Number</th><th>Contract</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Cntrs Amount</th><th>Incoterm</th><th>Quantity ton</th><th>Product</th><th>Unit Price</th><th>Unit Commission</th><th>Current Balance</th><th>Shipping Forecast - Initial Date</th><th>Shipping Forecast - Final Date</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Number</th><th hidden aria-hidden="true">Contract</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Cntrs Amount</th><th data-no-translate="true">Incoterm</th><th>Quantity ton</th><th>Product</th><th>Unit Price</th><th>Unit Commission</th><th>Current Balance</th><th>Shipping Forecast - Initial Date</th><th>Shipping Forecast - Final Date</th><th>Ação</th></tr></thead>
         <tbody>
           <tr data-date="2026-09-02" data-exporter="Aurea Export" data-importer="Global Agro Foods" data-product="Sesame Seeds"><td>EX-1026</td><td>CT-2026-1026</td><td>Global Agro Foods</td><td>Aurea Export</td><td>25 kg bags</td><td>40' HC</td><td>10</td><td>—</td><td>540</td><td>Sesame Seeds</td><td>USD 1,120/MT</td><td>USD 15/MT</td><td>USD 483,840</td><td>01/10/2026</td><td>15/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1026')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1026')">Excluir</button></td></tr>
           <tr data-date="2026-09-05" data-exporter="Aurea Export" data-importer="Nile Trading" data-product="Kidney Beans"><td>EX-1031</td><td>CT-2026-1031</td><td>Nile Trading</td><td>Aurea Export</td><td>25 kg bags</td><td>20' GP</td><td>8</td><td>—</td><td>240.5</td><td>Kidney Beans</td><td>USD 920/MT</td><td>USD 12/MT</td><td>USD 176,064</td><td>10/10/2026</td><td>31/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1031')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1031')">Excluir</button></td></tr>
