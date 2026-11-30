@@ -562,14 +562,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="pagehead contract-list-title"><h3>Lista de Contratos</h3><div class="sub"><span id="contractCount">6</span> contratos encontrados</div></div>
     <div class="tablewrap">
       <table id="contractsTable">
-        <thead><tr><th>Number</th><th hidden aria-hidden="true">Contract</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Cntrs Amount</th><th data-no-translate="true">Incoterm</th><th>Quantity ton</th><th>Product</th><th>Unit Price</th><th>Unit Commission</th><th>Current Balance</th><th>Shipping Forecast - Initial Date</th><th>Shipping Forecast - Final Date</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Number</th><th hidden aria-hidden="true">Contract</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Cntrs Amount</th><th data-no-translate="true">Incoterm</th><th>Quantity ton</th><th>Product</th><th scope="col"><span>Preço</span><br><span data-no-translate>unit./MT</span></th><th>Unit Commission</th><th scope="col" data-no-translate>Advance<br>Value</th><th>Shipping Forecast - Initial Date</th><th>Shipping Forecast - Final Date</th><th>Ação</th></tr></thead>
         <tbody>
-          <tr data-date="2026-09-02" data-exporter="Aurea Export" data-importer="Global Agro Foods" data-product="Sesame Seeds"><td>EX-1026</td><td>CT-2026-1026</td><td>Global Agro Foods</td><td>Aurea Export</td><td>25 kg bags</td><td>40' HC</td><td>10</td><td>—</td><td>540</td><td>Sesame Seeds</td><td>USD 1,120/MT</td><td>USD 15/MT</td><td>USD 483,840</td><td>01/10/2026</td><td>15/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1026')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1026')">Excluir</button></td></tr>
-          <tr data-date="2026-09-05" data-exporter="Aurea Export" data-importer="Nile Trading" data-product="Kidney Beans"><td>EX-1031</td><td>CT-2026-1031</td><td>Nile Trading</td><td>Aurea Export</td><td>25 kg bags</td><td>20' GP</td><td>8</td><td>—</td><td>240.5</td><td>Kidney Beans</td><td>USD 920/MT</td><td>USD 12/MT</td><td>USD 176,064</td><td>10/10/2026</td><td>31/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1031')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1031')">Excluir</button></td></tr>
-          <tr data-date="2026-08-28" data-exporter="Aurea Agrobusiness" data-importer="Asia Foods" data-product="Green Mung Beans"><td>EX-1028</td><td>CT-2026-1028</td><td>Asia Foods</td><td>Aurea Agrobusiness</td><td>30 kg bags</td><td>20' GP</td><td>12</td><td>—</td><td>240</td><td>Green Mung Beans</td><td>USD 920/MT</td><td>USD 10/MT</td><td>USD 198,720</td><td>01/10/2026</td><td>20/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1028')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1028')">Excluir</button></td></tr>
-          <tr data-date="2026-08-20" data-exporter="Popcorn Cereais" data-importer="Anatolia Import" data-product="Popcorn"><td>EX-1019</td><td>CT-2026-1019</td><td>Anatolia Import</td><td>Popcorn Cereais</td><td>25 kg bags</td><td>40' HC</td><td>6</td><td>—</td><td>150</td><td>Popcorn</td><td>USD 760/MT</td><td>USD 8/MT</td><td>USD 102,600</td><td>10/09/2026</td><td>25/09/2026</td><td><button class="btn" onclick="showContractForm('EX-1019')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1019')">Excluir</button></td></tr>
-          <tr data-date="2026-08-15" data-exporter="Aurea Export" data-importer="Global Agro Foods" data-product="Sesame Seeds"><td>EX-1015</td><td>CT-2026-1015</td><td>Global Agro Foods</td><td>Aurea Export</td><td>50 kg bags</td><td>40' HC</td><td>7</td><td>—</td><td>210</td><td>Sesame Seeds</td><td>USD 1,100/MT</td><td>USD 14/MT</td><td>USD 221,760</td><td>01/09/2026</td><td>15/09/2026</td><td><button class="btn" onclick="showContractForm('EX-1015')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1015')">Excluir</button></td></tr>
-          <tr data-date="2026-07-30" data-exporter="Aurea Agrobusiness" data-importer="Nile Trading" data-product="Kidney Beans"><td>EX-1008</td><td>CT-2026-1008</td><td>Nile Trading</td><td>Aurea Agrobusiness</td><td>25 kg bags</td><td>20' GP</td><td>10</td><td>—</td><td>250</td><td>Kidney Beans</td><td>USD 910/MT</td><td>USD 11/MT</td><td>USD 137,500</td><td>01/08/2026</td><td>15/08/2026</td><td><button class="btn" onclick="showContractForm('EX-1008')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1008')">Excluir</button></td></tr>
+          <tr data-date="2026-09-02" data-exporter="Aurea Export" data-importer="Global Agro Foods" data-product="Sesame Seeds"><td>EX-1026</td><td>CT-2026-1026</td><td>Global Agro Foods</td><td>Aurea Export</td><td>25 kg bags</td><td>40' HC</td><td>10</td><td>—</td><td>540</td><td>Sesame Seeds</td><td>USD 1,120</td><td>USD 15/MT</td><td>—</td><td>01/10/2026</td><td>15/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1026')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1026')">Excluir</button></td></tr>
+          <tr data-date="2026-09-05" data-exporter="Aurea Export" data-importer="Nile Trading" data-product="Kidney Beans"><td>EX-1031</td><td>CT-2026-1031</td><td>Nile Trading</td><td>Aurea Export</td><td>25 kg bags</td><td>20' GP</td><td>8</td><td>—</td><td>240.5</td><td>Kidney Beans</td><td>USD 920</td><td>USD 12/MT</td><td>—</td><td>10/10/2026</td><td>31/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1031')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1031')">Excluir</button></td></tr>
+          <tr data-date="2026-08-28" data-exporter="Aurea Agrobusiness" data-importer="Asia Foods" data-product="Green Mung Beans"><td>EX-1028</td><td>CT-2026-1028</td><td>Asia Foods</td><td>Aurea Agrobusiness</td><td>30 kg bags</td><td>20' GP</td><td>12</td><td>—</td><td>240</td><td>Green Mung Beans</td><td>USD 920</td><td>USD 10/MT</td><td>—</td><td>01/10/2026</td><td>20/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1028')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1028')">Excluir</button></td></tr>
+          <tr data-date="2026-08-20" data-exporter="Popcorn Cereais" data-importer="Anatolia Import" data-product="Popcorn"><td>EX-1019</td><td>CT-2026-1019</td><td>Anatolia Import</td><td>Popcorn Cereais</td><td>25 kg bags</td><td>40' HC</td><td>6</td><td>—</td><td>150</td><td>Popcorn</td><td>USD 760</td><td>USD 8/MT</td><td>—</td><td>10/09/2026</td><td>25/09/2026</td><td><button class="btn" onclick="showContractForm('EX-1019')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1019')">Excluir</button></td></tr>
+          <tr data-date="2026-08-15" data-exporter="Aurea Export" data-importer="Global Agro Foods" data-product="Sesame Seeds"><td>EX-1015</td><td>CT-2026-1015</td><td>Global Agro Foods</td><td>Aurea Export</td><td>50 kg bags</td><td>40' HC</td><td>7</td><td>—</td><td>210</td><td>Sesame Seeds</td><td>USD 1,100</td><td>USD 14/MT</td><td>—</td><td>01/09/2026</td><td>15/09/2026</td><td><button class="btn" onclick="showContractForm('EX-1015')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1015')">Excluir</button></td></tr>
+          <tr data-date="2026-07-30" data-exporter="Aurea Agrobusiness" data-importer="Nile Trading" data-product="Kidney Beans"><td>EX-1008</td><td>CT-2026-1008</td><td>Nile Trading</td><td>Aurea Agrobusiness</td><td>25 kg bags</td><td>20' GP</td><td>10</td><td>—</td><td>250</td><td>Kidney Beans</td><td>USD 910</td><td>USD 11/MT</td><td>—</td><td>01/08/2026</td><td>15/08/2026</td><td><button class="btn" onclick="showContractForm('EX-1008')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1008')">Excluir</button></td></tr>
         </tbody>
       </table>
     </div>
@@ -1407,59 +1407,74 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </div>
 
 <div id="bookingPendencyDetail" class="card" style="display:none">
-  <div class="pagehead"><div><h3 style="margin:0">Pendências do Booking — <span id="bpOrder">-</span></h3><div class="sub">Controle documental e comercial antes da liberação do Booking.</div></div><button class="btn" onclick="document.getElementById('bookingPendencyDetail').style.display='none'">Fechar</button></div>
-
-  <div class="card" style="box-shadow:none">
-        <h3>Assinatura / Emissão</h3>
-        <div class="grid3">
-          <div><label>Assinatura Exportador</label><input type="file"></div>
-          <div><label>Assinatura Importador</label><input type="file"></div>
-          <div><label>Situação do Contrato</label><select><option>Draft</option><option>Waiting Signature</option><option>Signed</option><option>Cancelled</option></select></div>
-        </div>
+  <div class="pagehead">
+    <h3 id="bpHeading">Pendências do Booking — <span id="bpOrder">-</span></h3>
+    <button class="btn" type="button" onclick="closeBookingPendencyDetail()">Fechar</button>
   </div>
-
-  <div class="card" style="box-shadow:none">
-    <div class="pagehead"><div><h3 style="margin:0">1. Import Permit</h3><div class="sub">Documento enviado pelo importador.</div></div><span id="importPermitBadge" class="badge bad">Pending</span></div>
-    <div class="grid3">
-      <div><label>Import Permit é obrigatório?</label><select id="importPermitRequired" onchange="updateImportPermitRequirement()"><option value="yes">Sim — Obrigatório</option><option value="no">Não — Desobrigado</option></select></div>
-      <div><label>Número do Import Permit</label><input id="importPermitNumber" placeholder="Informar número do Import Permit"></div>
-      <div><label>Arquivo Import Permit (PDF / JPG)</label><input id="importPermitFile" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" onchange="updateImportPermitStatus()"></div>
-      <div class="wide"><label>Anotações / Justificativa de Desobrigação</label><textarea id="importPermitNotes" placeholder="Quando não houver necessidade de Import Permit, informar aqui o motivo / legislação / orientação do importador."></textarea></div>
-    </div>
+  <div class="tablewrap bp-sheet-wrap" role="region" aria-labelledby="bpHeading" tabindex="0">
+    <table class="bp-sheet" aria-labelledby="bpHeading">
+      <colgroup><col class="bp-item-col"><col class="bp-status-col"><col class="bp-data-col"><col class="bp-files-col"><col></colgroup>
+      <thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Condição e dados</th><th scope="col">Anexos</th><th scope="col">Observações</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">Assinatura / Emissão</th>
+          <td><label class="bp-sr-only" for="bpContractStatus">Situação do Contrato</label><select id="bpContractStatus"><option>Draft</option><option>Waiting Signature</option><option>Signed</option><option>Cancelled</option></select></td>
+          <td class="bp-empty">—</td>
+          <td><div class="bp-fields">
+            <div><label for="bpExporterSignature">Assinatura Exportador</label><input class="bp-sr-only" id="bpExporterSignature" type="file" accept=".pdf,.jpg,.jpeg,.png"><label class="bp-file-button" for="bpExporterSignature">Anexar</label><div class="bp-file-preview"></div></div>
+            <div><label for="bpImporterSignature">Assinatura Importador</label><input class="bp-sr-only" id="bpImporterSignature" type="file" accept=".pdf,.jpg,.jpeg,.png"><label class="bp-file-button" for="bpImporterSignature">Anexar</label><div class="bp-file-preview"></div></div>
+          </div></td>
+          <td class="bp-empty">—</td>
+        </tr>
+        <tr>
+          <th scope="row">Import Permit</th>
+          <td><span id="importPermitBadge" class="badge bad">Pending</span></td>
+          <td><div class="bp-fields">
+            <div><label for="importPermitRequired">Obrigatório?</label><select id="importPermitRequired" onchange="updateImportPermitRequirement()"><option value="yes">Sim — Obrigatório</option><option value="no">Não — Desobrigado</option></select></div>
+            <div><label for="importPermitNumber">Número da licença</label><input id="importPermitNumber" oninput="updateImportPermitRequirement()"></div>
+          </div></td>
+          <td><div><label for="importPermitFile">Licença (PDF / JPG / PNG)</label><input class="bp-sr-only" id="importPermitFile" type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="updateImportPermitStatus()"><label class="bp-file-button" for="importPermitFile">Anexar</label><div class="bp-file-preview"></div></div></td>
+          <td><label for="importPermitNotes">Justificativa de desobrigação</label><textarea id="importPermitNotes" rows="2" placeholder="Motivo / legislação / orientação do importador"></textarea></td>
+        </tr>
+        <tr>
+          <th scope="row">Advance Payment</th>
+          <td><span id="advanceBadge" class="badge bad">Pending</span></td>
+          <td><div class="bp-fields">
+            <div><label for="advanceRequired">Adiantamento obrigatório?</label><select id="advanceRequired" onchange="updateAdvanceRequirement()"><option value="yes">Sim — conforme contrato</option><option value="no">Não — contrato sem Advance</option></select></div>
+            <div><label for="advanceContractTerm">Valor / Percentual</label><input id="advanceContractTerm" value="20% advance" readonly></div>
+          </div></td>
+          <td><div><label for="advanceFile">Comprovante (PDF / JPG / PNG)</label><input class="bp-sr-only" id="advanceFile" type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="updateAdvanceRequirement()"><label class="bp-file-button" for="advanceFile">Anexar</label><div class="bp-file-preview"></div></div></td>
+          <td><span id="advanceNote"></span></td>
+        </tr>
+        <tr>
+          <th scope="row">Label Approval</th>
+          <td><span id="labelApprovalBadge" class="badge bad">Pending</span></td>
+          <td><div class="bp-fields">
+            <div><label for="clientLabelApproval">Aprovação do cliente</label><select id="clientLabelApproval" onchange="updateLabelApprovalStatus()"><option>Pending</option><option>Approved</option><option>Revision Requested</option></select></div>
+            <div><label for="labelApprovalDate">Data da aprovação</label><input id="labelApprovalDate" type="date"></div>
+          </div></td>
+          <td><div class="bp-fields">
+            <div><label for="clientLabelFile">Modelo enviado</label><input class="bp-sr-only" id="clientLabelFile" type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="updateLabelApprovalStatus()"><label class="bp-file-button" for="clientLabelFile">Anexar</label><div class="bp-file-preview"></div></div>
+            <div><label for="printedLabelFile">Modelo impresso / final</label><input class="bp-sr-only" id="printedLabelFile" type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="updateLabelApprovalStatus()"><label class="bp-file-button" for="printedLabelFile">Anexar</label><div class="bp-file-preview"></div></div>
+          </div></td>
+          <td><label for="labelNotes">Anotações da etiqueta</label><textarea id="labelNotes" rows="2" placeholder="Alterações solicitadas, versão aprovada etc."></textarea></td>
+        </tr>
+        <tr>
+          <th scope="row">ACID Number</th>
+          <td><span id="acidBookingBadge" class="badge bad">Pending</span></td>
+          <td><div class="bp-fields">
+            <div><label for="acidDestination">Destino</label><input id="acidDestination" readonly></div>
+            <div><label for="acidBookingNumber">ACID Number</label><input id="acidBookingNumber" oninput="updateAcidBookingStatus()"></div>
+            <div><label for="acidGeneratedDate">Data de emissão</label><input id="acidGeneratedDate" type="date" onchange="updateAcidBookingStatus()"></div>
+            <div><label for="acidExpiresDate">Data de validade</label><input id="acidExpiresDate" type="date" onchange="updateAcidBookingStatus()"></div>
+          </div></td>
+          <td class="bp-empty">—</td>
+          <td><span id="acidBookingNote"></span></td>
+        </tr>
+      </tbody>
+    </table>
   </div>
-
-  <div class="card" style="box-shadow:none">
-    <div class="pagehead"><div><h3 style="margin:0">2. Advance Payment</h3><div class="sub">A pendência somente será criada quando o contrato exigir pagamento antecipado.</div></div><span id="advanceBadge" class="badge bad">Pending</span></div>
-    <div class="grid3">
-      <div><label>Contrato exige Advance Payment?</label><select id="advanceRequired" onchange="updateAdvanceRequirement()"><option value="yes">Sim — conforme contrato</option><option value="no">Não — contrato sem Advance</option></select></div>
-      <div><label>Valor / Percentual previsto no Contrato</label><input id="advanceContractTerm" value="20% advance" readonly></div>
-      <div><label>Comprovante do Advance</label><input id="advanceFile" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" onchange="updateAdvanceRequirement()"></div>
-    </div>
-    <div id="advanceNote" class="sub" style="margin-top:8px">Enquanto o contrato exigir Advance e não houver comprovante, o item permanece pendente.</div>
-  </div>
-
-  <div class="card" style="box-shadow:none">
-    <div class="pagehead"><div><h3 style="margin:0">3. Label Approval</h3><div class="sub">Controle do modelo enviado ao cliente e do modelo final impresso pela empresa.</div></div><span id="labelApprovalBadge" class="badge bad">Pending</span></div>
-    <div class="grid2">
-      <div><label>Modelo de Label enviado ao Cliente</label><input id="clientLabelFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="updateLabelApprovalStatus()"><div class="sub">Anexar o modelo encaminhado ao importador para aprovação.</div></div>
-      <div><label>Nosso Modelo Impresso / Final</label><input id="printedLabelFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onchange="updateLabelApprovalStatus()"><div class="sub">Após aprovação, anexar o modelo efetivamente impresso/utilizado.</div></div>
-      <div><label>Status Aprovação Cliente</label><select id="clientLabelApproval" onchange="updateLabelApprovalStatus()"><option>Pending</option><option>Approved</option><option>Revision Requested</option></select></div>
-      <div><label>Data Aprovação</label><input id="labelApprovalDate" type="date"></div>
-      <div class="wide"><label>Anotações da Label</label><textarea id="labelNotes" placeholder="Observações, alterações solicitadas pelo cliente, versão aprovada, etc."></textarea></div>
-    </div>
-  </div>
-  <div class="card" style="box-shadow:none">
-    <div class="pagehead"><div><h3 style="margin:0">4. ACID Number</h3><div class="sub">Obrigatório para operações com destino ao Egito.</div></div><span id="acidBookingBadge" class="badge bad">Pending</span></div>
-    <div class="grid4">
-      <div><label>Destino</label><input id="acidDestination" value="Egypt" readonly></div>
-      <div><label>ACID Number</label><input id="acidBookingNumber" placeholder="Informar ACID Number" oninput="updateAcidBookingStatus()"></div>
-      <div><label>Date Generated</label><input id="acidGeneratedDate" type="date" onchange="updateAcidBookingStatus()"></div>
-      <div><label>Date Expires</label><input id="acidExpiresDate" type="date" onchange="updateAcidBookingStatus()"></div>
-    </div>
-    <div id="acidBookingNote" class="sub" style="margin-top:8px">Para destino Egito, ACID Number, Date Generated e Date Expires são obrigatórios.</div>
-  </div>
-
-  <div class="toolbar" style="justify-content:flex-end"><button class="btn primary" onclick="saveBookingPendencies()">Salvar Pendências</button></div>
+  <div class="toolbar bp-actions"><button class="btn primary" type="button" onclick="saveBookingPendencies()">Salvar Pendências</button></div>
 </div>
       </section>
 
@@ -4957,7 +4972,7 @@ function showCancelledContractReason(btn){
   alert('Contrato cancelado em: '+(row.dataset.cancelDate||'-')+'\\n\\nMotivo / Justificativa:\\n'+(row.dataset.cancelReason||'-'));
 }
 function exportContractsExcel(){
-  const headers=['Number','Contract','Importer','Exporter','Packing','Cntrs Type','Cntrs Amount','Incoterm','Quantity ton','Product','Unit Price','Unit Commission','Current Balance','Shipping Forecast - Initial Date','Shipping Forecast - Final Date'];
+  const headers=['Number','Contract','Importer','Exporter','Packing','Cntrs Type','Cntrs Amount','Incoterm','Quantity ton','Product','Unit Price / MT','Unit Commission','Advance Value','Shipping Forecast - Initial Date','Shipping Forecast - Final Date'];
   const rows=[headers];
   document.querySelectorAll('#contractsTable tbody tr').forEach(tr=>{
     if(tr.style.display==='none') return;
@@ -6864,16 +6879,20 @@ function openBookingPendencyDetail(order){
   updateImportPermitRequirement(); updateAdvanceRequirement(); updateLabelApprovalStatus(); updateAcidBookingStatus();
   document.getElementById('bookingPendencyDetail').scrollIntoView({behavior:'smooth',block:'start'});
 }
+function bookingHasAttachment(id){
+ const input=document.getElementById(id);
+ return input.files.length>0||input.dataset.recorded==='true';
+}
 function updateImportPermitRequirement(){
  const req=document.getElementById('importPermitRequired').value==='yes';
- const num=document.getElementById('importPermitNumber'), file=document.getElementById('importPermitFile'), notes=document.getElementById('importPermitNotes'), badge=document.getElementById('importPermitBadge');
+ const num=document.getElementById('importPermitNumber'), file=document.getElementById('importPermitFile'), badge=document.getElementById('importPermitBadge');
  num.disabled=!req; file.disabled=!req;
- if(!req){badge.className='badge ok';badge.textContent='Not Required';notes.placeholder='Obrigatório informar a justificativa / anotação da desobrigação.';}
+ if(!req){badge.className='badge ok';badge.textContent='Not Required';}
  else updateImportPermitStatus();
 }
 function updateImportPermitStatus(){
  const badge=document.getElementById('importPermitBadge');
- const hasFile=document.getElementById('importPermitFile').files.length>0;
+ const hasFile=bookingHasAttachment('importPermitFile');
  const hasNumber=document.getElementById('importPermitNumber').value.trim()!=='';
  badge.className='badge '+(hasFile&&hasNumber?'ok':'bad');
  badge.textContent=hasFile&&hasNumber?'Received':'Pending';
@@ -6882,11 +6901,11 @@ function updateAdvanceRequirement(){
  const req=document.getElementById('advanceRequired').value==='yes', file=document.getElementById('advanceFile'), badge=document.getElementById('advanceBadge'), note=document.getElementById('advanceNote');
  file.disabled=!req;
  if(!req){badge.className='badge ok';badge.textContent='Not Required';note.textContent='Contrato sem exigência de Advance Payment — não gera pendência de Booking.';}
- else {const ok=file.files.length>0;badge.className='badge '+(ok?'ok':'bad');badge.textContent=ok?'Received':'Pending';note.textContent='Contrato exige Advance Payment. O Booking permanece pendente até o comprovante ser anexado.';}
+ else {const ok=bookingHasAttachment('advanceFile');badge.className='badge '+(ok?'ok':'bad');badge.textContent=ok?'Received':'Pending';note.textContent=ok?'':'Anexe o comprovante para concluir esta pendência.';}
 }
 function updateLabelApprovalStatus(){
- const client=document.getElementById('clientLabelFile').files.length>0;
- const printed=document.getElementById('printedLabelFile').files.length>0;
+ const client=bookingHasAttachment('clientLabelFile');
+ const printed=bookingHasAttachment('printedLabelFile');
  const approved=document.getElementById('clientLabelApproval').value==='Approved';
  const badge=document.getElementById('labelApprovalBadge');
  if(client&&approved&&printed){badge.className='badge ok';badge.textContent='Complete';}
@@ -8033,6 +8052,70 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureDocumentHistor
   const BP_KEY='aes_booking_pendency_v106';
   const serverData=new Map();
   const oldOpen=window.openBookingPendencyDetail;
+  const detail=document.getElementById('bookingPendencyDetail');
+  const fileInputs=[...detail.querySelectorAll('input[type=file]')];
+  const previewUrls=new Map();
+  const attachmentIds=['importPermitFile','advanceFile','clientLabelFile','printedLabelFile'];
+
+  function renderFilePreview(input){
+    const previousUrl=previewUrls.get(input);
+    if(previousUrl)URL.revokeObjectURL(previousUrl);
+    previewUrls.delete(input);
+    const preview=input.parentElement.querySelector('.bp-file-preview');
+    preview.replaceChildren();
+    const file=input.files[0];
+    if(!file){
+      if(input.dataset.recorded==='true')preview.textContent='Anexo registrado';
+      return;
+    }
+    const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',pdf:'application/pdf'};
+    const extension=file.name.split('.').pop().toLowerCase();
+    if(!Object.hasOwn(types,extension))return;
+    const type=types[extension];
+    const url=URL.createObjectURL(file.slice(0,file.size,type));
+    previewUrls.set(input,url);
+    const link=document.createElement('a');
+    link.href=url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    if(type.startsWith('image/')){
+      const image=document.createElement('img');
+      image.src=url;
+      image.alt='';
+      link.append(image);
+    }else{
+      const format=document.createElement('span');
+      format.textContent='PDF';
+      format.className='badge info';
+      link.append(format);
+    }
+    const name=document.createElement('span');
+    name.className='bp-file-name';
+    name.setAttribute('data-no-translate','');
+    name.textContent=file.name;
+    name.title=file.name;
+    link.append(name);
+    preview.append(link);
+  }
+
+  function resetDetail(data={}){
+    for(const field of detail.querySelectorAll('input:not([type=file]),select,textarea')){
+      if(field.tagName==='SELECT')field.selectedIndex=0;
+      else field.value=field.defaultValue;
+    }
+    for(const input of fileInputs){
+      input.value='';
+      input.dataset.recorded=attachmentIds.includes(input.id)&&!!data[input.id];
+      renderFilePreview(input);
+    }
+  }
+  detail.addEventListener('change',event=>{
+    if(event.target.matches('input[type=file]'))renderFilePreview(event.target);
+  });
+  window.closeBookingPendencyDetail=function(){
+    detail.style.display='none';
+    resetDetail();
+  };
   function loadAll(){try{return JSON.parse(localStorage.getItem(BP_KEY)||'{}')}catch(e){return {}}}
   function saveAll(v){localStorage.setItem(BP_KEY,JSON.stringify(v))}
   function val(id){const e=document.getElementById(id);return e?e.value:''}
@@ -8045,10 +8128,7 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureDocumentHistor
     const d={};ids.forEach(id=>d[id]=val(id));
     const previous=serverData.get(currentOrder())||loadAll()[currentOrder()]||{};
     d.task=document.querySelector('#bookingPendencyTable tr[data-order="'+CSS.escape(currentOrder())+'"] .aes-booking-task')?.value.trim()||'';
-    d.importPermitFile=!!document.getElementById('importPermitFile')?.files?.length||!!previous.importPermitFile;
-    d.advanceFile=!!document.getElementById('advanceFile')?.files?.length||!!previous.advanceFile;
-    d.clientLabelFile=!!document.getElementById('clientLabelFile')?.files?.length||!!previous.clientLabelFile;
-    d.printedLabelFile=!!document.getElementById('printedLabelFile')?.files?.length||!!previous.printedLabelFile;
+    for(const id of attachmentIds)d[id]=bookingHasAttachment(id)||!!previous[id];
     d.savedAt=new Date().toISOString();
     return d;
   }
@@ -8089,14 +8169,16 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureDocumentHistor
       await window.aesReloadContracts?.();
       window.notify?.(released?'Pendências concluídas. Contrato liberado para Programação no Supabase.':'Pendências salvas. Contrato aguardando liberação.');
     }catch(error){window.notify?.('Falha ao salvar liberação no Supabase: '+error.message);return}
-    const detail=document.getElementById('bookingPendencyDetail');
-    if(detail) detail.style.display='none';
-    const table=document.getElementById('bookingPendencyTable');
-    if(table) table.scrollIntoView({behavior:'smooth',block:'start'});
+    if(currentOrder()===order&&detail.style.display!=='none'){
+      window.closeBookingPendencyDetail();
+      document.getElementById('bookingPendencyTable')?.scrollIntoView({behavior:'smooth',block:'start'});
+    }
   };
   window.openBookingPendencyDetail=function(order){
+    const d=serverData.get(order)||loadAll()[order];
+    resetDetail(d);
     if(typeof oldOpen==='function') oldOpen(order);
-    const d=serverData.get(order)||loadAll()[order];if(!d)return;
+    if(!d)return;
     Object.keys(d).forEach(id=>setVal(id,d[id]));
     if(typeof updateImportPermitRequirement==='function')updateImportPermitRequirement();
     if(typeof updateAdvanceRequirement==='function')updateAdvanceRequirement();
@@ -8440,7 +8522,23 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
 <script>
 /* UI language layer: keeps the original Portuguese copy and translates live rendered content. */
 (function(){
-const phrases=`Dashboard Executivo|Executive Dashboard
+const phrases=`Condição e dados|Requirement and details
+Assinatura / Emissão|Signatures / Issuance
+Assinatura Exportador|Exporter signature
+Assinatura Importador|Importer signature
+Justificativa de desobrigação|Reason for exemption
+Adiantamento obrigatório?|Advance required?
+Número da licença|Permit number
+Aprovação do cliente|Customer approval
+Data da aprovação|Approval date
+Modelo enviado|Submitted version
+Modelo impresso / final|Printed / final version
+Anotações da etiqueta|Label notes
+Anexo registrado|Attachment recorded
+Verificando pagamento|Checking payment
+Pagamento indisponível|Payment status unavailable
+Anexe o comprovante para concluir esta pendência.|Attach the payment receipt to complete this item.
+Dashboard Executivo|Executive Dashboard
 Controle geral das exportações e pendências críticas.|Overview of export operations and critical pending items.
 Pedidos ativos|Active orders
 este mês|this month
@@ -9443,10 +9541,25 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       row.dataset.product=c.product||'';
       row.dataset.totalContainers=String(Number(d.contractQtyContainer)||0);
       row.dataset.totalTonnes=String(Number(c.quantity_mt)||0);
-      const amount=Number(c.quantity_mt||0)*Number(c.unit_price||0);
-      const advance=Number(d.contractAdvancePayment||0);
-      const display=[c.order_number,c.contract_number||'—',row.dataset.importer||'—',row.dataset.exporter||'—',d.contractPacking||'—',d.contractContainerType||'—',d.contractQtyContainer||'—',contractListIncoterm(d),c.quantity_mt??'—',c.product||'—',c.unit_price==null?'—':`${c.currency||'USD'} ${c.unit_price}/MT`,d.contractBrokerCommission||'—',c.unit_price==null?'—':`${c.currency||'USD'} ${(amount-advance).toFixed(2)}`,dateBR(d.shippingForecastStart),dateBR(d.shippingForecastEnd)];
+      const currency=c.currency||'USD';
+      const definedAdvance=Number(d.contractAdvancePayment)||0;
+      const calculatedAdvance=Number(c.quantity_mt||0)*Number(c.unit_price||0)*(Number(d.contractAdvancePercent)||0)/100;
+      const advance=Math.round((definedAdvance>0?definedAdvance:calculatedAdvance)*100);
+      const requiresAdvance=d.contractAdvanceRequired==='yes'||(d.contractAdvanceRequired!=='no'&&advance>0);
+      const display=[c.order_number,c.contract_number||'—',row.dataset.importer||'—',row.dataset.exporter||'—',d.contractPacking||'—',d.contractContainerType||'—',d.contractQtyContainer||'—',contractListIncoterm(d),c.quantity_mt??'—',c.product||'—',c.unit_price==null?'—':`${currency} ${c.unit_price}`,d.contractBrokerCommission||'—'];
       for(const value of display)row.insertCell().textContent=String(value);
+      const advanceCell=row.insertCell();
+      advanceCell.textContent=requiresAdvance&&advance>0?`${currency} ${(advance/100).toFixed(2)}`:'—';
+      if(requiresAdvance){
+        row.dataset.advanceOrder=c.order_number;
+        row.dataset.advanceCurrency=currency;
+        row.dataset.advanceCents=advance;
+        const status=document.createElement('span');
+        status.className='badge warn contract-advance-status';
+        status.textContent='Verificando pagamento';
+        advanceCell.append(' ',status);
+      }
+      for(const date of [d.shippingForecastStart,d.shippingForecastEnd])row.insertCell().textContent=dateBR(date);
       const action=row.insertCell(),button=document.createElement('button');
       button.className='btn';button.type='button';button.textContent='Abrir';
       button.addEventListener('click',()=>window.showContractForm(c.order_number));action.append(button);
@@ -11556,6 +11669,26 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
  const add=(tr,v)=>{const td=tr.insertCell();td.textContent=String(v??'—');return td};
  async function loadMovements(client){const data=[];for(let offset=0;;offset+=500){const page=await client.from('aes_finance_order_movements').select('*').order('id').range(offset,offset+499);if(page.error)return {data:[],error:page.error};data.push(...page.data);if(page.data.length<500)return {data,error:null};}}
  function applyMovements(position,movements){const ordered=[...movements].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));position.history=ordered.map(x=>({id:x.id,persisted:true,type:x.movement_type==='receipt'?'Recebimento':'Fechamento Câmbio',currency:x.currency,paymentType:x.payment_type,date:x.movement_date,amount:num(x.amount),rate:x.exchange_rate||'—',bank:x.bank,ref:x.reference}));position.received=ordered.filter(x=>x.movement_type==='receipt').reduce((n,x)=>n+Math.round(num(x.amount)*100),0)/100;position.fxClosed=ordered.filter(x=>x.movement_type!=='receipt').reduce((n,x)=>n+Math.round(num(x.amount)*100),0)/100;}
+ function renderContractAdvanceStatuses(movementsByOrder){
+  for(const row of $('contractsTable').querySelectorAll('tbody tr[data-advance-order]')){
+   const status=row.querySelector('.contract-advance-status');
+   const {advanceOrder,advanceCurrency,advanceCents}=row.dataset;
+   if(!movementsByOrder){
+    status.hidden=false;
+    status.textContent='Pagamento indisponível';
+    continue;
+   }
+   const received=(movementsByOrder.get(advanceOrder)||[]).reduce((sum,movement)=>{
+    if(movement.movement_type==='receipt'&&movement.currency===advanceCurrency&&
+      /^(advance payment|adiantamento)$/i.test(String(movement.payment_type||'').trim())){
+     return sum+Math.round(num(movement.amount)*100);
+    }
+    return sum;
+   },0);
+   status.hidden=+advanceCents>0?received>=+advanceCents:received>0;
+   status.textContent=status.hidden?'':'Pendente';
+  }
+ }
  async function refresh(){
   const client=window.aesSharedClient,body=$('financeTable')?.tBodies[0];
   if(!client||!body)return;if(busy){queued=true;return;}
@@ -11567,13 +11700,14 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
     client.from('companies').select('id,name').range(0,1999),
     loadMovements(client)
    ]);
-   if(receiptsResult.error)throw receiptsResult.error;
+   if(receiptsResult.error){renderContractAdvanceStatuses();throw receiptsResult.error}
    const confirmedReceipts=new Map(),movementsByOrder=new Map();
    for(const movement of receiptsResult.data||[]){
      const key=String(movement.order_number||'');
      if(!movementsByOrder.has(key))movementsByOrder.set(key,[]);movementsByOrder.get(key).push(movement);
      if(movement.movement_type==='receipt')confirmedReceipts.set(key,(confirmedReceipts.get(key)||0)+num(movement.amount));
    }
+   renderContractAdvanceStatuses(movementsByOrder);
    // Load confirmed export receipts before displaying balances; opening a workspace is no longer required.
    for(const row of body.rows){if(row.dataset.financeTrader==='1')continue;const order=row.dataset.order,d=window.financeData?.[order];if(!order||!d)continue;
     applyMovements(d,movementsByOrder.get(order)||[]);const pending=Math.max(0,num(d.invoice)-d.received),hedged=(d.hedges||[]).filter(x=>x.status!=='Settled'&&x.status!=='Cancelled').reduce((n,x)=>n+num(x.amount),0);
@@ -12271,6 +12405,50 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
     grid-template-columns:minmax(0,1fr);
   }
 }
+/* Booking checklist */
+#bookingPendencyDetail .pagehead{margin:0 0 6px}
+#bookingPendencyDetail .pagehead h3{margin:0}
+#bookingPendencyDetail .btn{min-height:30px;padding:4px 10px}
+#bookingPendencyDetail .bp-sheet-wrap{border:1px solid #bdcbd7;border-radius:5px}
+#bookingPendencyDetail .bp-sheet-wrap .bp-sheet{width:100%;min-width:880px;table-layout:fixed;line-height:1.3}
+#bookingPendencyDetail .bp-item-col{width:13%}
+#bookingPendencyDetail .bp-status-col{width:13%}
+#bookingPendencyDetail .bp-data-col{width:30%}
+#bookingPendencyDetail .bp-files-col{width:25%}
+#bookingPendencyDetail .bp-sheet :is(th,td){
+  max-width:none;padding:6px 7px;border:1px solid #cdd9e4;white-space:normal;vertical-align:middle;
+  overflow-wrap:anywhere;
+}
+#bookingPendencyDetail .bp-sheet thead{border:0}
+#bookingPendencyDetail .bp-sheet thead th{background:#dbe8f7;color:#183e68}
+#bookingPendencyDetail .bp-sheet tbody th{
+  text-transform:none;letter-spacing:0;font-size:12px;
+  background:#eef4fa;color:#183e68
+}
+#bookingPendencyDetail .bp-empty{text-align:center;color:#627689}
+#bookingPendencyDetail .bp-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 6px}
+#bookingPendencyDetail label{font-size:10px;letter-spacing:0;text-transform:none;margin:0 0 2px}
+#bookingPendencyDetail :is(input,select,textarea){
+  display:block;width:100%;min-width:0;min-height:27px;padding:3px 5px;
+  border-radius:4px;font-size:12px;line-height:1.3
+}
+#bookingPendencyDetail textarea{min-height:42px}
+#bookingPendencyDetail :is([readonly],:disabled){background-color:#f1f5f9}
+#bookingPendencyDetail .bp-file-button{
+  display:inline-block;margin:0;padding:3px 7px;border:1px solid #c9d7e6;border-radius:4px;
+  background:#fff;color:#19456f;font-size:11px;cursor:pointer;
+}
+#bookingPendencyDetail input[type=file]:focus-visible + .bp-file-button{outline:2px solid #155bb6;outline-offset:2px}
+#bookingPendencyDetail input[type=file]:disabled + .bp-file-button{color:#627689;background:#f1f5f9;cursor:default}
+#bookingPendencyDetail .bp-file-preview{font-size:11px;color:#526477}
+#bookingPendencyDetail .bp-file-preview:not(:empty){margin-top:4px}
+#bookingPendencyDetail .bp-file-preview a{display:inline-flex;align-items:center;gap:5px;color:#19456f}
+#bookingPendencyDetail .bp-file-preview img{width:42px;height:32px;object-fit:contain;background:#fff;border:1px solid #cdd9e4}
+#bookingPendencyDetail .bp-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bookingPendencyDetail .bp-actions{justify-content:flex-end;margin-top:7px}
+.contract-advance-status[hidden]{display:none}
+#bookingPendencyDetail .bp-sr-only{position:absolute;width:1px;min-height:0;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:650px){#bookingPendencyDetail .pagehead .btn{width:auto}}
 </style>
 </body>
 </html>
