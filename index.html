@@ -169,10 +169,16 @@ input::placeholder,textarea::placeholder{color:#76869a}
 .aes-trader-document-content{padding:0 11px 10px}
 .aes-trader-commercial-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
 .aes-trader-commercial-pair > div{min-width:0}
-.aes-trader-commercial-pair.aes-trader-product-details{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+.aes-trader-commercial-pair.aes-trader-product-details{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}
+@media(max-width:1150px){.aes-trader-commercial-pair.aes-trader-product-details{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.aes-trader-commercial-pair.aes-trader-product-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:350px){.aes-trader-commercial-pair.aes-trader-product-details{grid-template-columns:1fr}}
-@media(max-width:480px){.aes-trader-commercial-pair{grid-template-columns:1fr}}
+.aes-trader-commercial-pair.aes-trader-payment-fields{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.aes-trader-payment-terms{display:flex;flex-direction:column}
+.aes-trader-payment-terms textarea{flex:1;min-height:78px}
+.aes-trader-bank-fields{display:grid;align-content:start;gap:6px}
+.aes-trader-bank-fields > div{min-width:0}
+@media(max-width:480px){.aes-trader-commercial-pair,.aes-trader-commercial-pair.aes-trader-payment-fields{grid-template-columns:1fr}}
 .aes-trader-document-details h3{margin:10px 0 5px;color:#294965}
 #aesTradeOperationPane .aes-add-user{display:none!important}
 @media(max-width:520px){.aes-trader-parties{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -277,6 +283,18 @@ input::placeholder,textarea::placeholder{color:#76869a}
   grid-template-columns:minmax(0,1.6fr) minmax(0,.75fr) minmax(0,1fr);
   align-items:end;
 }
+.aes-trade-bank-dialog{
+  width:min(660px,calc(100% - 28px));
+  max-height:85vh;
+  overflow:auto;
+  padding:16px;
+  border:1px solid #c8d8e8;
+  border-radius:6px;
+}
+.aes-trade-bank-dialog::backdrop{background:rgba(22,43,63,.45)}
+.aes-trade-bank-dialog > .toolbar{justify-content:space-between;margin-bottom:10px}
+.aes-trade-bank-dialog h3{margin:0}
+.aes-trade-bank-dialog [role=alert]{color:#9b2635}
 .aes-trader-amount{
   display:block;
   min-height:30px;
@@ -643,7 +661,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <div><label>SWIFT</label><input id="regBankSwift" placeholder="SWIFT / BIC"></div>
               <div><label>IBAN</label><input id="regBankIban" placeholder="IBAN"></div><div><label>Account Number</label><input id="regBankAccountNumber"></div><div><label>ABA Number</label><input id="regBankAba"></div><div><label>Routing Number</label><input id="regBankRouting"></div>
               <div><label>Bank Address</label><input id="regBankAddress" placeholder="Full Bank Address"></div>
-              <div><label>Status</label><select id="regBankStatus"><option>Active</option><option>Inactive</option></select></div>
+              <div><label>Status</label><select id="regBankStatus" data-aes-no-search><option>Active</option><option>Inactive</option></select></div>
             </div>
             <div class="toolbar" style="margin-top:12px">
               <button id="aesSaveBank" class="btn primary" type="button" onclick="saveBank()">Salvar Banco</button>
@@ -1032,18 +1050,22 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="wide aes-trader-commercial-pair aes-trader-value-row">
             <div><label for="trPurchaseFreightRate">Frete aprox. / contêiner</label><input id="trPurchaseFreightRate" data-model-key="freight_per_container" type="number" min="0" step="0.01"></div>
             <div><label for="trPurchaseFreightTotal">Frete total</label><output class="aes-trader-amount" id="trPurchaseFreightTotal" for="trPurchaseFreightRate trPurchaseContainerQty">—</output></div>
-            <div><label for="trPurchaseFobValue">Valor FOB</label><input id="trPurchaseFobValue" data-model-key="fob_value" type="number" min="0" step="0.01" aria-describedby="trPurchaseFobHint"><small class="sub" id="trPurchaseFobHint" aria-live="polite"></small></div>
+            <div><label for="trPurchaseFobValue">Valor FOB</label><output id="trPurchaseFobValue" class="aes-trader-amount" for="trPurchaseQuantity trPurchaseUnitPrice trPurchaseFreightRate trPurchaseContainerQty">—</output><input type="hidden" data-model-key="fob_value"></div>
           </div>
           <div class="wide aes-trader-commercial-pair aes-trader-product-details">
             <div><label for="trPurchaseHs">NCM / HS Code</label><input id="trPurchaseHs" data-model-key="hs"></div>
             <div><label for="trPurchaseCrop">Ano / Safra</label><input id="trPurchaseCrop" data-model-key="crop"></div>
             <div><label for="trPurchasePacking">Embalagem</label><input id="trPurchasePacking" data-model-key="packing"></div>
             <div><label for="trPurchaseContainerQty">Quantidade de contêineres</label><input id="trPurchaseContainerQty" data-model-key="container_qty" type="number" min="0" step="1"></div>
+            <div><label for="trPurchaseContainerType">Tipo de contêiner</label><select id="trPurchaseContainerType" data-model-key="container_type"><option value="">Selecione</option><option>20' GP</option><option>40' GP</option><option>40' HC</option></select></div>
           </div>
           <div class="wide"><label for="trPurchaseSpecifications">Especificações</label><textarea id="trPurchaseSpecifications" data-model-key="specifications" rows="2"></textarea></div>
-          <div class="wide aes-trader-commercial-pair">
-            <div><label for="trPurchasePayment">Condições de pagamento</label><textarea id="trPurchasePayment" rows="2" placeholder="Prazo e forma de pagamento ao fornecedor"></textarea></div>
-            <div><label for="trPurchaseBank">Dados bancários</label><select id="trPurchaseBank" data-model-key="bank_id"><option value="">Selecione banco cadastrado</option></select></div>
+          <div class="wide aes-trader-commercial-pair aes-trader-payment-fields">
+            <div class="aes-trader-payment-terms"><label for="trPurchasePayment">Condições de pagamento</label><textarea id="trPurchasePayment" rows="3" placeholder="Prazo e forma de pagamento ao fornecedor"></textarea></div>
+            <div class="aes-trader-bank-fields">
+              <div><label for="trPurchaseBank">Dados bancários</label><select id="trPurchaseBank" data-model-key="bank_id"><option value="">Selecione banco cadastrado</option></select></div>
+              <div><label for="trPurchaseAdvance">Payment — Advance (%)</label><input id="trPurchaseAdvance" data-model-key="advance_percent" type="number" min="0" step="0.01"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1069,18 +1091,22 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="wide aes-trader-commercial-pair aes-trader-value-row">
             <div><label for="trSaleFreightRate">Frete aprox. / contêiner</label><input id="trSaleFreightRate" data-model-key="freight_per_container" type="number" min="0" step="0.01"></div>
             <div><label for="trSaleFreightTotal">Frete total</label><output class="aes-trader-amount" id="trSaleFreightTotal" for="trSaleFreightRate trSaleContainerQty">—</output></div>
-            <div><label for="trSaleFobValue">Valor FOB</label><input id="trSaleFobValue" data-model-key="fob_value" type="number" min="0" step="0.01" aria-describedby="trSaleFobHint"><small class="sub" id="trSaleFobHint" aria-live="polite"></small></div>
+            <div><label for="trSaleFobValue">Valor FOB</label><output id="trSaleFobValue" class="aes-trader-amount" for="trSaleQuantity trSaleUnitPrice trSaleFreightRate trSaleContainerQty">—</output><input type="hidden" data-model-key="fob_value"></div>
           </div>
           <div class="wide aes-trader-commercial-pair aes-trader-product-details">
             <div><label for="trSaleHs">NCM / HS Code</label><input id="trSaleHs" data-model-key="hs"></div>
             <div><label for="trSaleCrop">Ano / Safra</label><input id="trSaleCrop" data-model-key="crop"></div>
             <div><label for="trSalePacking">Embalagem</label><input id="trSalePacking" data-model-key="packing"></div>
             <div><label for="trSaleContainerQty">Quantidade de contêineres</label><input id="trSaleContainerQty" data-model-key="container_qty" type="number" min="0" step="1"></div>
+            <div><label for="trSaleContainerType">Tipo de contêiner</label><select id="trSaleContainerType" data-model-key="container_type"><option value="">Selecione</option><option>20' GP</option><option>40' GP</option><option>40' HC</option></select></div>
           </div>
           <div class="wide"><label for="trSaleSpecifications">Especificações</label><textarea id="trSaleSpecifications" data-model-key="specifications" rows="2"></textarea></div>
-          <div class="wide aes-trader-commercial-pair">
-            <div><label for="trSalePayment">Condições de pagamento</label><textarea id="trSalePayment" rows="2" placeholder="Prazo e forma de recebimento do comprador"></textarea></div>
-            <div><label for="trSaleBank">Dados bancários</label><select id="trSaleBank" data-model-key="bank_id"><option value="">Selecione banco cadastrado</option></select></div>
+          <div class="wide aes-trader-commercial-pair aes-trader-payment-fields">
+            <div class="aes-trader-payment-terms"><label for="trSalePayment">Condições de pagamento</label><textarea id="trSalePayment" rows="3" placeholder="Prazo e forma de recebimento do comprador"></textarea></div>
+            <div class="aes-trader-bank-fields">
+              <div><label for="trSaleBank">Dados bancários</label><select id="trSaleBank" data-model-key="bank_id"><option value="">Selecione banco cadastrado</option></select></div>
+              <div><label for="trSaleAdvance">Payment — Advance (%)</label><input id="trSaleAdvance" data-model-key="advance_percent" type="number" min="0" step="0.01"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -10099,7 +10125,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 <script>/* Bank Data compartilhado no Supabase. */
 (() => {
   const $=id=>document.getElementById(id);
-  let banks=[], editId=null, loading=false;
+  let banks=[], editId=null, loading=false, inlineBankRegistration=null;
   const client=()=>window.aesSharedClient;
   const value=id=>($(id)?.value||'').trim();
   const error=e=>window.notify?.('Bank Data: '+(e?.message||String(e)));
@@ -10148,12 +10174,62 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     catch(failure){error(failure);const body=$('bankRegistryTable').tBodies[0];body.replaceChildren();const cell=body.insertRow().insertCell();cell.colSpan=11;cell.textContent='Não foi possível carregar bancos: '+(failure?.message||String(failure))}
     finally{loading=false}
   }
+  window.aesOpenTradeBankForm=(onSaved)=>{
+    const form=$('bankForm'),saveButton=$('aesSaveBank');
+    if(saveButton.disabled||inlineBankRegistration)return;
+    const placeholder=document.createComment('bank form');
+    const wasActive=form.classList.contains('active');
+    const dialog=document.createElement('dialog');
+    dialog.className='aes-trade-bank-dialog';
+    dialog.setAttribute('aria-labelledby','aesTradeBankDialogTitle');
+    dialog.innerHTML='<div class="toolbar"><h3 id="aesTradeBankDialogTitle">Cadastrar dados bancários</h3><button type="button" class="btn">Fechar</button></div><p class="sub" role="alert" hidden></p>';
+    const close=dialog.querySelector('button'),feedback=dialog.querySelector('[role=alert]');
+    close.onclick=()=>{if(!saveButton.disabled)dialog.close()};
+    dialog.addEventListener('cancel',event=>{if(saveButton.disabled)event.preventDefault()});
+    dialog.addEventListener('close',()=>{
+      placeholder.replaceWith(form);
+      form.classList.toggle('active',wasActive);
+      inlineBankRegistration=null;
+      window.clearBankForm();
+      dialog.remove();
+    },{once:true});
+    window.clearBankForm();
+    form.before(placeholder);
+    form.classList.add('active');
+    dialog.append(form);
+    document.body.append(dialog);
+    inlineBankRegistration={dialog,feedback,onSaved};
+    dialog.showModal();
+    $('regBeneficiaryName').focus();
+  };
   async function save(){
+    const inline=inlineBankRegistration;
+    const showError=failure=>{
+      if(!inline)return error(failure);
+      inline.feedback.textContent=failure.message||String(failure);
+      inline.feedback.hidden=false;
+    };
+    if(inline)inline.feedback.hidden=true;
     const data={beneficiary_name:value('regBeneficiaryName'),beneficiary_address:value('regBeneficiaryAddress')||null,bank_name:value('regBankName'),swift:value('regBankSwift')||null,iban:value('regBankIban')||null,bank_address:value('regBankAddress')||null,status:value('regBankStatus')||'Active',account_number:value('regBankAccountNumber')||null,aba_number:value('regBankAba')||null,routing_number:value('regBankRouting')||null};
-    if(!data.beneficiary_name||!data.bank_name){error(new Error('Preencha Beneficiary Name e Bank.'));return}
+    if(!data.beneficiary_name||!data.bank_name){showError(new Error('Preencha Beneficiary Name e Bank.'));return}
     const button=$('aesSaveBank');button.disabled=true;
-    try{if(!client())throw new Error('Supabase indisponível.');const request=editId===null?client().from('bank_accounts').insert(data):client().from('bank_accounts').update(data).eq('id',editId);const {error:failure}=await request.select('id').single();if(failure)throw failure;await load();editId=null;window.clearBankForm();window.activateBankTab('bankList');window.notify?.('Banco salvo no Supabase.')}
-    catch(failure){error(failure)}finally{button.disabled=false}
+    try{
+      if(!client())throw new Error('Supabase indisponível.');
+      const request=editId===null?client().from('bank_accounts').insert(data):client().from('bank_accounts').update(data).eq('id',editId);
+      const {data:saved,error:failure}=await request.select(inline?columns:'id').single();
+      if(failure)throw failure;
+      if(inline){
+        inline.dialog.close();
+        inline.onSaved(saved);
+      }else{
+        editId=null;
+        window.clearBankForm();
+        window.activateBankTab('bankList');
+      }
+      await load();
+      window.notify?.('Banco salvo no Supabase.');
+    }
+    catch(failure){showError(failure)}finally{button.disabled=false}
   }
   document.addEventListener('DOMContentLoaded',()=>{
     renderFinanceBankOptions();
@@ -11427,10 +11503,29 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
  const siKeys=[['booking','Booking'],['carrier','Armador'],['vessel','Navio'],['voyage','Viagem'],['bl','BL'],['pol','Port of Loading'],['pod','Port of Discharge'],['etd','ETD'],['eta','ETA'],['shipment_status','Status do embarque'],['dhl','Rastreamento DHL'],['instructions','Instruções adicionais']];
  const defaultDocs=['Commercial Invoice','Packing List','Bill of Lading','Certificate of Origin','Phytosanitary Certificate','Fumigation Certificate','Weight Certificate','Quality Certificate','Insurance Certificate'];
   const tradeModelFields=[['hs','NCM / HS Code','text'],['crop','Ano / Safra','text'],['packing','Packing','text'],['pol','Port of Loading','text'],['pod','Port of Discharge','text'],['transport','Transportation',['Ocean Freight','Road','Air']],['incoterm','Incoterm',['FOB','CFR','CIF','FCA','CPT','CIP','DAP','DPU','DDP','EXW']],['shipping_from','Previsão de embarque — mês inicial','month'],['shipping_until','Previsão de embarque — mês final','month'],['container_type','Container Type',["20\u0027 GP","40\u0027 GP","40\u0027 HC"]],['container_qty','Qty Container','number'],['advance_percent','Payment — Advance (%)','number'],['freight_per_container','Frete aprox. / contêiner','number'],['fob_value','Valor FOB','number'],['specifications','Specifications','textarea'],['clauses','Cláusulas','textarea']];
- let tradeModelBanks=[];
+ let tradeModelBanks=[], tradeBankRevision=0;
+ function renderTradeBankOptions(selectedBank){
+  for(const side of ['purchase','sale']){
+   const select=modelRoot(side).querySelector('[data-model-key=bank_id]');
+   const value=select===selectedBank?.select?String(selectedBank.id):select.dataset.saved||select.value;
+   select.replaceChildren(new Option('Selecione banco cadastrado',''));
+   for(const b of tradeModelBanks)select.add(new Option([b.bank_name,b.beneficiary_name,b.swift,b.account_number||b.iban].filter(Boolean).join(' · '),b.id));
+   if(value&&!Array.from(select.options).some(option=>option.value===value))select.add(new Option('Banco cadastrado anteriormente',value));
+   select.value=value;
+   delete select.dataset.saved;
+   select.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+ }
+ window.aesAddTradeBank=select=>window.aesOpenTradeBankForm(bank=>{
+  tradeBankRevision++;
+  tradeModelBanks=[...tradeModelBanks.filter(entry=>String(entry.id)!==String(bank.id)),bank];
+  tradeModelBanks.sort((a,b)=>a.bank_name.localeCompare(b.bank_name));
+  renderTradeBankOptions({select,id:bank.id});
+ });
+
  function modelRoot(side){return document.querySelector('[data-trade-model="'+side+'"]')}
  function modelValue(side,key){return modelRoot(side)?.querySelector('[data-model-key="'+key+'"]')?.value||''}
- function tradeModelData(side){const root=modelRoot(side);return {...Object.fromEntries(tradeModelFields.map(([k])=>[k,modelValue(side,k)])),bank_id:modelValue(side,'bank_id'),signature_id:modelValue(side,'signature_id'),documents:[...root.querySelectorAll('[data-required-document]')].map(r=>({name:r.querySelector('[data-doc=name]').value.trim(),originals:Number(r.querySelector('[data-doc=originals]').value)||0,copies:Number(r.querySelector('[data-doc=copies]').value)||0,required:r.querySelector('[data-doc=required]').checked,notes:r.querySelector('[data-doc=notes]').value.trim()})).filter(d=>d.name)} }
+ function tradeModelData(side){const root=modelRoot(side);return {...Object.fromEntries(tradeModelFields.map(([k])=>[k,modelValue(side,k)])),bank_id:modelValue(side,'bank_id')||root.querySelector('[data-model-key=bank_id]').dataset.saved||'',signature_id:modelValue(side,'signature_id'),documents:[...root.querySelectorAll('[data-required-document]')].map(r=>({name:r.querySelector('[data-doc=name]').value.trim(),originals:Number(r.querySelector('[data-doc=originals]').value)||0,copies:Number(r.querySelector('[data-doc=copies]').value)||0,required:r.querySelector('[data-doc=required]').checked,notes:r.querySelector('[data-doc=notes]').value.trim()})).filter(d=>d.name)} }
  function addTradeRequiredDoc(side,d={}){const body=modelRoot(side).querySelector('[data-doc-body]'),row=body.insertRow();row.dataset.requiredDocument='1';row.innerHTML='<td><input data-doc="name" value="'+escape(d.name||'')+'"></td><td><input data-doc="originals" type="number" min="0" step="1" value="'+escape(d.originals??1)+'"></td><td><input data-doc="copies" type="number" min="0" step="1" value="'+escape(d.copies??0)+'"></td><td><input data-doc="required" type="checkbox" '+(d.required===false?'':'checked')+' style="width:auto"></td><td><input data-doc="notes" value="'+escape(d.notes||'')+'"></td><td><button type="button" class="btn">×</button></td>';row.querySelector('button').onclick=()=>row.remove()}
  function updateTradeSignatureOptions(side){const select=modelRoot(side)?.querySelector('[data-model-key=signature_id]');if(!select)return;const exporter=sideNode(side,'parties','exporter').value,current=select.value||select.dataset.saved||'',company=companies.find(c=>String(c.id)===exporter),templates=company?.signature_templates||[];select.replaceChildren(new Option('Selecione uma assinatura salva',''));for(const t of templates)select.add(new Option([t.name,t.stamp].filter(Boolean).join(' · '),t.id));select.value=templates.some(t=>String(t.id)===String(current))?String(current):'';delete select.dataset.saved;}
  function initTradeModels(){for(const side of ['purchase','sale']){
@@ -11450,7 +11545,13 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   bank.onchange=()=>{delete bank.dataset.saved;};
   const printActions=document.createElement('div');printActions.className='toolbar';printActions.style.marginTop='14px';for(const [kind,label] of [['contract','Contrato · PDF'],['proforma','Proforma · PDF'],['si','Shipping Instruction · PDF']]){const btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent=label;btn.onclick=()=>tradePrintModel(side,kind);printActions.append(btn)}root.append(printActions);root.querySelector('[data-add-doc]').onclick=()=>addTradeRequiredDoc(side);root.querySelector('[data-register-signature]').onclick=()=>root.querySelector('[data-signature-form]').hidden=false;root.querySelector('[data-signature-save]').onclick=()=>saveTradeSignature(side);const exporter=sideNode(side,'parties','exporter');exporter.addEventListener('change',()=>{root.querySelector('[data-model-key=signature_id]').value='';updateTradeSignatureOptions(side)});root.querySelector('[data-model-key=signature_id]').onfocus=()=>updateTradeSignatureOptions(side);
  }
- client().from('bank_accounts').select('*').order('bank_name').then(({data,error})=>{if(error)return message('Bancos: '+error.message);tradeModelBanks=data||[];for(const side of ['purchase','sale']){const select=modelRoot(side).querySelector('[data-model-key=bank_id]'),value=select.dataset.saved||select.value;select.replaceChildren(new Option('Selecione banco cadastrado',''));for(const b of tradeModelBanks)select.add(new Option(b.bank_name+' · '+(b.beneficiary_name||''),b.id));select.value=value;delete select.dataset.saved;}});
+ const bankRevision=tradeBankRevision;
+ client().from('bank_accounts').select('*').order('bank_name').then(({data,error})=>{
+  if(error)return message('Bancos: '+error.message);
+  const fetched=data||[];
+  tradeModelBanks=bankRevision===tradeBankRevision?fetched:[...fetched,...tradeModelBanks.filter(bank=>!fetched.some(entry=>String(entry.id)===String(bank.id)))];
+  renderTradeBankOptions();
+ });
  }
  function fillTradeModel(side,model={}){const root=modelRoot(side);for(const [k] of tradeModelFields)root.querySelector('[data-model-key="'+k+'"]').value=model[k]??'';for(const key of ['bank_id','signature_id']){const select=root.querySelector('[data-model-key="'+key+'"]');select.dataset.saved=model[key]||'';select.value=model[key]||'';}root.querySelector('[data-doc-body]').replaceChildren();(Array.isArray(model.documents)?model.documents:defaultDocs.map(name=>({name,originals:1,copies:0,required:true}))).forEach(d=>addTradeRequiredDoc(side,d));updateTradeSignatureOptions(side);}
  async function saveTradeSignature(side){const root=modelRoot(side),id=sideNode(side,'parties','exporter').value,name=root.querySelector('[data-signature-name]').value.trim(),stamp=root.querySelector('[data-signature-stamp]').value.trim(),file=root.querySelector('[data-signature-file]').files?.[0];if(!id||!name||!file)return message('Selecione o Exportador, informe o nome e anexe JPG.');if(file.type!=='image/jpeg'||file.size>2097152)return message('Use JPG de até 2 MB.');const button=root.querySelector('[data-signature-save]');button.disabled=true;try{const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Não foi possível ler o JPG.'));r.readAsDataURL(file)}),{data,error}=await client().from('companies').select('signature_templates').eq('id',id).single();if(error)throw error;const entry={id:crypto.randomUUID(),name,stamp,image},entries=[...(data.signature_templates||[]),entry],saved=await client().from('companies').update({signature_templates:entries}).eq('id',id).select('id').single();if(saved.error)throw saved.error;companies.find(c=>String(c.id)===id).signature_templates=entries;updateTradeSignatureOptions(side);root.querySelector('[data-model-key=signature_id]').value=entry.id;root.querySelector('[data-signature-form]').hidden=true;message('Assinatura cadastrada no Exportador.');}catch(e){message(e.message)}finally{button.disabled=false}}
@@ -11570,19 +11671,17 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   const advance=total===null?null:Math.round(total*(read(model.advance_percent)??0))/100;
   const balance=total===null?null:Math.round((total-advance)*100)/100;
   const freight=rate!==null&&Number.isSafeInteger(count)?Math.round(rate*100)*count/100:null;
-  const calculatedFob=model.incoterm==='FOB'?total:
-    model.incoterm==='CFR'&&total!==null&&freight!==null&&total>=freight?Math.round((total-freight)*100)/100:null;
-  return {total,advance,balance,rate,freight,calculatedFob,fob:read(model.fob_value)??calculatedFob};
+  const fob=total===null||freight===null?null:Math.round((total-freight)*100)/100;
+  return {total,advance,balance,rate,freight,fob};
  }
  function updateTradeAmounts(){
   const currency=$('trCurrency').value;
   for(const [side,pre] of [['purchase','trPurchase'],['sale','trSale']]){
-   const model=Object.fromEntries(['advance_percent','freight_per_container','container_qty','incoterm','fob_value'].map(key=>[key,modelValue(side,key)]));
+   const model=Object.fromEntries(['advance_percent','freight_per_container','container_qty'].map(key=>[key,modelValue(side,key)]));
    const amounts=tradeAmounts($(pre+'Quantity').value,$(pre+'UnitPrice').value,model);
-   for(const [field,key] of [['CommercialTotal','total'],['AdvanceAmount','advance'],['CommercialBalance','balance'],['FreightTotal','freight']]){
+   for(const [field,key] of [['CommercialTotal','total'],['AdvanceAmount','advance'],['CommercialBalance','balance'],['FreightTotal','freight'],['FobValue','fob']]){
     $(pre+field).textContent=amounts[key]===null?'—':money(amounts[key],currency);
    }
-   $(pre+'FobHint').textContent=amounts.calculatedFob!==null&&model.fob_value===''?'Calculado: '+money(amounts.calculatedFob,currency):'';
   }
  }
  function totals(){updateTradeAmounts();commissionTotals();const cost=(Number($('trPurchaseQuantity').value)||0)*(Number($('trPurchaseUnitPrice').value)||0),revenue=(Number($('trSaleQuantity').value)||0)*(Number($('trSaleUnitPrice').value)||0),c=$('trCurrency').value,margin=revenue-cost;$('trBuyTotal').textContent=money(cost,c);$('trSellTotal').textContent=money(revenue,c);$('trMargin').textContent=money(margin,c);$('trMargin').classList.toggle('negative',margin<0);$('trMarginPct').textContent=cost?(margin/cost*100).toFixed(2)+'%':'—';$('trMarginPct').classList.toggle('negative',margin<0);paymentTotals()}
@@ -12016,9 +12115,7 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
  window.aesTraderSave=async()=>{if((broker||!$('aesBrokerFinancePane').hidden)&&!validCommissions())return;if(!validPayments())return;if(!validateCommercial())return;syncTradeLegacy();syncTraderParties();const required=['trTradeNumber','trDate','trTrader',...(!broker?['trSupplier']:[]),'trBuyer','trProduct','trQuantity','trBuyUnit','trSellUnit'];for(const id of required){if(!$(id).value.trim()){message(broker?'Preencha os campos obrigatórios da venda.':'Preencha os campos obrigatórios de compra e revenda.');(id==='trSupplier'?sideNode('purchase','parties','exporter'):id==='trTrader'?sideNode(broker?'sale':'purchase','parties',broker?'exporter':'importer'):id==='trBuyer'?sideNode('sale','parties','importer'):$(id)).focus();return}}if(Number($('trQuantity').value)<=0||Number($('trBuyUnit').value)<0||Number($('trSellUnit').value)<0)return message('Confira quantidade e preços.');const record=Object.fromEntries(ids.map((id,i)=>[keys[i],$(id).value.trim()]));['quantity','purchase_unit_price','sale_unit_price'].forEach(k=>record[k]=Number(record[k]));record.purchase_flow=broker?{}:sideData('purchase');record.sale_flow={...(deals.find(d=>String(d.id)===String(editing))?.sale_flow||{}),...sideData('sale'),operation_kind:broker?'broker':'trade',has_commission:broker||$('trHasCommission').value==='yes',commissions:commissionData()};record.sale_flow.operation_status=record.status==='finalized'?'finalized':null;if(record.status==='finalized')record.status='confirmed';if(broker){record.purchase_contract_number=null;record.purchase_terms=null;}if(!editing)record.document_flow=defaultDocs.map(name=>({name,status:'pending'}));record.tasks=taskData();['trader_company_id','supplier_id','buyer_id'].forEach(k=>record[k]=record[k]?Number(record[k]):null);if((broker?record.trader_company_id:record.supplier_id)===record.buyer_id)return message('Fornecedor e comprador devem ser diferentes.');const button=$('trSave');button.disabled=true;try{if(!client())throw Error('Entre no sistema para salvar.');const q=editing?client().from('aes_trader_deals').update(record).eq('id',editing):client().from('aes_trader_deals').insert(record);const {data,error}=await q.select('id').single();if(error)throw error;editing=data.id;message('Operação comercial salva.');await refresh();if($('brokerFinance').classList.contains('active'))renderBrokerFinance()}catch(e){message('Não foi possível salvar: '+e.message)}finally{button.disabled=false}};
  window.aesTraderDocument=kind=>tradePrintModel(kind==='contract'&&!broker?'purchase':'sale',kind);
  document.addEventListener('DOMContentLoaded',()=>{['trPurchaseQuantity','trPurchaseUnitPrice','trSaleQuantity','trSaleUnitPrice','trCurrency'].forEach(id=>$(id).addEventListener('input',totals));$('aesTradeOperationPane').addEventListener('input',event=>{
-  if(event.target.matches('[data-model-key="advance_percent"],[data-model-key="container_qty"],[data-model-key="freight_per_container"],[data-model-key="fob_value"]'))updateTradeAmounts();
- });$('aesTradeOperationPane').addEventListener('change',event=>{
-  if(event.target.matches('[data-model-key="incoterm"]'))updateTradeAmounts();
+  if(event.target.matches('[data-model-key="advance_percent"],[data-model-key="container_qty"],[data-model-key="freight_per_container"]'))updateTradeAmounts();
  });$('aesTraderEditor').addEventListener('change',event=>{const node=event.target,side=node.closest('.aes-trader-parties')?.dataset.side;if(!side)return;syncTraderParties()});document.querySelector('[data-view="trader"]').addEventListener('click',()=>{$('trFilterStatus').value='active';$('trFilterReconciliation').value='pending';render();refresh();});const gate=$('aesAuthGate');if(gate)new MutationObserver(()=>{if(gate.style.display==='none'&&$('trader').classList.contains('active'))refresh()}).observe(gate,{attributes:true,attributeFilter:['style']})});
 })();
 
@@ -12441,6 +12538,19 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    add.style.cssText='color:#166534;font-weight:700;border-top:1px solid #dce5ed';
    add.addEventListener('mousedown',event=>event.preventDefault());
    add.addEventListener('click',()=>{close(state);window.aesBeginInlineUserCreate(state.select);});
+   state.menu.append(add);
+  }
+  if(state.select.matches('#trPurchaseBank,#trSaleBank')&&window.aesAddTradeBank){
+   const add=document.createElement('button');
+   add.type='button';
+   add.className='aes-search-select-option contract-signature-add';
+   add.id=state.menu.id+'-new-bank';
+   add.setAttribute('role','option');
+   add.setAttribute('aria-selected','false');
+   add.setAttribute('data-user-create','');
+   add.textContent='+ Adicionar dados bancários';
+   add.addEventListener('mousedown',event=>event.preventDefault());
+   add.addEventListener('click',()=>{close(state);window.aesAddTradeBank(state.select)});
    state.menu.append(add);
   }
   if(state.select.id==='contractSignatureSelect'){
