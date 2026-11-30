@@ -223,6 +223,53 @@ input::placeholder,textarea::placeholder{color:#76869a}
   .aes-trader-document-content > .grid2{gap:5px 7px}
   :is(.aes-trader-task-table,[data-trade-model] table) :is(th,td){padding:3px 5px}
 }
+
+#aesTradeOperationPane {
+  --operation-heading-bg:#d9ebfc;
+  --operation-section-bg:#e8f3fd;
+  --operation-gridline:#c8d8e8;
+  --operation-heading-text:#244f75;
+}
+#aesTradeOperationPane :is(.aes-trader-overview,.aes-trader-side-card,.aes-trader-common-si,.aes-trader-pane,.tablewrap){
+  border-color:var(--operation-gridline);
+  border-radius:4px;
+  box-shadow:none;
+}
+#aesTradeOperationPane .aes-trader-side-head{
+  background:var(--operation-heading-bg);
+  border-color:var(--operation-gridline);
+}
+#aesTradeOperationPane :is(.aes-trader-section-title,.aes-trader-document-details > summary){
+  background:var(--operation-section-bg);
+  border-bottom:1px solid var(--operation-gridline);
+  color:var(--operation-heading-text);
+}
+#aesTradeOperationPane .aes-trader-section-title{margin-bottom:6px}
+#aesTradeOperationPane .aes-trader-document-content > h3{
+  padding:4px 6px;
+  background:var(--operation-section-bg);
+  border-bottom:1px solid var(--operation-gridline);
+  color:var(--operation-heading-text);
+}
+#aesTradeOperationPane :is(.aes-trader-block-head,.aes-trader-pane > .toolbar){
+  padding:4px 7px;
+  background:var(--operation-section-bg);
+  border-bottom:1px solid var(--operation-gridline);
+}
+#aesTradeOperationPane :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea){
+  border-color:var(--operation-gridline);
+  border-radius:2px;
+}
+#aesTradeOperationPane :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea):focus{
+  border-color:#669fd3;
+}
+#aesTradeOperationPane .tablewrap th{
+  background:var(--operation-heading-bg);
+  color:var(--operation-heading-text);
+}
+#aesTradeOperationPane .tablewrap :is(th,td):not(:last-child){
+  border-inline-end:1px solid var(--operation-gridline);
+}
 </style><style>
 #bookingrequest .br-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;border-radius:14px;padding:24px 26px;background:linear-gradient(110deg,#103057,#174d80);color:#fff;margin-bottom:12px}
 #bookingrequest .br-hero h1{margin:4px 0;font-size:25px;color:#fff}#bookingrequest .br-hero p{margin:0;color:#dceafd;font-size:14px}
