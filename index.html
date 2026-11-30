@@ -525,6 +525,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 #aesTraderList #aesTraderRows td>div+div{margin-top:2px!important}
 #aesTraderList #aesTraderRows small{margin:0!important;line-height:1.1!important;font-size:9px!important}
 #aesTraderList #aesTraderRows td>div>div{margin-top:0!important;line-height:1.15!important}
+#aesTraderList .trade-import-advance{display:block;margin-top:2px;color:#9a4512;font-weight:700}
 #aesTraderList #aesTraderRows .btn{padding:2px 5px!important;min-height:22px!important;margin:1px 2px!important;font-size:10px!important}
 </style>
 <style id="aesTraderReconciledRows">#aesTraderRows tr.aes-trade-reconciled>td{background:#dff4e9!important}#aesTraderRows tr.aes-trade-reconciled>td:nth-child(8){color:#197a50}</style>
@@ -985,7 +986,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       #trShipmentsPane .shipment-courier { min-width: 100px; }
       #trShipmentsPane .shipment-courier button { text-align: left; max-width: 150px; white-space: normal; overflow-wrap: anywhere; }
       #trShipmentsPane .shipment-courier button span { display: block; }
-      #trShipmentsPane .shipment-advance { white-space: nowrap; }
       #trShipmentsPane .shipment-transit { white-space: nowrap; font-size: 12px; }
       #trShipmentsPane .shipment-ship { margin-right: 5px; }
       #trShipmentsPane .shipment-route { min-width: 150px; }
@@ -1005,7 +1005,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </select>
         <label class="shipment-party-toggle"><input id="trShipmentShowParties" type="checkbox" onchange="aesTraderRenderShipments()"> Mostrar importador e exportador</label>
       </div>
-      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Courier</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Courier</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
       <dialog id="trShipmentCourierDialog" class="aes-export-dialog" aria-labelledby="trShipmentCourierTitle">
         <form id="trShipmentCourierForm">
           <h3 id="trShipmentCourierTitle"></h3>
@@ -11842,12 +11842,16 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
  }
  async function loadTraderReconciliations(){
   const db=client();const [movements,items,matches]=await Promise.all([
-   traderAllRows(db,'aes_finance_order_movements','id,order_number,movement_type,amount,currency',q=>q.like('order_number','TRADER:%')),
+   traderAllRows(db,'aes_finance_order_movements','id,order_number,movement_type,amount,currency,payment_type',q=>q.like('order_number','TRADER:%')),
    traderAllRows(db,'aes_cash_bank_match_items','id,match_id,system_key,snapshot',q=>q.eq('side','system')),
    traderAllRows(db,'aes_cash_bank_matches','id')
   ]);
   const active=new Set(matches.map(x=>String(x.id))),matched=new Set(items.filter(x=>active.has(String(x.match_id))).map(x=>x.system_key)),next=new Map();
-  for(const m of movements){const ref=/^TRADER:([0-9a-f-]{36}):(purchase|sale)$/i.exec(String(m.order_number||''));if(!ref)continue;const key=ref[1].toLowerCase(),state=next.get(key)||{total:0,matched:0,receipts:{purchase:{},sale:{}},matchedSaleReceipts:{}};state.total++;const isMatched=matched.has('receipt-'+m.id);if(isMatched)state.matched++;if(m.movement_type==='receipt'){const side=ref[2].toLowerCase(),amounts=state.receipts[side],currency=m.currency||'USD',amount=Math.round(Number(m.amount||0)*100);amounts[currency]=(amounts[currency]||0)+amount;if(isMatched&&side==='sale')state.matchedSaleReceipts[currency]=(state.matchedSaleReceipts[currency]||0)+amount;}next.set(key,state);}
+  for(const m of movements){const ref=/^TRADER:([0-9a-f-]{36}):(purchase|sale)$/i.exec(String(m.order_number||''));if(!ref)continue;const key=ref[1].toLowerCase(),state=next.get(key)||{total:0,matched:0,receipts:{purchase:{},sale:{}},saleAdvanceReceipts:{},matchedSaleReceipts:{}};state.total++;const isMatched=matched.has('receipt-'+m.id);if(isMatched)state.matched++;if(m.movement_type==='receipt'){const side=ref[2].toLowerCase(),amounts=state.receipts[side],currency=m.currency||'USD',amount=Math.round(Number(m.amount||0)*100);amounts[currency]=(amounts[currency]||0)+amount;
+   if(ref[2].toLowerCase()==='sale'&&/^(advance payment|adiantamento)$/i.test(String(m.payment_type||'').trim())){
+    state.saleAdvanceReceipts[currency]=(state.saleAdvanceReceipts[currency]||0)+amount;
+   }
+   if(isMatched&&side==='sale')state.matchedSaleReceipts[currency]=(state.matchedSaleReceipts[currency]||0)+amount;}next.set(key,state);}
   commissionMatchedInvoices=new Set(items.filter(x=>active.has(String(x.match_id))&&String(x.system_key||'').startsWith('commission-')).map(x=>{const id=/^commission-([0-9a-f-]{36})-/i.exec(x.system_key)?.[1]||'';return id.toLowerCase()+'|'+String(x.snapshot?.invoice||'');}));
   traderReconciliations=next;
  }
@@ -11867,6 +11871,35 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   else if(total>0&&reconciled>=total&&received>=total&&reconciliation.matched===reconciliation.total)status='matched';
   else if(reconciliation.matched>0)status='partial';
   return {status,balance:Math.max(0,total-received)/100,currency};
+ }
+ function renderImportAdvance(cell,deal,reconciliation){
+  if(['cancelled','finalized'].includes(operationStatus(deal)))return;
+  const sale=deal.sale_flow||{},commercial=sale.commercial||{},model=sale.model||{};
+  const terms=String(deal.sale_terms||'');
+  const storedPercent=String(model.advance_percent??'').trim();
+  const legacyPercent=storedPercent===''?(
+   terms.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:in\s+|de\s+)?(?:advance|adv|adiantamento)\b/i)?.[1]||
+   terms.match(/\b(?:advance(?:\s+payment)?|adv|adiantamento)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%/i)?.[1]
+  ):'';
+  const percent=Number((storedPercent||legacyPercent||'').replace(',','.'));
+  if(!(percent>0&&percent<=100))return;
+  const amounts=tradeAmounts(commercial.quantity??deal.quantity,commercial.unit_price??deal.sale_unit_price,{advance_percent:percent});
+  const expected=Math.round(amounts.advance*100);
+  if(!(expected>0))return;
+  const currency=deal.currency||'USD';
+  const received=reconciliation.receipts?.sale?.[currency]||0;
+  const advanceReceived=reconciliation.saleAdvanceReceipts?.[currency]||0;
+  const pending=Math.min(expected-advanceReceived,Math.round(amounts.total*100)-received);
+  const label=document.createElement('small');
+  label.className='trade-import-advance';
+  const formattedPercent=percent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+  if(traderReconciliations===null){
+   label.textContent='Adiantamento previsto ('+formattedPercent+'): '+money(expected/100,currency)+' · Recebimentos indisponíveis';
+  }else{
+   if(pending<=0)return;
+   label.textContent='Adiantamento a cobrar ('+formattedPercent+'): '+money(pending/100,currency);
+  }
+  cell.append(label);
  }
  function tradeShipmentCourier(deal){
   const saved=deal.sale_flow?.courier;
@@ -11925,19 +11958,6 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    finally{save.disabled=cancel.disabled=nameField.disabled=awbField.disabled=false;}
   };
   dialog.showModal();
- }
- function renderTradeShipmentAdvance(cell,deal){
-  cell.className='shipment-advance';
-  for(const [side,label] of [['purchase','Compra'],['sale','Revenda']]){
-   if(side==='purchase'&&isBroker(deal))continue;
-   const value=deal[side+'_flow']?.model?.advance_percent;
-   if(value==null||String(value).trim()===''||!Number.isFinite(Number(value)))continue;
-   const line=document.createElement('div');
-   const percent=Number(value).toLocaleString('pt-BR',{maximumFractionDigits:2});
-   line.textContent='Advance '+label+': '+percent+'%';
-   cell.append(line);
-  }
-  if(!cell.childElementCount)cell.textContent='—';
  }
  window.aesTraderRenderShipments=function(){
   const body=$('trShipmentRows');
@@ -12002,7 +12022,6 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    if(!courierButton.childElementCount)courierButton.textContent='+ Adicionar';
    courierButton.onclick=()=>openTradeShipmentCourier(deal,courier);
    courierCell.append(courierButton);
-   renderTradeShipmentAdvance(row.insertCell(),deal);
    const button=document.createElement('button');
    button.type='button';button.className='btn';button.textContent='Abrir operação';button.onclick=()=>open(deal);
    row.insertCell().append(button);
@@ -12020,7 +12039,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
  }
  window.aesTraderApplyListFilters=()=>render();
  window.aesTraderClearListFilters=()=>{traderFilterIds.forEach(id=>{if($(id))$(id).value='';});$('trFilterStatus').value='active';render();};
- function render(){renderBrokerFinance();window.aesTraderRenderDocuments?.();window.aesTraderRenderShipments();const body=$('aesTraderRows');body.replaceChildren();$('aesTraderStatus').textContent=deals.length+' operação(ões) cadastrada(s)';if(!deals.length){body.innerHTML='<tr><td colspan="'+(listMode==='broker'?9:11)+'">Nenhuma operação Trader cadastrada.</td></tr>';return}for(const d of deals.filter(d=>isBroker(d)===(listMode==='broker')).filter(tradeMatchesFilters)){const pc=d.purchase_flow?.commercial||{},sc=d.sale_flow?.commercial||{},buy=Number(pc.quantity??d.quantity)*Number(pc.unit_price??d.purchase_unit_price),sale=Number(sc.quantity??d.quantity)*Number(sc.unit_price??d.sale_unit_price),margin=sale-buy;const row=body.insertRow(),reconciliation=tradeSaleReconciliation(d);if(reconciliation.status==='matched'){row.classList.add('aes-trade-reconciled');row.dataset.reconciled='true';}row.dataset.tradeId=d.id;[d.trade_number,localDate(d.trade_date),name(tradeSupplierId(d))+' → '+name(tradeBuyerId(d)),(isBroker(d)?'':(pc.product||d.product)+' · '+(pc.quantity??d.quantity)+' '+(pc.unit||d.unit)+' → ')+(sc.product||d.product)+' · '+(sc.quantity??d.quantity)+' '+(sc.unit||d.unit),isBroker(d)?'—':money(buy,d.currency),money(sale,d.currency),isBroker(d)?'—':money(margin,d.currency),{draft:'Draft',confirmed:'Confirmado',cancelled:'Cancelado',finalized:'Finalizado'}[operationStatus(d)]||operationStatus(d)].forEach((value,i)=>{const cell=row.insertCell();cell.textContent=value;if(i===6&&margin<0)cell.style.color='#ad2535'});const productCell=row.cells[3];productCell.replaceChildren();for(const [label,commercial] of (isBroker(d)?[['Venda',sc]]:[['Compra',pc],['Venda',sc]])){const block=document.createElement('div'),caption=document.createElement('small'),product=document.createElement('div'),quantity=document.createElement('div');block.style.marginBottom='10px';caption.textContent=label;caption.style.cssText='display:block;color:#64748b;font-size:10px;margin-bottom:3px';product.textContent=commercial.product||d.product||'—';product.style.cssText='font-weight:600;white-space:normal;overflow-wrap:anywhere';quantity.textContent='Quantidade: '+(commercial.quantity??d.quantity)+' '+(commercial.unit||d.unit||'');quantity.style.cssText='margin-top:4px;color:#475569';block.append(caption,product,quantity);productCell.append(block)}const parties=row.cells[2];parties.replaceChildren();for(const [label,company] of (isBroker(d)?[['Exportador',name(d.sale_flow?.parties?.exporter||d.trader_company_id)],['Importador',name(d.sale_flow?.parties?.importer||d.buyer_id)]]:[['Fornecedor',name(tradeSupplierId(d))],['Comprador',name(tradeBuyerId(d))]])){const block=document.createElement('div'),caption=document.createElement('small'),value=document.createElement('div');block.style.marginBottom='8px';caption.textContent=label;caption.style.cssText='display:block;color:#64748b;font-size:10px;margin-bottom:3px';value.textContent=company;value.style.cssText='font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.4';block.append(caption,value);parties.append(block)}{const badge=document.createElement('small');badge.style.cssText='display:block;margin-top:2px';badge.textContent={unavailable:'Conciliação indisponível',matched:'Conciliado',partial:'Parcialmente conciliado',unmatched:'Não conciliado'}[reconciliation.status];if(reconciliation.balance>0&&reconciliation.status!=='unavailable')badge.textContent+=' · Saldo a receber: '+money(reconciliation.balance,reconciliation.currency);row.cells[7].append(badge);}for(const index of [4,6])row.cells[index].hidden=listMode==='broker';const shipment=row.insertCell();shipment.className='trade-shipment-date';const saleModel=d.sale_flow?.model||{},purchaseModel=d.purchase_flow?.model||{},shippingModel=(saleModel.shipping_from||saleModel.shipping_until)?saleModel:purchaseModel;const month=v=>/^\d{4}-\d{2}$/.test(String(v||''))?String(v).slice(5,7)+'/'+String(v).slice(0,4):'—';shipment.textContent=month(shippingModel.shipping_from)+' → '+month(shippingModel.shipping_until);
+ function render(){renderBrokerFinance();window.aesTraderRenderDocuments?.();window.aesTraderRenderShipments();const body=$('aesTraderRows');body.replaceChildren();$('aesTraderStatus').textContent=deals.length+' operação(ões) cadastrada(s)';if(!deals.length){body.innerHTML='<tr><td colspan="'+(listMode==='broker'?9:11)+'">Nenhuma operação Trader cadastrada.</td></tr>';return}for(const d of deals.filter(d=>isBroker(d)===(listMode==='broker')).filter(tradeMatchesFilters)){const pc=d.purchase_flow?.commercial||{},sc=d.sale_flow?.commercial||{},buy=Number(pc.quantity??d.quantity)*Number(pc.unit_price??d.purchase_unit_price),sale=Number(sc.quantity??d.quantity)*Number(sc.unit_price??d.sale_unit_price),margin=sale-buy;const row=body.insertRow(),reconciliation=tradeSaleReconciliation(d);if(reconciliation.status==='matched'){row.classList.add('aes-trade-reconciled');row.dataset.reconciled='true';}row.dataset.tradeId=d.id;[d.trade_number,localDate(d.trade_date),name(tradeSupplierId(d))+' → '+name(tradeBuyerId(d)),(isBroker(d)?'':(pc.product||d.product)+' · '+(pc.quantity??d.quantity)+' '+(pc.unit||d.unit)+' → ')+(sc.product||d.product)+' · '+(sc.quantity??d.quantity)+' '+(sc.unit||d.unit),isBroker(d)?'—':money(buy,d.currency),money(sale,d.currency),isBroker(d)?'—':money(margin,d.currency),{draft:'Draft',confirmed:'Confirmado',cancelled:'Cancelado',finalized:'Finalizado'}[operationStatus(d)]||operationStatus(d)].forEach((value,i)=>{const cell=row.insertCell();cell.textContent=value;if(i===6&&margin<0)cell.style.color='#ad2535'});const productCell=row.cells[3];productCell.replaceChildren();for(const [label,commercial] of (isBroker(d)?[['Venda',sc]]:[['Compra',pc],['Venda',sc]])){const block=document.createElement('div'),caption=document.createElement('small'),product=document.createElement('div'),quantity=document.createElement('div');block.style.marginBottom='10px';caption.textContent=label;caption.style.cssText='display:block;color:#64748b;font-size:10px;margin-bottom:3px';product.textContent=commercial.product||d.product||'—';product.style.cssText='font-weight:600;white-space:normal;overflow-wrap:anywhere';quantity.textContent='Quantidade: '+(commercial.quantity??d.quantity)+' '+(commercial.unit||d.unit||'');quantity.style.cssText='margin-top:4px;color:#475569';block.append(caption,product,quantity);productCell.append(block)}const parties=row.cells[2];parties.replaceChildren();for(const [label,company] of (isBroker(d)?[['Exportador',name(d.sale_flow?.parties?.exporter||d.trader_company_id)],['Importador',name(d.sale_flow?.parties?.importer||d.buyer_id)]]:[['Fornecedor',name(tradeSupplierId(d))],['Comprador',name(tradeBuyerId(d))]])){const block=document.createElement('div'),caption=document.createElement('small'),value=document.createElement('div');block.style.marginBottom='8px';caption.textContent=label;caption.style.cssText='display:block;color:#64748b;font-size:10px;margin-bottom:3px';value.textContent=company;value.style.cssText='font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.4';block.append(caption,value);parties.append(block)}{const badge=document.createElement('small');badge.style.cssText='display:block;margin-top:2px';badge.textContent={unavailable:'Conciliação indisponível',matched:'Conciliado',partial:'Parcialmente conciliado',unmatched:'Não conciliado'}[reconciliation.status];if(reconciliation.balance>0&&reconciliation.status!=='unavailable')badge.textContent+=' · Saldo a receber: '+money(reconciliation.balance,reconciliation.currency);row.cells[7].append(badge);}if(!isBroker(d))renderImportAdvance(row.cells[7],d,tradeReconciliation(d));for(const index of [4,6])row.cells[index].hidden=listMode==='broker';const shipment=row.insertCell();shipment.className='trade-shipment-date';const saleModel=d.sale_flow?.model||{},purchaseModel=d.purchase_flow?.model||{},shippingModel=(saleModel.shipping_from||saleModel.shipping_until)?saleModel:purchaseModel;const month=v=>/^\d{4}-\d{2}$/.test(String(v||''))?String(v).slice(5,7)+'/'+String(v).slice(0,4):'—';shipment.textContent=month(shippingModel.shipping_from)+' → '+month(shippingModel.shipping_until);
 const containers=row.insertCell();
 containers.className='trade-container-count';
 const saleContainers=saleModel.container_qty,purchaseContainers=purchaseModel.container_qty;
