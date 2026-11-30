@@ -546,15 +546,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
 <div id="contractListView">
   <div class="card contract-filters">
-    <h3>Filtros</h3>
-    <div class="contract-filter-grid">
-      <div><label>Data Inicial</label><input id="contractDateFrom" type="date"></div>
-      <div><label>Data Final</label><input id="contractDateTo" type="date"></div>
-      <div><label>Exportador</label><input id="contractExporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
-      <div><label>Importador</label><input id="contractImporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
-      <div><label>Produto</label><select id="contractProductFilter"><option value="">Todos</option><option>Sesame Seeds</option><option>Kidney Beans</option><option>Green Mung Beans</option><option>Popcorn</option></select></div>
-      <div><label>Visualizar Contratos Cancelados</label><select id="contractCancelledFilter" onchange="filterContracts()"><option value="no">Não</option><option value="yes">Sim — somente cancelados</option><option value="all">Todos</option></select></div>
-      <div class="toolbar"><button class="btn primary" onclick="filterContracts()">Aplicar Filtros</button><button class="btn" onclick="clearContractFilters()">Limpar</button></div>
+    <div class="contract-filter-grid" role="group" aria-label="Filtros de contratos">
+      <div><label for="contractDateFrom">Data Inicial</label><input id="contractDateFrom" type="date"></div>
+      <div><label for="contractDateTo">Data Final</label><input id="contractDateTo" type="date"></div>
+      <div><label for="contractExporterFilter">Exportador</label><input id="contractExporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
+      <div><label for="contractImporterFilter">Importador</label><input id="contractImporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
+      <div><label for="contractProductFilter">Produto</label><select id="contractProductFilter"><option value="">Todos</option><option>Sesame Seeds</option><option>Kidney Beans</option><option>Green Mung Beans</option><option>Popcorn</option></select></div>
+      <div><label for="contractCancelledFilter">Cancelados</label><select id="contractCancelledFilter" onchange="filterContracts()"><option value="no">Não</option><option value="yes">Sim — somente cancelados</option><option value="all">Todos</option></select></div>
+      <div class="toolbar"><button class="btn primary" onclick="filterContracts()">Filtrar</button><button class="btn" onclick="clearContractFilters()">Limpar</button></div>
     </div>
   </div>
 
@@ -573,22 +572,23 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </tbody>
       </table>
     </div>
-    <div id="contractListTotals" style="display:flex;flex-wrap:wrap;gap:28px;align-items:center;margin-top:12px;padding:14px 18px;background:#142b46;color:#fff;border-radius:8px" aria-live="polite">
-      <div><span style="font-size:12px;color:#c9d7e8">Quantidade de contêineres</span><strong id="contractTotalContainers" style="display:block;font-size:22px;margin-top:3px">0</strong></div>
-      <div><span style="font-size:12px;color:#c9d7e8">Quantidade em toneladas</span><strong id="contractTotalTonnes" style="display:block;font-size:22px;margin-top:3px">0 t</strong></div>
-      <span class="sub" style="margin-left:auto;color:#c9d7e8">Totais dos contratos exibidos</span>
+    <div class="contract-list-footer">
+      <div id="contractListTotals" aria-live="polite" aria-label="Totais dos contratos exibidos">
+        <span>Contêineres <strong id="contractTotalContainers">0</strong></span>
+        <span>Toneladas <strong id="contractTotalTonnes">0 t</strong></span>
+      </div>
+      <button class="btn primary" onclick="exportContractsExcel()">⬇ Gerar Excel</button>
     </div>
-    <div class="toolbar" style="margin-top:12px;justify-content:flex-end"><button class="btn primary" onclick="exportContractsExcel()">⬇ Gerar Excel</button></div>
   </div>
 </div>
 
 <div id="contractFormView" style="display:none">
-  <p id="contractCloudStatus" role="status" style="margin:0 0 12px;padding:10px 14px;background:#edf5ff;color:#17436b;border-radius:8px">Conectando ao Supabase…</p>
-  <div class="toolbar" style="margin-bottom:12px"><button class="btn" onclick="showContractList()">← Voltar para Lista de Contratos</button><span class="badge info" id="editingContractBadge">Novo Contrato</span></div>
+  <p id="contractCloudStatus" role="status">Conectando ao Supabase…</p>
+  <div class="toolbar contract-form-toolbar"><button class="btn" onclick="showContractList()">← Voltar para Lista de Contratos</button><span class="badge info" id="editingContractBadge">Novo Contrato</span></div>
   <div class="card">
     <div class="tabs"><button class="tab active" data-tab="c1">Dados Gerais</button><button class="tab" data-tab="c8">Shipping Instruction</button></div>
     <div id="c1" class="tabpane active">
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
+      <div class="card">
         <h3>Dados Principais</h3>
         <div class="grid4">
           <div><label for="contractOrderNumber">Order Number</label><input id="contractOrderNumber" placeholder="Digite a Order Number" autocomplete="off" required></div>
@@ -606,11 +606,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </div>
 
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
+      <div class="card">
         <h3>Logística e Condição Comercial</h3>
         <div class="grid4">
-          <div><label>Port of Loading</label><input id="contractPortOrigin" list="aesPortNames" autocomplete="off"><datalist id="aesPortNames"></datalist></div>
-          <div><label>Port of Discharge</label><input id="contractPortDestiny" list="aesPortNames" autocomplete="off"><button class="btn" type="button" onclick="aesAddPort()">+ Cadastrar porto</button></div>
+          <div><label for="contractPortOrigin">Port of Loading</label><input id="contractPortOrigin" list="aesPortNames" autocomplete="off"><datalist id="aesPortNames"></datalist></div>
+          <div class="contract-port-field"><label for="contractPortDestiny">Port of Discharge</label><input id="contractPortDestiny" list="aesPortNames" autocomplete="off"><button class="btn" type="button" onclick="aesAddPort()" aria-label="Cadastrar porto">+ Porto</button></div>
           <div>
             <label>Bank Data</label>
             <div class="lookup">
@@ -627,15 +627,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </div>
 
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
-        <div class="pagehead" style="margin-bottom:8px">
+      <div class="card">
+        <div class="pagehead">
           <div><h3 style="margin:0">Produto e Valores</h3><div class="sub">Itens comerciais vinculados ao contrato.</div></div>
           <button class="btn" onclick="notify('Nova linha de produto adicionada no protótipo.')">+ Adicionar Produto</button>
         </div>
         <div class="tablewrap">
-          <table>
+          <table class="contract-products-table">
             <thead><tr><th>Description</th><th>Product</th><th>NCM / HS Code</th><th>Year</th><th>Quantity ton</th><th>Unit Price</th><th>Qty Container</th><th>Total Price</th><th>Advance Payment</th><th>Balance</th></tr></thead>
-            <tbody><tr><td><input id="contractDescription" value="Sesame Seeds – Crop 2026"></td><td><input id="contractProduct" value="Sesame Seeds"></td><td><div style="position:relative;min-width:240px"><input id="contractHsCode" autocomplete="off" placeholder="Digite o produto em português ou o NCM" title="Tabela oficial vigente em 24/09/2026; confirme a classificação no Classif" aria-label="Pesquisar NCM por produto ou código" aria-controls="aesNcmResults"><div id="aesNcmResults" role="listbox" hidden style="position:absolute;z-index:1000;top:100%;left:0;min-width:350px;max-width:min(650px,90vw);max-height:280px;overflow:auto;background:#fff;border:1px solid #cbd5e1;box-shadow:0 10px 22px #0002"></div></div></td><td><input value="2026"></td><td><input id="contractQuantityTon" type="number" step="0.001" value="540" oninput="calculateContractValues()"></td><td><input id="contractUnitPrice" type="number" step="0.01" value="1120" oninput="calculateContractValues()"></td><td><input id="contractQtyContainer" value="10" oninput="calculateContractValues()"></td><td><input id="contractTotalPrice" value="604800.00" readonly></td><td><input id="contractAdvancePayment" value="120960.00" readonly></td><td><input id="contractBalance" value="483840.00" readonly></td></tr></tbody>
+            <tbody><tr><td><input id="contractDescription" value="Sesame Seeds – Crop 2026"></td><td><input id="contractProduct" value="Sesame Seeds"></td><td><div><input id="contractHsCode" autocomplete="off" placeholder="Produto ou NCM" title="Tabela oficial vigente em 24/09/2026; confirme a classificação no Classif" aria-label="Pesquisar NCM por produto ou código" aria-controls="aesNcmResults"><div id="aesNcmResults" role="listbox" hidden style="position:absolute;z-index:1000;top:100%;left:0;min-width:350px;max-width:min(650px,90vw);max-height:280px;overflow:auto;background:#fff;border:1px solid #cbd5e1;box-shadow:0 10px 22px #0002"></div></div></td><td><input value="2026"></td><td><input id="contractQuantityTon" type="number" step="0.001" value="540" oninput="calculateContractValues()"></td><td><input id="contractUnitPrice" type="number" step="0.01" value="1120" oninput="calculateContractValues()"></td><td><input id="contractQtyContainer" value="10" oninput="calculateContractValues()"></td><td><input id="contractTotalPrice" value="604800.00" readonly></td><td><input id="contractAdvancePayment" value="120960.00" readonly></td><td><input id="contractBalance" value="483840.00" readonly></td></tr></tbody>
           </table>
         </div>
         <div class="grid3" style="margin-top:10px">
@@ -645,25 +645,21 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </div>
 
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
-        <div class="pagehead" style="margin-bottom:8px">
+      <div class="card">
+        <div class="pagehead">
           <div><h3 style="margin:0">Documentos Necessários para Exportação</h3><div class="sub">Definição dos documentos obrigatórios do contrato.</div></div>
           <button class="btn" onclick="addContractDocument()">+ Adicionar Documento</button>
         </div>
         <div class="tablewrap">
-          <table>
+          <table class="contract-documents-table">
             <thead><tr><th>Documento</th><th>Quantity ORIGINAL</th><th>CÓPIAS</th><th>Obrigatório</th><th>Observação / Requisito</th></tr></thead>
-            <tbody id="contractDocumentsBody">
-              <tr><td><input value="Commercial Invoice"></td><td><input type="number" min="0" step="1" value="1"></td><td><input type="number" min="0" step="1" value="0"></td><td><select><option selected>Yes</option><option>No</option></select></td><td><input value="-"></td></tr>
-              <tr><td><input value="Phytosanitary Certificate"></td><td><input type="number" min="0" step="1" value="1"></td><td><input type="number" min="0" step="1" value="0"></td><td><select><option selected>Yes</option><option>No</option></select></td><td><input value="Original required"></td></tr>
-              <tr><td><input value="Certificate of Origin"></td><td><input type="number" min="0" step="1" value="1"></td><td><input type="number" min="0" step="1" value="0"></td><td><select><option selected>Yes</option><option>No</option></select></td><td><input value="-"></td></tr>
-            </tbody>
+            <tbody id="contractDocumentsBody"></tbody>
           </table>
         </div>
       </div>
 
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
-        <div class="pagehead" style="margin-bottom:8px">
+      <div class="card">
+        <div class="pagehead">
           <div><h3 style="margin:0">Cláusulas</h3><div class="sub">Cláusulas padrão e condições especiais do contrato.</div></div>
           <div class="toolbar"><select id="aesTemplateSelect"><option value="">Selecionar modelo de contrato / cláusulas</option></select><button class="btn" type="button" onclick="aesApplyTemplate()">Carregar modelo</button><button class="btn" type="button" onclick="aesToggleTemplateForm()">+ Cadastrar modelo</button></div>
         </div>
@@ -685,8 +681,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </div>
 
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
-        <div class="pagehead" style="margin-bottom:8px">
+      <div class="card">
+        <div class="pagehead">
           <div>
             <h3 style="margin:0">Proforma Invoice</h3>
             <div class="sub">A Proforma será gerada em PDF usando automaticamente os dados cadastrados acima.</div>
@@ -699,7 +695,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </div>
 
-      <div class="card" style="box-shadow:none;margin:0 0 12px;padding:14px">
+      <div class="card">
         <div style="margin-top:12px">
           <div style="margin-bottom:12px"><label>Assinatura cadastrada do Exporter</label><div class="toolbar"><select id="contractSignatureSelect" onfocus="aesLoadSignatures()" onchange="aesChooseSignature(this.value)" style="flex:1"><option value="">Selecione uma assinatura salva</option></select><button type="button" class="btn" onclick="document.getElementById('aesSignatureRegistration').hidden=false">+ Cadastrar assinatura</button></div><input id="contractSignatureName" type="hidden"><input id="contractSignatureStamp" type="hidden"><input id="contractSignatureImage" type="hidden"><div id="aesSignatureSelected" class="sub" style="margin-top:6px"></div></div>
           <div id="aesSignatureRegistration" hidden style="padding:12px;border:1px solid #d9dee5;border-radius:8px;margin-bottom:12px"><div class="grid"><div><label>Nome do signatário</label><input id="signatureRegistryName"></div><div><label>Carimbo</label><input id="signatureRegistryStamp" placeholder="Empresa / cargo"></div><div><label>Assinatura e carimbo · JPG</label><input id="signatureRegistryFile" type="file" accept="image/jpeg,.jpg,.jpeg"></div></div><div class="toolbar" style="margin-top:10px"><button type="button" class="btn primary" id="signatureRegistrySave" onclick="aesSaveSignatureTemplate()">Salvar no cadastro</button><button type="button" class="btn" onclick="document.getElementById('aesSignatureRegistration').hidden=true">Fechar</button></div><div class="sub">Assinatura salva no Exporter e disponível para outras ordens.</div></div>
@@ -7038,16 +7034,23 @@ function calculateContractValues(){
   const wrap=document.getElementById('contractAdvancePercentWrap');
   if(wrap) wrap.style.display=required?'':'none';
 }
-function addContractDocument(){
+function contractDocumentFields(row){
+  return [...row.cells].map((cell,index)=>cell.querySelector(index===3?'select':'input'));
+}
+function collectContractDocuments(){
+  return Array.from(document.getElementById('contractDocumentsBody').rows,row=>
+    contractDocumentFields(row).map(field=>field.value));
+}
+function addContractDocument(values=['','1','0','Yes','']){
   const body=document.getElementById('contractDocumentsBody');
   if(!body)return;
-  const tr=document.createElement('tr');
-  tr.innerHTML=`<td><input placeholder="Documento"></td>
-    <td><input type="number" min="0" step="1" value="1"></td>
-    <td><input type="number" min="0" step="1" value="0"></td>
-    <td><select><option>Yes</option><option>No</option></select></td>
-    <td><div class="lookup"><input placeholder="Observação / Requisito"><button class="btn" type="button" onclick="this.closest('tr').remove()">Excluir</button></div></td>`;
-  body.appendChild(tr);
+  const row=body.insertRow();
+  row.innerHTML=`<td><input placeholder="Documento" aria-label="Documento"></td>
+    <td><input type="number" min="0" step="1" aria-label="Quantidade de originais"></td>
+    <td><input type="number" min="0" step="1" aria-label="Quantidade de cópias"></td>
+    <td><select data-aes-no-search aria-label="Obrigatório"><option value="Yes">Yes</option><option value="No">No</option></select></td>
+    <td><div class="contract-document-note"><input placeholder="Observação / Requisito" aria-label="Observação / Requisito"><button class="btn" type="button" onclick="this.closest('tr').remove()">Excluir</button></div></td>`;
+  contractDocumentFields(row).forEach((field,index)=>{field.value=values[index]??''});
 }
 setTimeout(calculateContractValues,0);
 
@@ -7251,10 +7254,8 @@ function generateContractDocument(printNow){
   const importer=lookupUserDetails(fieldVal('cImporter')||fieldVal('contractImporterSearch'),fieldVal('contractImporterId'));
   const consignee=lookupUserDetails(fieldVal('cConsignee'));
   const notifyParty=lookupUserDetails(fieldVal('cNotify'));
-  const docs=[...document.querySelectorAll('#contractDocumentsBody tr')].map(tr=>{
-    const els=tr.querySelectorAll('input,select');
-    return [els[0]?.value||'',els[1]?.value||'0',els[2]?.value||'0',els[3]?.value||'',els[4]?.value||''];
-  });
+  const docs=collectContractDocuments().map(([name,originals,copies,required,note])=>
+    [name,originals||'0',copies||'0',required,note]);
   const standardClauses=fieldVal('contractStandardClauses');
   const specialClauses=fieldVal('contractSpecialClauses');
   const hasBroker=fieldVal('contractHasBroker')==='yes';
@@ -9512,10 +9513,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     menu.hidden=false;$(searchId).setAttribute('aria-expanded','true');
   }
   function snapshot(){
-    const data={}; fields().forEach((el,index)=>{data[el.id||'field_'+index]=el.type==='checkbox'?el.checked:el.value});
+    const data={}; fields().forEach((el,index)=>{if(!(el.closest('#contractDocumentsBody')||el.classList.contains('aes-search-select-input')))data[el.id||'field_'+index]=el.type==='checkbox'?el.checked:el.value});
     data.contractFreightPerContainer=val('contractFreightPerContainer');
     data.contractFobValue=val('contractFobValue');
-    data._docs=[...$('contractDocumentsBody').rows].map(row=>[...row.querySelectorAll('input,select')].map(el=>el.value));
+    data._docs=collectContractDocuments();
     if(window.selectedBankData)data._selectedBankData=window.selectedBankData;
     if(window.selectedSIBankData)data._selectedSIBankData=window.selectedSIBankData;
     return data;
@@ -9527,7 +9528,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     window.aesRestoreContractDocuments?.(data._docs);
     window.selectedBankData=data._selectedBankData||null;
     window.selectedSIBankData=data._selectedSIBankData||null;
-    fields().forEach((el,index)=>{const key=el.id||'field_'+index;if(key==='contractIncoterm'){el.value=data.contractIncoterm??data.cIncoterm??data['field_'+index]??'';return}if(Object.hasOwn(data,key)){if(el.type==='checkbox')el.checked=Boolean(data[key]);else el.value=el.type==='month'?String(data[key]||'').slice(0,7):data[key]}});
+    fields().forEach((el,index)=>{if(el.closest('#contractDocumentsBody')||el.classList.contains('aes-search-select-input'))return;const key=el.id||'field_'+index;if(key==='contractIncoterm'){el.value=data.contractIncoterm??data.cIncoterm??data['field_'+index]??'';return}if(Object.hasOwn(data,key)){if(el.type==='checkbox')el.checked=Boolean(data[key]);else el.value=el.type==='month'?String(data[key]||'').slice(0,7):data[key]}});
     window.calculateContractValues?.();window.toggleContractBroker?.();
   }
   function contractListIncoterm(details){
@@ -10576,10 +10577,27 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  window.saveAccess=async()=>{try{if(!client())throw Error('Entre no sistema antes de salvar.');const company=$('accessCompany').value.trim(),password=$('accessPassword').value;if(!company)throw Error('Informe a empresa.');const matching=[...$('aesCompanyNames').options].find(o=>o.value===company);if(!matching)throw Error('Selecione uma empresa cadastrada em USER.');$('accessCompany').dataset.companyId=matching.dataset.id;if(!password)throw Error('Informe a senha do portal.');const record={company_name:company,company_id:$("accessCompany").dataset.companyId||null,website:$('accessWebsite').value.trim(),login_name:$('accessLogin').value.trim(),status:$('accessStatus').value,emails:emails(),phones:phones(),encrypted_payload:await seal({password,notes:$('accessNotes').value})};const query=accessEditId?client().from('aes_access_vault').update(record).eq('id',accessEditId):client().from('aes_access_vault').insert(record);const {error}=await query;if(error)throw error;accessEditId=null;window.clearAccessForm();await loadVault();notify('Acesso salvo para os administradores.')}catch(e){notify('Falha ao salvar acesso: '+e.message)}};
  const oldClear=window.clearAccessForm;window.clearAccessForm=()=>{oldClear();accessEditId=null;$('aesAccessEmails').replaceChildren();$('aesAccessPhones').replaceChildren();addEmail();addPhone()};
  window.filterAccesses=()=>{window.renderAccesses();decorateAccessRows()};
- const docs=['Bill of Lading','Packing List','Phytosanitary Certificate','Certificate of Origin','Fumigation Certificate','Commercial Invoice','Quality Certificate','Weight Certificate','Health Certificate','NON-GMO Certificate','Stuffing Report','Insurance Certificate'];
- window.aesRestoreContractDocuments=rows=>{if(!Array.isArray(rows))return;defaultDocs();const body=$('contractDocumentsBody');body.replaceChildren();for(const values of rows){window.addContractDocument();const fields=[...body.lastElementChild.querySelectorAll('input,select')];(values.length===4?[values[0],values[1],0,values[2],values[3]]:values).forEach((v,i)=>{if(fields[i])fields[i].value=v})}};
- function defaultDocs(){const body=$('contractDocumentsBody');body.replaceChildren();for(const name of docs){const r=body.insertRow();const field=r.insertCell(),inp=document.createElement('input');inp.value=name;field.append(inp);const original=r.insertCell(),q=document.createElement('input');q.type='number';q.min='0';q.step='1';q.value='1';original.append(q);const copies=r.insertCell(),c=document.createElement('input');c.type='number';c.min='0';c.step='1';c.value='0';copies.append(c);const mandatory=r.insertCell(),sel=document.createElement('select');for(const text of ['Yes','No']){const o=document.createElement('option');o.textContent=text;sel.append(o)}mandatory.append(sel);const note=r.insertCell(),n=document.createElement('input');n.placeholder='Observação';note.append(n)}}
- function installNewContract(){const oldNew=window.showContractForm;window.showContractForm=function(order){const result=oldNew.apply(this,arguments);const field=$('contractOrderNumber');field.readOnly=Boolean(order);field.placeholder=order?'Order Number deste contrato':'Digite a Order Number';if(!order){defaultDocs();const preferred=templates.find(t=>t.is_default);if(preferred){$('aesTemplateSelect').value=preferred.id;$('contractStandardClauses').value=preferred.standard_clauses;$('contractSpecialClauses').value=preferred.special_clauses||''}}return result}};
+ const defaultContractDocuments=[
+   'Commercial Invoice','Packing List','Bill of Lading','Certificate of Origin',
+   'Phytosanitary Certificate','Fumigation Certificate','Weight Certificate',
+   'Quality Certificate','Insurance Certificate'
+ ];
+ window.aesRestoreContractDocuments=rows=>{
+   $('contractDocumentsBody').replaceChildren();
+   if(!Array.isArray(rows)){
+     defaultContractDocuments.forEach(name=>addContractDocument([name,'1','0','Yes','']));
+     return;
+   }
+   for(const values of rows){
+     if(!Array.isArray(values))continue;
+     const [name,originals,copies,required,note]=values.length===4
+       ?[values[0],values[1],'0',values[2],values[3]]
+       :[...values.slice(0,4),values.length>=6?values[5]:values[4]];
+     const mandatory=/^(no|n[aã]o|false)$/i.test(String(required??'').trim())?'No':'Yes';
+     addContractDocument([name,originals,copies,mandatory,note]);
+   }
+ };
+ function installNewContract(){const oldNew=window.showContractForm;window.showContractForm=function(order){const result=oldNew.apply(this,arguments);const field=$('contractOrderNumber');field.readOnly=Boolean(order);field.placeholder=order?'Order Number deste contrato':'Digite a Order Number';if(!order){window.aesRestoreContractDocuments();const preferred=templates.find(t=>t.is_default);if(preferred){$('aesTemplateSelect').value=preferred.id;$('contractStandardClauses').value=preferred.standard_clauses;$('contractSpecialClauses').value=preferred.special_clauses||''}}return result}};
  window.addEventListener('aes-contracts-updated',()=>{ /* refresh after save */ });
  async function loadTemplates(){if(!client())return;const {data,error}=await client().from('aes_contract_templates').select('*').order('id',{ascending:false});if(error)return notify('Modelos: '+error.message);templates=data||[];const sel=$('aesTemplateSelect');sel.replaceChildren(new Option('Selecionar modelo de contrato / cláusulas',''));for(const t of templates)sel.add(new Option(`${t.name} · ${t.country||'Todos os países'}${t.customer_id?' · Cliente específico':''}`,t.id));}
  window.aesApplyTemplate=()=>{const t=templates.find(t=>String(t.id)===$('aesTemplateSelect').value);if(!t)return notify('Selecione um modelo.');$('contractStandardClauses').value=t.standard_clauses;$('contractSpecialClauses').value=t.special_clauses||'';notify('Modelo carregado. Salve o contrato para aplicar.')};
@@ -12514,6 +12532,152 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   white-space:nowrap;
 }
 #bookingRequestOrdersTable :is(.br-order-importer,.br-order-port){white-space:nowrap}
+</style>
+<style id="contract-worksheet">
+@media screen {
+  #contract :is(#contractListView,#contractFormView) {
+    --contract-grid-line:#cbd8e4;
+    --contract-grid-head:#dbe8f4;
+    --contract-grid-alt:#f4f8fc;
+  }
+  #contract .contract-pagehead{margin-bottom:5px}
+  #contractListView .contract-filters{padding:4px 7px;margin-bottom:5px;border-radius:5px}
+  #contractListView .contract-filter-grid{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr))!important;
+    gap:4px 6px;
+    margin:0!important;
+  }
+  #contractListView .contract-filter-grid :is(input,select,.btn){
+    min-height:26px;
+    padding:2px 5px;
+    border-radius:3px;
+    font-size:11px;
+  }
+  #contractListView .contract-filter-grid .toolbar{gap:3px}
+  #contractListView .contract-list-title{padding-inline:3px;margin-bottom:4px}
+  #contractListView .contract-list-wide>.tablewrap{border-radius:4px;border-color:var(--contract-grid-line)}
+  #contractListView #contractsTable{
+    width:100%!important;
+    border-collapse:separate!important;
+    border-spacing:0;
+  }
+  #contractListView #contractsTable :is(th,td){
+    border:0;
+    border-right:1px solid var(--contract-grid-line);
+    border-bottom:1px solid var(--contract-grid-line);
+    padding:2px 5px!important;
+    font-size:11px!important;
+    line-height:1.2!important;
+  }
+  #contractListView #contractsTable thead th{background:var(--contract-grid-head);color:#193b5b;font-size:10px!important}
+  #contractListView #contractsTable :is(th,td):first-child{
+    position:sticky;
+    left:0;
+    z-index:1;
+    white-space:nowrap;
+  }
+  #contractListView #contractsTable tbody tr{--contract-row-bg:#fff;background:var(--contract-row-bg)}
+  #contractListView #contractsTable tbody tr:nth-child(even){--contract-row-bg:var(--contract-grid-alt)}
+  #contractListView #contractsTable tbody tr:is(:hover,:focus-within){--contract-row-bg:#e7f0fb}
+  #contractListView #contractsTable tbody tr.aes-booking-pending{--contract-row-bg:#fff1f2}
+  #contractListView #contractsTable tbody tr.aes-booking-overdue{--contract-row-bg:#fee2e2}
+  #contractListView #contractsTable tbody td:first-child{background:var(--contract-row-bg)}
+  #contractListView #contractsTable td:is(:nth-child(3),:nth-child(4),:nth-child(10)){
+    max-width:23ch;
+    overflow-wrap:anywhere;
+  }
+  #contractListView #contractsTable :is(th,td):is(:nth-child(7),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13)){
+    text-align:right;
+    font-variant-numeric:tabular-nums;
+  }
+  #contractListView #contractsTable td:is(:nth-child(7),:nth-child(9),:nth-child(n+11)){white-space:nowrap}
+  #contractListView #contractsTable td .btn{
+    min-height:22px!important;
+    margin:0 2px 0 0!important;
+    padding:2px 4px!important;
+    border-radius:3px!important;
+  }
+  #contractListView .contract-list-footer{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:4px 10px;
+    margin-top:4px;
+    padding:4px 6px;
+    border:1px solid var(--contract-grid-line);
+    border-radius:4px;
+    background:var(--contract-grid-alt);
+  }
+  #contractListTotals{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11px;color:#284761}
+  #contractListTotals strong{margin-left:4px;font-size:13px;font-variant-numeric:tabular-nums}
+  #contractListView .contract-list-footer .btn{min-height:26px;padding:3px 7px;font-size:11px}
+
+  #contractFormView #contractCloudStatus{
+    margin:0 0 5px;
+    padding:4px 7px;
+    background:#edf5ff;
+    color:#17436b;
+    border-radius:4px;
+    font-size:11px;
+  }
+  #contractFormView>.contract-form-toolbar{margin-bottom:5px}
+  #contractFormView>.card{padding:7px}
+  #contractFormView>.card>.tabs{margin-bottom:5px}
+  #contractFormView #c1>.card{
+    margin:0 0 6px;
+    padding:6px 7px;
+    border-color:var(--contract-grid-line);
+    border-radius:4px;
+    box-shadow:none;
+  }
+  #contractFormView #c1>.card>.pagehead{margin-bottom:5px}
+  #contractFormView #c1>.card h3{font-size:13px;margin-bottom:4px}
+  #contractFormView #c1 :is(.grid2,.grid3,.grid4){gap:5px 7px;align-items:start}
+  #contractFormView #c1 label{margin-bottom:2px;font-size:10px;line-height:1.15}
+  #contractFormView #c1 :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){
+    min-width:0;
+    min-height:26px;
+    padding:3px 5px;
+    border:1px solid var(--contract-grid-line);
+    border-radius:3px;
+    font:inherit;
+    font-size:12px;
+  }
+  #contractFormView #c1 :is(input,textarea)[readonly]{background:var(--contract-grid-alt)}
+  #contractFormView #c1 textarea{min-height:47px}
+  #contractFormView :is(.contract-form-toolbar,#c1) .btn{min-height:26px;padding:3px 6px;border-radius:4px;font-size:11px}
+  #contractFormView #c1 .toolbar{gap:4px}
+  #contractFormView #c1 .lookup{grid-template-columns:minmax(0,1fr) 29px;gap:3px;align-items:start}
+  #contractFormView #c1 .contract-port-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 3px}
+  #contractFormView #c1 .contract-port-field label{grid-column:1/-1}
+  #contractFormView #c1 .tablewrap{border-color:var(--contract-grid-line);border-radius:3px}
+  #contractFormView #c1 :is(.contract-products-table,.contract-documents-table){
+    width:100%!important;
+    table-layout:fixed!important;
+  }
+  #contractFormView #c1 .contract-products-table{min-width:900px!important}
+  #contractFormView #c1 .contract-documents-table{min-width:560px!important}
+  #contractFormView #c1 :is(.contract-products-table,.contract-documents-table) :is(th,td){
+    border:1px solid var(--contract-grid-line);
+    padding:2px 4px!important;
+  }
+  #contractFormView #c1 th{background:var(--contract-grid-head);color:#193b5b}
+  #contractFormView #c1 .contract-products-table th:is(:nth-child(1),:nth-child(2)){width:14%!important}
+  #contractFormView #c1 .contract-products-table th:nth-child(3){width:19%!important}
+  #contractFormView #c1 .contract-products-table th:nth-child(4){width:6%!important}
+  #contractFormView #c1 .contract-documents-table th:first-child{width:28%!important}
+  #contractFormView #c1 .contract-documents-table th:is(:nth-child(2),:nth-child(3)){width:8%!important}
+  #contractFormView #c1 .contract-documents-table th:nth-child(4){width:12%!important}
+  #contractFormView #c1 .contract-document-note{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:3px;
+    align-items:center;
+  }
+  #contractFormView #c1 .contract-products-table td:nth-child(n+4) input,
+  #contractFormView #c1 .contract-documents-table input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+}
 </style>
 </body>
 </html>
