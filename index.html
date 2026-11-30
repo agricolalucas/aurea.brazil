@@ -10383,6 +10383,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 })();
 </script>
 <style>
+#orderContainersTable td.oc-importer-name{white-space:pre;line-height:1.15}
 #orderContainersTable .aes-ft-warning{font-weight:700;color:#a55e00}#orderContainersTable .aes-ft-overdue{font-weight:700;color:#b3262d}
 #bookingPendencyTable .aes-booking-task{min-width:145px;width:100%;min-height:32px;box-sizing:border-box;padding:5px 8px;border:1px solid #cbd8ea;border-radius:7px;font:inherit}
 .aes-freight-row{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:10px;overflow-x:auto;padding:14px;background:#f7faff;border:1px solid #dbe6f5;border-radius:12px;min-width:0}
@@ -10708,7 +10709,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      const records=window.orderContainerRecords?.[order]||[];
      tr.dataset.order=order;tr.dataset.booking=b.number;tr.dataset.line=b.line;
      const orderCell=cell(tr,order);orderCell.style.fontWeight='700';
-     cell(tr,b.number||'Aguardando booking');cell(tr,companies[c.importer_id]||'—');cell(tr,c.product||'—');
+     cell(tr,b.number||'Aguardando booking');
+     const importer=companies[c.importer_id]||'';
+     const importerLines=importer.trim().replace(/\s+/g,' ').match(/\S+(?: \S+){0,2}/g);
+     cell(tr,importerLines?.join('\n')||'—').classList.add('oc-importer-name');
+     cell(tr,c.product||'—');
      cell(tr,b.line||'—');cell(tr,b.brCntrType||d.contractContainerType||'—');cell(tr,qty||'—');
      const added=cell(tr,records.length);added.id='ocAdded-'+order;
      const pending=cell(tr,Math.max(0,qty-records.length));pending.id='ocPending-'+order;
