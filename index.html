@@ -7054,11 +7054,8 @@ function addContractDocument(values=['','1','0','Yes',''],fixed=false){
   [name,originals,copies,required,note].forEach((field,index)=>{field.value=values[index]??''});
   if(fixed){
     row.classList.add('contract-document-standard');
-    for(const field of [name,originals,copies]){
-      field.readOnly=true;
-      field.tabIndex=-1;
-    }
-    required.disabled=true;
+    name.readOnly=true;
+    name.tabIndex=-1;
     row.querySelector('button').remove();
   }
 }
@@ -10618,24 +10615,30 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  window.aesRestoreContractDocuments=rows=>{
    const key=name=>String(name??'').trim().toLowerCase().replace(/\s+/g,' ');
    const standardNames=new Set(defaultContractDocuments.map(key));
-   const standardNotes=new Map(), additional=[];
+   const savedStandard=new Map(), additional=[];
    for(const values of Array.isArray(rows)?rows:[]){
      if(!Array.isArray(values))continue;
      const [name,originals,copies,required,note]=values.length===4
        ?[values[0],values[1],'0',values[2],values[3]]
        :[...values.slice(0,4),values.length>=6?values[5]:values[4]];
      const nameKey=key(name);
+     const mandatory=/^(no|n[aã]o|false)$/i.test(String(required??'').trim())?'No':'Yes';
      if(standardNames.has(nameKey)){
-       if(String(note??'').trim()&&!standardNotes.has(nameKey))standardNotes.set(nameKey,note);
+       const saved=savedStandard.get(nameKey);
+       if(!saved){
+         savedStandard.set(nameKey,[String(originals??'').trim()||'1',String(copies??'').trim()||'0',mandatory,note??'']);
+       }else if(!String(saved[3]).trim()&&String(note??'').trim()){
+         saved[3]=note;
+       }
        continue;
      }
      if(!nameKey||/^(?:yes|no|sim|n[aã]o|[-–—]|\d+(?:[.,]\d+)?)$/i.test(nameKey))continue;
-     const mandatory=/^(no|n[aã]o|false)$/i.test(String(required??'').trim())?'No':'Yes';
      additional.push([name,originals,copies,mandatory,note]);
    }
    $('contractDocumentsBody').replaceChildren();
    for(const name of defaultContractDocuments){
-     addContractDocument([name,'1','0','Yes',standardNotes.get(key(name))??''],true);
+     const values=savedStandard.get(key(name))||['1','0','Yes',''];
+     addContractDocument([name,...values],true);
    }
    for(const values of additional)addContractDocument(values);
  };
@@ -12784,15 +12787,11 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     font-size:14px;
   }
   #contractFormView .contract-company-add:is(:hover,:focus-visible){background:#e0edff}
-  #contractFormView #c1 .contract-document-standard :is(input[readonly],select:disabled){
+  #contractFormView #c1 .contract-document-standard input[readonly]{
     border-color:transparent;
     background:transparent;
     color:#25374a;
-    opacity:1;
   }
-  #contractFormView #c1 .contract-document-standard input[type=number]{appearance:textfield}
-  #contractFormView #c1 .contract-document-standard input::-webkit-inner-spin-button{appearance:none}
-  #contractFormView #c1 .contract-document-standard select:disabled{appearance:none}
   #contractFormView #c1 .contract-document-standard .contract-document-note{grid-template-columns:minmax(0,1fr)}
 }
 </style>
