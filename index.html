@@ -1190,9 +1190,43 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="aes-plan-tabs" role="tablist" aria-label="Etapas da programação">
             <button type="button" data-plan-tab="services" class="active">Serviços e Calendário</button>
             <button type="button" data-plan-tab="program">Programação</button>
+            <button type="button" data-plan-tab="email-alerts" id="aesEmailAlertsTab">Tarefas · Alertas por e-mail</button>
           </div>
           <div class="aes-plan-panel active" id="aesPlanServices"></div>
           <div class="aes-plan-panel" id="aesPlanProgram"></div>
+          <div class="aes-plan-panel" id="aesPlanEmailAlerts">
+            <div class="card">
+              <h3>Agendar alerta por e-mail</h3>
+              <p class="sub" id="aesEmailService" role="status"></p>
+              <form id="aesEmailAlertForm">
+                <div class="grid2">
+                  <div><label for="aesEmailOrder">Ordem</label><select id="aesEmailOrder" required><option value="">Selecione a ordem</option></select></div>
+                  <div><label for="aesEmailType">Tipo de alerta</label><select id="aesEmailType"><option value="operational">Tarefa operacional</option><option value="advance_receivable">Adiantamento a cobrar</option><option value="advance_payable">Adiantamento a pagar</option></select></div>
+                  <div><label for="aesEmailImporter">Importador</label><div class="sub" id="aesEmailImporterName"></div><select id="aesEmailImporter"></select></div>
+                  <div><label for="aesEmailExporter">Exportador</label><div class="sub" id="aesEmailExporterName"></div><select id="aesEmailExporter"></select></div>
+                </div>
+                <div id="aesEmailAdvanceFields" hidden><div class="grid2">
+                  <div><label for="aesEmailAmount">Valor do adiantamento</label><input type="number" id="aesEmailAmount" min="0.01" max="999999999999" step="0.01"></div>
+                  <div><label for="aesEmailCurrency">Moeda</label><select id="aesEmailCurrency"><option>USD</option><option>BRL</option><option>EUR</option></select></div>
+                </div></div>
+                <div class="grid2">
+                  <div><label for="aesEmailDate">Data e hora de envio (Cuiabá)</label><input type="datetime-local" id="aesEmailDate" required></div>
+                  <div><label for="aesEmailSubject">Assunto</label><input id="aesEmailSubject" required maxlength="180"></div>
+                </div>
+                <label for="aesEmailMessage">Mensagem</label>
+                <textarea id="aesEmailMessage" rows="5" required maxlength="4800"></textarea>
+                <div class="toolbar" style="margin-top:8px">
+                  <button class="btn primary" id="aesEmailSubmit" type="submit" disabled>Agendar envio</button>
+                  <span class="sub" id="aesEmailFeedback" role="status"></span>
+                </div>
+              </form>
+            </div>
+            <div class="card">
+              <div class="pagehead"><h3>Alertas agendados e histórico</h3><button class="btn" id="aesEmailRefresh" type="button">Atualizar</button></div>
+              <div class="tablewrap"><table><thead><tr><th>Ordem</th><th>Destinatário</th><th>Tipo / assunto</th><th>Envio previsto</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="aesEmailHistory"></tbody></table></div>
+              <div class="toolbar" style="align-items:center;margin-top:8px"><button class="btn" id="aesEmailPrevious" type="button" disabled>Anterior</button><span class="sub" id="aesEmailPage"></span><button class="btn" id="aesEmailNext" type="button" disabled>Próxima</button></div>
+            </div>
+          </div>
           <div class="aes-plan-panel" id="aesPlanVessels" hidden></div>
         </div>
         <div id="aesTreatmentModal" class="aes-plan-modal" hidden role="dialog" aria-modal="true" aria-label="Cadastro de tratamento de fumigação">
@@ -1389,7 +1423,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const flow=$('aesPlanFlow');flow.replaceChildren();
    for(let i=0;i<definitions.length;i++){const [icon,label,when]=definitions[i],item=document.createElement('div');item.className='aes-plan-flow-item';const badgeIcon=document.createElement('span');badgeIcon.className='aes-plan-flow-icon';badgeIcon.textContent=icon;const copy=document.createElement('div'),heading=document.createElement('b'),sub=document.createElement('small');heading.textContent=(i+1)+'. '+label;sub.textContent=when?date(when):'Pendente';copy.append(heading,sub);item.append(badgeIcon,copy);flow.append(item)}
  }
- function tab(name){document.querySelectorAll('#aesPlanWorkspace [data-plan-tab]').forEach(b=>b.classList.toggle('active',b.dataset.planTab===name));for(const [n,id] of [['services','aesPlanServices'],['program','aesPlanProgram']])$(id).classList.toggle('active',name===n)}
+ function tab(name){document.querySelectorAll('#aesPlanWorkspace [data-plan-tab]').forEach(b=>b.classList.toggle('active',b.dataset.planTab===name));for(const [n,id] of [['services','aesPlanServices'],['program','aesPlanProgram'],['email-alerts','aesPlanEmailAlerts']])$(id).classList.toggle('active',name===n)}
  let routeVessels=[],routeRequest=0;
  const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(port of|porto|port)\b/g,'').replace(/[^a-z0-9]/g,'');
  const knownPorts={santos:'BRSSZ',paranagua:'BRPNG',navegantes:'BRNVT',itajai:'BRITJ',riogrande:'BRRIG',itapoa:'BRIOA',suape:'BRSUA',pecem:'BRPEC',jebelali:'AEJEA',dubai:'AEDXB',nhavasheva:'INNSA',mundra:'INMUN',qingdao:'CNTAO',shanghai:'CNSHA',damietta:'EGDAM'};
@@ -13006,6 +13040,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <script src="js/finance-orders-payments-excel.js?v=20261028-1"></script>
 <script src="js/finance-dre.js?v=20261121-1"></script>
 <script src="js/claim-evidence.js?v=20261126-claim-pdf"></script>
+<script src="js/export-email-alerts.js"></script>
 <style id="tradeCompactFilters20261125">
 #aesTraderList{padding:10px 12px}
 #aesTraderList .aes-trade-tabs{margin-top:6px;margin-bottom:4px;gap:2px}
