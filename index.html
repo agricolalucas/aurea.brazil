@@ -562,7 +562,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="pagehead contract-list-title"><h3>Lista de Contratos</h3><div class="sub"><span id="contractCount">6</span> contratos encontrados</div></div>
     <div class="tablewrap">
       <table id="contractsTable">
-        <thead><tr><th>Number</th><th hidden aria-hidden="true">Contract</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Cntrs Amount</th><th data-no-translate="true">Incoterm</th><th>Quantity ton</th><th>Product</th><th scope="col"><span>Preço</span><br><span data-no-translate>unit./MT</span></th><th>Unit Commission</th><th scope="col" data-no-translate>Advance<br>Value</th><th>Shipping Forecast - Initial Date</th><th>Shipping Forecast - Final Date</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Number</th><th hidden aria-hidden="true">Contract</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Cntrs Amount</th><th data-no-translate="true">Incoterm</th><th>Quantity ton</th><th>Product</th><th scope="col"><span>Preço</span><br><span data-no-translate>unit./MT</span></th><th>Unit Commission</th><th scope="col" data-no-translate>Advance<br>Value</th><th scope="col" class="shipping-forecast-heading" data-no-translate><span lang="pt-BR">Previsão de<br>embarque<br>Data inicial</span><span lang="en">Shipping<br>Forecast<br>Start date</span></th><th scope="col" class="shipping-forecast-heading" data-no-translate><span lang="pt-BR">Previsão de<br>embarque<br>Data final</span><span lang="en">Shipping<br>Forecast<br>End date</span></th><th>Ação</th></tr></thead>
         <tbody>
           <tr data-date="2026-09-02" data-exporter="Aurea Export" data-importer="Global Agro Foods" data-product="Sesame Seeds"><td>EX-1026</td><td>CT-2026-1026</td><td>Global Agro Foods</td><td>Aurea Export</td><td>25 kg bags</td><td>40' HC</td><td>10</td><td>—</td><td>540</td><td>Sesame Seeds</td><td>USD 1,120</td><td>USD 15/MT</td><td>—</td><td>01/10/2026</td><td>15/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1026')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1026')">Excluir</button></td></tr>
           <tr data-date="2026-09-05" data-exporter="Aurea Export" data-importer="Nile Trading" data-product="Kidney Beans"><td>EX-1031</td><td>CT-2026-1031</td><td>Nile Trading</td><td>Aurea Export</td><td>25 kg bags</td><td>20' GP</td><td>8</td><td>—</td><td>240.5</td><td>Kidney Beans</td><td>USD 920</td><td>USD 12/MT</td><td>—</td><td>10/10/2026</td><td>31/10/2026</td><td><button class="btn" onclick="showContractForm('EX-1031')">Abrir</button> <button class="btn" onclick="openCancelContract('EX-1031')">Excluir</button></td></tr>
@@ -979,7 +979,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           </div>
         </div>
         <div class="card" id="aesProgramBoard"><div class="pagehead" style="margin-bottom:0;align-items:center"><div><h3 style="margin:0">Tarefas operacionais</h3><div id="aesProgramBoardCaption" class="sub">Selecione uma Order liberada.</div></div><button class="btn" type="button" id="aesAlterOperationalTasks">✎ Alterar</button></div><div id="aesProgramBoardRows" hidden></div></div>
-        <div class="card"><h3>1. Contratos liberados</h3><div class="sub" style="margin-bottom:10px">O ETD programado deve permanecer dentro do Shipping Forecast da Order. O sistema alerta quando o navio escolhido ultrapassa a Final Date.</div><div class="tablewrap"><table id="releasedContractsTable"><thead><tr><th>Order</th><th>Importer</th><th>Exporter</th><th>Product</th><th>Quantity</th><th>Incoterm</th><th>Shipping Forecast - Initial Date</th><th>Shipping Forecast - Final Date</th><th>Status</th><th>Ação</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="card"><h3>1. Contratos liberados</h3><div class="sub" style="margin-bottom:10px">O ETD programado deve permanecer dentro do Shipping Forecast da Order. O sistema alerta quando o navio escolhido ultrapassa a Final Date.</div><div class="tablewrap"><table id="releasedContractsTable"><thead><tr><th>Order</th><th>Importer</th><th>Exporter</th><th>Product</th><th>Quantity</th><th>Incoterm</th><th scope="col" class="shipping-forecast-heading" data-no-translate><span lang="pt-BR">Previsão de<br>embarque<br>Data inicial</span><span lang="en">Shipping<br>Forecast<br>Start date</span></th><th scope="col" class="shipping-forecast-heading" data-no-translate><span lang="pt-BR">Previsão de<br>embarque<br>Data final</span><span lang="en">Shipping<br>Forecast<br>End date</span></th><th>Status</th><th>Ação</th></tr></thead><tbody></tbody></table></div></div>
         <div class="card" hidden><h3>2. Route</h3><p class="sub">Rota carregada do contrato selecionado. Digite para escolher outro local cadastrado no USER.</p>
           <div class="grid2">
             <div><label for="origin">Loading location</label><input id="origin" list="scheduleUserLocations" autocomplete="off" placeholder="Selecione o contrato ou digite para buscar"></div>
@@ -12449,6 +12449,14 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 .contract-advance-status[hidden]{display:none}
 #bookingPendencyDetail .bp-sr-only{position:absolute;width:1px;min-height:0;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:650px){#bookingPendencyDetail .pagehead .btn{width:auto}}
+</style>
+<style id="shipping-forecast-headings">
+:is(#contractsTable,#releasedContractsTable) th.shipping-forecast-heading{
+  padding-inline:7px!important;
+  white-space:nowrap;
+}
+html[lang="en"] .shipping-forecast-heading [lang="pt-BR"],
+html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </style>
 </body>
 </html>
