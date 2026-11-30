@@ -1315,7 +1315,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div><label>Destination</label><input id="brFilterDestiny" placeholder="Destino" oninput="filterBookingRequestOrders()"></div>
             <div><label>Status</label><select id="brFilterStatus" onchange="filterBookingRequestOrders()"><option value="">Todos</option><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
           </div>
-          <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Qty MT</th><th>Containers</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th>Booking</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
+          <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th scope="col" data-no-translate title="Quantidade em MT">Quant.</th><th scope="col" data-no-translate title="Contêineres">Cont.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th>Booking</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <div class="card br-catalogue" id="brAcceptedAllOrdersCard">
@@ -12506,6 +12506,13 @@ html[lang="en"] .shipping-forecast-heading [lang="pt-BR"],
 html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </style>
 <style>
+#bookingrequest #bookingRequestOrdersTable :is(th,td){
+  padding-inline:2px;
+}
+#bookingrequest #bookingRequestOrdersTable :is(th,td):is(:nth-child(4),:nth-child(5)){
+  width:1%;
+  white-space:nowrap;
+}
 #bookingRequestOrdersTable :is(.br-order-importer,.br-order-port){white-space:nowrap}
 </style>
 </body>
