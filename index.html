@@ -980,12 +980,16 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div id="trOperationFilters" class="grid4" style="margin-top:14px"><div><label>Order / Trade</label><input id="trFilterNumber" placeholder="Buscar ordem" oninput="aesTraderApplyListFilters()"></div><div><label>Fornecedor / Exportador</label><input id="trFilterSupplier" placeholder="Digite o nome" oninput="aesTraderApplyListFilters()"></div><div><label>Comprador / Importador</label><input id="trFilterBuyer" placeholder="Digite o nome" oninput="aesTraderApplyListFilters()"></div><div><label>Situação</label><select id="trFilterStatus" onchange="aesTraderApplyListFilters()"><option value="active" selected>Não finalizados</option><option value="">Todas</option><option value="finalized">Finalizado</option><option value="draft">Draft</option><option value="confirmed">Confirmado</option><option value="cancelled">Cancelado</option></select></div><div><label>Conciliação bancária</label><select id="trFilterReconciliation" data-aes-no-search onchange="aesTraderApplyListFilters()"><option value="">Todas</option><option value="matched">Conciliado integralmente</option><option value="partial">Parcialmente conciliado</option><option value="unmatched">Sem lançamentos conciliados</option><option value="pending" selected>Conciliação pendente ou parcial</option></select></div><div><label>Produto</label><input id="trFilterProduct" placeholder="Compra ou revenda" oninput="aesTraderApplyListFilters()"></div><div><label>Data · de</label><input id="trFilterFrom" type="date" onchange="aesTraderApplyListFilters()"></div><div><label>Data · até</label><input id="trFilterTo" type="date" onchange="aesTraderApplyListFilters()"></div></div>
     <div id="trExportToolbar" class="toolbar" style="margin-top:14px"><button type="button" class="btn" onclick="aesTraderClearListFilters()">Limpar filtros</button><p id="trFilterCount" class="sub" role="status"></p><button type="button" class="btn" onclick="aesTradeExport('pdf')">Gerar PDF</button><button type="button" class="btn" onclick="aesTradeExport('excel')">Gerar Excel</button></div><div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Trade</th><th>Data</th><th>Fornecedor → Comprador</th><th>Produto / Quantidade</th><th>Compra</th><th>Venda</th><th>Margem bruta</th><th>Status</th><th>Previsão de embarque</th><th class="trade-container-count" title="Quantidade de contêineres">Qtd. cont.</th><th>Ação</th></tr></thead><tbody id="aesTraderRows"><tr><td colspan="11">Carregando…</td></tr></tbody></table></div>
     <style>
-      #trShipmentsPane th, #trShipmentsPane td { padding: 4px 8px; vertical-align: middle; }
-      #trShipmentsPane td .btn { padding: 3px 8px; min-height: 0; line-height: 1.35; }
+      #trShipmentsPane th, #trShipmentsPane td { padding: 3px 6px; vertical-align: middle; line-height: 1.2; }
+      #trShipmentsPane td .btn { padding: 2px 6px; min-height: 22px; margin: 0; line-height: 1.15; }
+      #trShipmentsPane .shipment-courier { min-width: 100px; }
+      #trShipmentsPane .shipment-courier button { text-align: left; max-width: 150px; white-space: normal; overflow-wrap: anywhere; }
+      #trShipmentsPane .shipment-courier button span { display: block; }
+      #trShipmentsPane .shipment-advance { white-space: nowrap; }
       #trShipmentsPane .shipment-transit { white-space: nowrap; font-size: 12px; }
       #trShipmentsPane .shipment-ship { margin-right: 5px; }
       #trShipmentsPane .shipment-route { min-width: 150px; }
-      #trShipmentsPane .shipment-route div + div { margin-top: 3px; }
+      #trShipmentsPane .shipment-route div + div { margin-top: 1px; }
       #trShipmentsPane .shipment-party-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; text-transform: none; cursor: pointer; }
       #trShipmentShowParties { width: auto; min-height: 0; margin: 0; accent-color: var(--brand); }
       #trShipmentPartiesHead[hidden] { display: none; }
@@ -995,13 +999,25 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </style>
     <div id="trShipmentsPane" hidden>
       <div class="toolbar" style="margin:12px 0">
-        <input id="trShipmentSearch" type="search" aria-label="Buscar embarque" placeholder="Buscar ordem, booking, armador, navio ou porto" style="max-width:380px" oninput="aesTraderRenderShipments()">
+        <input id="trShipmentSearch" type="search" aria-label="Buscar embarque" placeholder="Buscar ordem, booking, navio, porto ou courier" style="max-width:380px" oninput="aesTraderRenderShipments()">
         <select id="trShipmentCompletion" aria-label="Situação da operação" data-aes-no-search style="max-width:190px" onchange="aesTraderRenderShipments()">
           <option value="active">Não finalizados</option><option value="finalized">Finalizados</option><option value="all">Todas as ordens</option>
         </select>
         <label class="shipment-party-toggle"><input id="trShipmentShowParties" type="checkbox" onchange="aesTraderRenderShipments()"> Mostrar importador e exportador</label>
       </div>
-      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Courier</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
+      <dialog id="trShipmentCourierDialog" class="aes-export-dialog" aria-labelledby="trShipmentCourierTitle">
+        <form id="trShipmentCourierForm">
+          <h3 id="trShipmentCourierTitle"></h3>
+          <label>Nome do courier<input id="trShipmentCourierName" type="text" maxlength="100" autofocus></label>
+          <label>Número de rastreamento (AWB)<input id="trShipmentCourierAwb" type="text" maxlength="120"></label>
+          <div id="trShipmentCourierMessage" role="alert" class="sub"></div>
+          <div class="aes-export-dialog-actions">
+            <button id="trShipmentCourierCancel" type="button" class="btn">Cancelar</button>
+            <button id="trShipmentCourierSave" type="submit" class="btn primary">Salvar</button>
+          </div>
+        </form>
+      </dialog>
     </div>
     <div id="trAllDocumentsPane" hidden>
       <div class="toolbar" style="margin:12px 0"><input id="trAllDocumentsSearch" placeholder="Buscar Trade, empresa ou documento" oninput="aesTraderRenderDocuments()" style="max-width:380px"><span class="sub">Vários PDFs por documento · até 10 MB por arquivo</span></div>
@@ -11348,7 +11364,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    td=tr.insertCell();detail(td,'▦  '+br(r.etd),r.pol||'Porto de origem não informado');const route=document.createElement('span');route.className='aes-arrival-route';route.setAttribute('aria-hidden','true');route.textContent='● ── 🚢 ── ●';td.append(route);
    td=tr.insertCell();detail(td,'▦  '+br(r.eta),r.pod||'Porto de destino não informado');
    td=tr.insertCell();const left=days(r.eta,today),count=document.createElement('div'),number=document.createElement('strong'),label=document.createElement('small');count.className='aes-vessel-count'+(left<=3?' urgent':'');number.textContent=left===0?'Hoje':String(left);label.textContent=left===0?'Chega hoje':left===1?'dia para chegar':'dias para chegar';count.append(number,label);td.append(count);
-   td=tr.insertCell();const savedTracking=window.docsTrackingData?.[r.order]||{},track=r.dhl?{...savedTracking,awb:r.dhl,courier:'DHL'}:savedTracking,box=document.createElement('div'),state=document.createElement('strong');box.className='aes-vessel-courier'+(track.awb?' sent':'');state.textContent=track.awb?'● Enviado':'● Pendente';box.append(state);for(const detailText of [track.courier||'',track.awb?'Tracking: '+track.awb:'AWB ainda não informado',track.arrival?'Chegada docs: '+br(track.arrival):''])if(detailText){const line=document.createElement('small');line.textContent=detailText;box.append(line)}td.append(box);
+   td=tr.insertCell();const savedTracking=window.docsTrackingData?.[r.order]||{},track=r.courier?{...savedTracking,awb:r.courier.awb,courier:r.courier.name}:r.dhl?{...savedTracking,awb:r.dhl,courier:'DHL'}:savedTracking,box=document.createElement('div'),state=document.createElement('strong');box.className='aes-vessel-courier'+(track.awb?' sent':'');state.textContent=track.awb?'● Enviado':'● Pendente';box.append(state);for(const detailText of [track.courier||'',track.awb?'Tracking: '+track.awb:'AWB ainda não informado',track.arrival?'Chegada docs: '+br(track.arrival):''])if(detailText){const line=document.createElement('small');line.textContent=detailText;box.append(line)}td.append(box);
    td=tr.insertCell();const action=document.createElement('button');action.className='btn';action.type='button';action.textContent=r.tradeId?'Abrir operação':'⌖  Rastrear';action.onclick=()=>r.tradeId?window.aesOpenTraderArrival(r.tradeId,action):window.openDocsTracking?.(r.order);td.append(action);
   }
  }
@@ -11383,7 +11399,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const pageSize=500;
   for(let offset=0;;offset+=pageSize){
    const {data,error}=await client.from('aes_trader_deals')
-    .select('id,trade_number,status,kind:sale_flow->>operation_kind,completion:sale_flow->>operation_status,deleted_at:sale_flow->>deleted_at,sale_si:sale_flow->si,purchase_si:purchase_flow->si')
+    .select('id,trade_number,status,kind:sale_flow->>operation_kind,completion:sale_flow->>operation_status,deleted_at:sale_flow->>deleted_at,courier:sale_flow->courier,sale_si:sale_flow->si,purchase_si:purchase_flow->si')
     .order('id').range(offset,offset+pageSize-1);
    if(error)return {error};
    trades.push(...data);
@@ -11415,7 +11431,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const field=key=>String(trade.sale_si?.[key]||trade.purchase_si?.[key]||'').trim();
     const booking=field('booking'),vessel=field('vessel'),eta=field('eta');
     if(!booking&&!vessel&&!eta)continue;
-    merge(trade.trade_number,{tradeId:trade.id,broker:trade.kind==='broker',booking,vessel,eta,etd:field('etd'),pol:field('pol'),pod:field('pod'),bl:field('bl'),dhl:field('dhl')});
+    merge(trade.trade_number,{tradeId:trade.id,broker:trade.kind==='broker',booking,vessel,eta,etd:field('etd'),pol:field('pol'),pod:field('pod'),bl:field('bl'),dhl:field('dhl'),courier:trade.courier});
    }
   }
   const today=nowCuiaba(),sorted=[...records.values()].filter(r=>r.vessel&&valid(r.eta)&&iso(r.eta)>=today).sort((a,b)=>iso(a.eta).localeCompare(iso(b.eta))||rOrder(a,b)),top=sorted.slice(0,8);if(n!==serial)return;
@@ -11852,6 +11868,77 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   else if(reconciliation.matched>0)status='partial';
   return {status,balance:Math.max(0,total-received)/100,currency};
  }
+ function tradeShipmentCourier(deal){
+  const saved=deal.sale_flow?.courier;
+  if(saved)return saved;
+  const legacyAwb=deal.sale_flow?.si?.dhl||deal.purchase_flow?.si?.dhl;
+  if(legacyAwb)return {name:'DHL',awb:legacyAwb};
+  const tracking=window.docsTrackingData?.[deal.trade_number];
+  return {name:tracking?.courier||'',awb:tracking?.awb||''};
+ }
+ function tradeSaleUpdate(db,deal,values){
+  const request=db.from('aes_trader_deals').update({...values,updated_at:new Date().toISOString()}).eq('id',deal.id);
+  return deal.updated_at?request.eq('updated_at',deal.updated_at):request.is('updated_at',null);
+ }
+ function openTradeShipmentCourier(deal,courier){
+  const dialog=$('trShipmentCourierDialog'),form=$('trShipmentCourierForm');
+  const nameField=$('trShipmentCourierName'),awbField=$('trShipmentCourierAwb');
+  const status=$('trShipmentCourierMessage'),save=$('trShipmentCourierSave'),cancel=$('trShipmentCourierCancel');
+  $('trShipmentCourierTitle').textContent='Courier · '+deal.trade_number;
+  nameField.value=courier.name;
+  awbField.value=courier.awb;
+  status.textContent='';
+  cancel.onclick=()=>dialog.close();
+  dialog.oncancel=event=>{if(save.disabled)event.preventDefault();};
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(save.disabled)return;
+   const next={name:nameField.value.trim(),awb:awbField.value.trim()};
+   if(Boolean(next.name)!==Boolean(next.awb)){
+    status.textContent='Preencha o nome do courier e o número de rastreamento.';
+    (next.name?awbField:nameField).focus();
+    return;
+   }
+   save.disabled=cancel.disabled=nameField.disabled=awbField.disabled=true;
+   status.textContent='Salvando…';
+   try{
+    const db=client();
+    if(!db)throw Error('Entre no sistema para salvar.');
+    const {data:latest,error:readError}=await db.from('aes_trader_deals').select('id,trade_number,sale_flow,purchase_flow,updated_at').eq('id',deal.id).single();
+    if(readError)throw readError;
+    if(latest.sale_flow?.deleted_at)throw Error('Esta operação foi excluída.');
+    const current=tradeShipmentCourier(latest);
+    if(current.name!==courier.name||current.awb!==courier.awb){
+     Object.assign(deal,latest);
+     window.aesTraderRenderShipments();
+     throw Error('O courier foi alterado. Feche esta janela e abra o registro atualizado.');
+    }
+    const saleFlow={...latest.sale_flow,courier:next};
+    const {data,error}=await tradeSaleUpdate(db,latest,{sale_flow:saleFlow}).select('sale_flow,updated_at').maybeSingle();
+    if(error)throw error;
+    if(!data)throw Error('A operação foi alterada. Tente salvar novamente.');
+    Object.assign(deals.find(item=>item.id===deal.id)||deal,data);
+    dialog.close();
+    window.aesTraderRenderShipments();
+    window.notify?.('Courier salvo para '+deal.trade_number+'.');
+   }catch(error){status.textContent='Não foi possível salvar. '+error.message;}
+   finally{save.disabled=cancel.disabled=nameField.disabled=awbField.disabled=false;}
+  };
+  dialog.showModal();
+ }
+ function renderTradeShipmentAdvance(cell,deal){
+  cell.className='shipment-advance';
+  for(const [side,label] of [['purchase','Compra'],['sale','Revenda']]){
+   if(side==='purchase'&&isBroker(deal))continue;
+   const value=deal[side+'_flow']?.model?.advance_percent;
+   if(value==null||String(value).trim()===''||!Number.isFinite(Number(value)))continue;
+   const line=document.createElement('div');
+   const percent=Number(value).toLocaleString('pt-BR',{maximumFractionDigits:2});
+   line.textContent='Advance '+label+': '+percent+'%';
+   cell.append(line);
+  }
+  if(!cell.childElementCount)cell.textContent='—';
+ }
  window.aesTraderRenderShipments=function(){
   const body=$('trShipmentRows');
   if($('trShipmentsPane').hidden)return;
@@ -11868,7 +11955,8 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    const field=key=>sale[key]||purchase[key]||'';
    const pol=field('pol')||deal.sale_flow?.model?.pol||deal.purchase_flow?.model?.pol||'';
    const pod=field('pod')||deal.sale_flow?.model?.pod||deal.purchase_flow?.model?.pod||'';
-   if(!traderNormalize([deal.trade_number,field('booking'),field('carrier'),field('vessel'),field('bl'),pol,pod].join(' ')).includes(search))continue;
+   const courier=tradeShipmentCourier(deal);
+   if(!traderNormalize([deal.trade_number,field('booking'),field('carrier'),field('vessel'),field('bl'),pol,pod,courier.name,courier.awb].join(' ')).includes(search))continue;
    const row=body.insertRow();
    row.insertCell().textContent=deal.trade_number||'—';
    if(showParties){
@@ -11901,21 +11989,23 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    ship.className='shipment-ship';ship.setAttribute('aria-hidden','true');ship.textContent='🚢';
    transit.append(ship,Number.isFinite(arrival.days)?arrival.text:'ETA não informada');
    row.insertCell().textContent=eta?localDate(eta):'—';
+   const courierCell=row.insertCell(),courierButton=document.createElement('button');
+   courierCell.className='shipment-courier';
+   courierButton.type='button';
+   courierButton.className='btn';
+   courierButton.setAttribute('aria-label',(courier.name||courier.awb?'Editar':'Adicionar')+' courier · '+deal.trade_number);
+   for(const text of [courier.name,courier.awb].filter(Boolean)){
+    const line=document.createElement('span');
+    line.textContent=text;
+    courierButton.append(line);
+   }
+   if(!courierButton.childElementCount)courierButton.textContent='+ Adicionar';
+   courierButton.onclick=()=>openTradeShipmentCourier(deal,courier);
+   courierCell.append(courierButton);
+   renderTradeShipmentAdvance(row.insertCell(),deal);
    const button=document.createElement('button');
    button.type='button';button.className='btn';button.textContent='Abrir operação';button.onclick=()=>open(deal);
-   const actions=row.insertCell(),group=document.createElement('div');
-   group.className='aes-trader-shipment-actions';
-   group.append(button);
-   for(const [channel,label] of [['whatsapp','WhatsApp'],['email','E-mail']]){
-    const share=document.createElement('button');
-    share.type='button';
-    share.className='btn';
-    share.textContent=label;
-    share.setAttribute('aria-label','Enviar dados do embarque por '+label+' · '+deal.trade_number);
-    share.onclick=()=>shareTradeShipment(channel,deal.trade_number,{...Object.fromEntries(siKeys.map(([key])=>[key,field(key)])),pol,pod});
-    group.append(share);
-   }
-   actions.append(group);
+   row.insertCell().append(button);
   }
   if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=partiesHeader.parentElement.cells.length-Number(partiesHeader.hidden);cell.textContent='Nenhum embarque para os filtros selecionados.';}
  };
@@ -11943,9 +12033,9 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
   button.disabled=true;
   try{
    if(!client())throw Error('Entre no sistema para excluir.');
-   const {data:latest,error:readError}=await client().from('aes_trader_deals').select('sale_flow').eq('id',d.id).single();
+   const {data:latest,error:readError}=await client().from('aes_trader_deals').select('id,sale_flow,updated_at').eq('id',d.id).single();
    if(readError)throw readError;
-   const {data,error}=await client().from('aes_trader_deals').update({sale_flow:{...(latest.sale_flow||{}),deleted_at:new Date().toISOString()}}).eq('id',d.id).select('id').single();
+   const {data,error}=await tradeSaleUpdate(client(),latest,{sale_flow:{...latest.sale_flow,deleted_at:new Date().toISOString()}}).select('id').single();
    if(error)throw error;
    if(!data)throw Error('A exclusão não foi confirmada.');
    if(String($('bcOperation').value)===String(d.id)){$('bcOperation').value='';$('aesBrokerFinancePane').hidden=true;}
@@ -12236,7 +12326,7 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
  };
 
 
- window.aesTraderSave=async()=>{if((broker||!$('aesBrokerFinancePane').hidden)&&!validCommissions())return;if(!validPayments())return;if(!validateCommercial())return;syncTradeLegacy();syncTraderParties();const required=['trTradeNumber','trDate','trTrader',...(!broker?['trSupplier']:[]),'trBuyer','trProduct','trQuantity','trBuyUnit','trSellUnit'];for(const id of required){if(!$(id).value.trim()){message(broker?'Preencha os campos obrigatórios da venda.':'Preencha os campos obrigatórios de compra e revenda.');(id==='trSupplier'?sideNode('purchase','parties','exporter'):id==='trTrader'?sideNode(broker?'sale':'purchase','parties',broker?'exporter':'importer'):id==='trBuyer'?sideNode('sale','parties','importer'):$(id)).focus();return}}if(Number($('trQuantity').value)<=0||Number($('trBuyUnit').value)<0||Number($('trSellUnit').value)<0)return message('Confira quantidade e preços.');const record=Object.fromEntries(ids.map((id,i)=>[keys[i],$(id).value.trim()]));['quantity','purchase_unit_price','sale_unit_price'].forEach(k=>record[k]=Number(record[k]));record.purchase_flow=broker?{}:sideData('purchase');record.sale_flow={...(deals.find(d=>String(d.id)===String(editing))?.sale_flow||{}),...sideData('sale'),operation_kind:broker?'broker':'trade',has_commission:broker||$('trHasCommission').value==='yes',commissions:commissionData()};record.sale_flow.operation_status=record.status==='finalized'?'finalized':null;if(record.status==='finalized')record.status='confirmed';if(broker){record.purchase_contract_number=null;record.purchase_terms=null;}if(!editing)record.document_flow=defaultDocs.map(name=>({name,status:'pending'}));record.tasks=taskData();['trader_company_id','supplier_id','buyer_id'].forEach(k=>record[k]=record[k]?Number(record[k]):null);if((broker?record.trader_company_id:record.supplier_id)===record.buyer_id)return message('Fornecedor e comprador devem ser diferentes.');const button=$('trSave');button.disabled=true;try{if(!client())throw Error('Entre no sistema para salvar.');const q=editing?client().from('aes_trader_deals').update(record).eq('id',editing):client().from('aes_trader_deals').insert(record);const {data,error}=await q.select('id').single();if(error)throw error;editing=data.id;message('Operação comercial salva.');await refresh();if($('brokerFinance').classList.contains('active'))renderBrokerFinance()}catch(e){message('Não foi possível salvar: '+e.message)}finally{button.disabled=false}};
+ window.aesTraderSave=async()=>{if((broker||!$('aesBrokerFinancePane').hidden)&&!validCommissions())return;if(!validPayments())return;if(!validateCommercial())return;syncTradeLegacy();syncTraderParties();const required=['trTradeNumber','trDate','trTrader',...(!broker?['trSupplier']:[]),'trBuyer','trProduct','trQuantity','trBuyUnit','trSellUnit'];for(const id of required){if(!$(id).value.trim()){message(broker?'Preencha os campos obrigatórios da venda.':'Preencha os campos obrigatórios de compra e revenda.');(id==='trSupplier'?sideNode('purchase','parties','exporter'):id==='trTrader'?sideNode(broker?'sale':'purchase','parties',broker?'exporter':'importer'):id==='trBuyer'?sideNode('sale','parties','importer'):$(id)).focus();return}}if(Number($('trQuantity').value)<=0||Number($('trBuyUnit').value)<0||Number($('trSellUnit').value)<0)return message('Confira quantidade e preços.');const record=Object.fromEntries(ids.map((id,i)=>[keys[i],$(id).value.trim()]));['quantity','purchase_unit_price','sale_unit_price'].forEach(k=>record[k]=Number(record[k]));record.purchase_flow=broker?{}:sideData('purchase');record.sale_flow={...(deals.find(d=>String(d.id)===String(editing))?.sale_flow||{}),...sideData('sale'),operation_kind:broker?'broker':'trade',has_commission:broker||$('trHasCommission').value==='yes',commissions:commissionData()};record.sale_flow.operation_status=record.status==='finalized'?'finalized':null;if(record.status==='finalized')record.status='confirmed';if(broker){record.purchase_contract_number=null;record.purchase_terms=null;}if(!editing)record.document_flow=defaultDocs.map(name=>({name,status:'pending'}));record.tasks=taskData();['trader_company_id','supplier_id','buyer_id'].forEach(k=>record[k]=record[k]?Number(record[k]):null);if((broker?record.trader_company_id:record.supplier_id)===record.buyer_id)return message('Fornecedor e comprador devem ser diferentes.');const button=$('trSave');button.disabled=true;try{if(!client())throw Error('Entre no sistema para salvar.');const q=editing?tradeSaleUpdate(client(),deals.find(d=>d.id===editing)||{id:editing},record):client().from('aes_trader_deals').insert(record);const {data,error}=await q.select('id').single();if(error)throw error;editing=data.id;message('Operação comercial salva.');await refresh();if($('brokerFinance').classList.contains('active'))renderBrokerFinance()}catch(e){message('Não foi possível salvar: '+e.message)}finally{button.disabled=false}};
  window.aesTraderDocument=kind=>tradePrintModel(kind==='contract'&&!broker?'purchase':'sale',kind);
  document.addEventListener('DOMContentLoaded',()=>{['trPurchaseQuantity','trPurchaseUnitPrice','trSaleQuantity','trSaleUnitPrice','trCurrency'].forEach(id=>$(id).addEventListener('input',totals));$('aesTradeOperationPane').addEventListener('input',event=>{
   if(event.target.matches('[data-model-key="advance_percent"],[data-model-key="container_qty"],[data-model-key="freight_per_container"]'))updateTradeAmounts();
