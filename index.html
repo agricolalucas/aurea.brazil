@@ -332,6 +332,40 @@ input::placeholder,textarea::placeholder{color:#76869a}
 </style>
 <link rel="stylesheet" href="css/brokerage-table-fix.css">
 <style>
+/* Dashboard spacing */
+.content:has(> #dashboard.active) {
+  padding-top: 14px;
+}
+#dashboard.active {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+#dashboard .pagehead {
+  gap: 8px;
+  margin-bottom: 6px;
+}
+#dashboard > .pagehead {
+  margin-bottom: 0;
+}
+#dashboard .kpis {
+  gap: 8px;
+}
+#dashboard .kpi {
+  padding: 8px 12px;
+  line-height: 1.25;
+}
+#dashboard .kpi .num {
+  margin: 3px 0 2px;
+  line-height: 1.15;
+}
+#dashboard .kpi .badge {
+  padding: 3px 7px;
+}
+#dashboard .card {
+  margin-bottom: 0;
+  padding: 8px 12px;
+}
 tr.aes-booking-pending > td { background-color:#fff1f2; }
 tr.aes-booking-pending > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:#991b1b; font-weight:700; }
 .aes-booking-alert { display:block; width:max-content; margin-top:3px; }
@@ -439,21 +473,21 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="kpi"><div class="label">Em loading</div><div class="num">5</div><span class="badge info">Em andamento</span></div>
           <div class="kpi"><div class="label">Documentos críticos</div><div class="num">9</div><span class="badge bad">Pendentes</span></div>
         </div>
-        <div class="card" id="aesBookingForecastPanel" aria-labelledby="aesBookingForecastTitle" style="margin-top:14px">
+        <div class="card" id="aesBookingForecastPanel" aria-labelledby="aesBookingForecastTitle">
           <div class="pagehead"><h3 id="aesBookingForecastTitle" style="margin:0">Booking Pendency</h3></div>
           <div class="tablewrap"><table><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Shipping Forecast</th><th>Forecast Deadline</th><th>Deadline Status</th><th>Action</th></tr></thead><tbody id="aesBookingForecastBody"><tr><td colspan="7" class="sub">Loading booking pendencies…</td></tr></tbody></table></div>
         </div>
-        <div class="card" id="aesDashboardArrivals" style="margin-top:14px">
-          <div class="pagehead" style="margin-bottom:12px"><div><h3 style="margin:0">🚢 Upcoming vessels a chegar</h3><div class="sub">Até 8 operações com ETA mais próxima, de Booking, Scheduling, Compra e revenda e Operação de Corretor.</div></div><button type="button" class="btn" onclick="aesRefreshArrivals()">↻ Refresh</button></div>
+        <div class="card" id="aesDashboardArrivals">
+          <div class="pagehead"><div><h3 style="margin:0">🚢 Upcoming vessels a chegar</h3><div class="sub">Até 8 operações com ETA mais próxima, de Booking, Scheduling, Compra e revenda e Operação de Corretor.</div></div><button type="button" class="btn" onclick="aesRefreshArrivals()">↻ Refresh</button></div>
           <div class="tablewrap"><table class="aes-arrivals-table"><thead><tr><th>Navio / Order</th><th>Booking</th><th>ETD<small>Porto de origem</small></th><th>ETA<small>Porto de destino</small></th><th>Dias restantes</th><th>Courier Docs<small>originais</small></th><th>Ação</th></tr></thead><tbody id="aesArrivalsBody"><tr><td colspan="7" class="sub">Carregando chegadas…</td></tr></tbody></table></div>
-          <div id="aesArrivalsInfo" class="sub" style="margin-top:10px"></div>
+          <div id="aesArrivalsInfo" class="sub"></div>
         </div>
-        <div style="margin-top:14px">
+        <div>
 
-          <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Progresso documental</h3><div class="sub">Até 8 documentos originais pendentes nas operações com chegada mais próxima.</div></div><button type="button" class="btn" onclick="aesRefreshArrivals()">↻ Atualizar</button></div><div class="tablewrap"><table class="aes-arrivals-table"><thead><tr><th>Order / Navio</th><th>Documento original pendente</th><th>ETA / Alerta</th><th>Ação</th></tr></thead><tbody id="aesPendingOriginalsBody"><tr><td colspan="4">Carregando documentos…</td></tr></tbody></table></div><div id="aesPendingOriginalsInfo" class="sub" style="margin-top:10px"></div></div>
+          <div class="card"><div class="pagehead"><div><h3 style="margin:0">Progresso documental</h3><div class="sub">Até 8 documentos originais pendentes nas operações com chegada mais próxima.</div></div><button type="button" class="btn" onclick="aesRefreshArrivals()">↻ Atualizar</button></div><div class="tablewrap"><table class="aes-arrivals-table"><thead><tr><th>Order / Navio</th><th>Documento original pendente</th><th>ETA / Alerta</th><th>Ação</th></tr></thead><tbody id="aesPendingOriginalsBody"><tr><td colspan="4">Carregando documentos…</td></tr></tbody></table></div><div id="aesPendingOriginalsInfo" class="sub"></div></div>
         </div>
-        <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Pending scheduling</h3><div class="sub">Released orders awaiting operational scheduling.</div></div><button class="btn" type="button" onclick="go('schedule')">Open Scheduling →</button></div><div class="tablewrap"><table style="min-width:680px"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Forecast end</th><th>Status</th><th>Action</th></tr></thead><tbody id="pendingSchedulingBody"></tbody></table></div></div>
-        <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Pendências críticas</h3><div class="sub">Pendências agrupadas por Order. Clique em Detalhar para visualizar Pendência, Responsável e Prazo.</div></div><button class="btn" type="button" onclick="refreshCriticalPendencies()">↻ Atualizar</button></div><div class="tablewrap"><table><thead><tr><th>Order</th><th>Cliente</th><th>Quantidade de Pendências</th><th>Ação</th></tr></thead><tbody id="criticalPendenciesBody"><tr><td colspan="4" class="sub">Carregando pendências...</td></tr></tbody></table></div></div>
+        <div class="card"><div class="pagehead"><div><h3 style="margin:0">Pending scheduling</h3><div class="sub">Released orders awaiting operational scheduling.</div></div><button class="btn" type="button" onclick="go('schedule')">Open Scheduling →</button></div><div class="tablewrap"><table style="min-width:680px"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Forecast end</th><th>Status</th><th>Action</th></tr></thead><tbody id="pendingSchedulingBody"></tbody></table></div></div>
+        <div class="card"><div class="pagehead"><div><h3 style="margin:0">Pendências críticas</h3><div class="sub">Pendências agrupadas por Order. Clique em Detalhar para visualizar Pendência, Responsável e Prazo.</div></div><button class="btn" type="button" onclick="refreshCriticalPendencies()">↻ Atualizar</button></div><div class="tablewrap"><table><thead><tr><th>Order</th><th>Cliente</th><th>Quantidade de Pendências</th><th>Ação</th></tr></thead><tbody id="criticalPendenciesBody"><tr><td colspan="4" class="sub">Carregando pendências...</td></tr></tbody></table></div></div>
       </section>
 
       <section id="user" class="view">
