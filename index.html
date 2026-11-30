@@ -158,10 +158,19 @@ input::placeholder,textarea::placeholder{color:#76869a}
 .aes-trader-sidebyside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:25px}
 .aes-trader-side-card{min-width:0;border:1px solid #ccdaeb;border-radius:12px;background:#fff;overflow:hidden}
 .aes-trader-side-head{padding:16px 18px;background:#f0f6fc;border-bottom:1px solid #d7e4f0}
-.aes-trader-side-head span{font-size:11px;font-weight:800;letter-spacing:.08em;color:#2a67a1}
 .aes-trader-side-head h3{margin:4px 0;color:#183d66;font-size:17px}
-.aes-trader-side-head p{margin:0;color:#62758b;font-size:12px}
-.aes-trader-parties{display:grid;grid-template-columns:1fr;gap:8px;padding:16px 18px}
+.aes-trader-parties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 11px 11px}
+.aes-trader-parties > div{min-width:0}
+.aes-trader-parties input{text-overflow:ellipsis}
+.aes-trader-section-title{margin:0;padding:9px 11px 6px;color:#213d58;font-size:13px;font-weight:750}
+.aes-trader-side-card > .aes-trader-section-title:not(:first-of-type){border-top:1px solid #e6edf4}
+.aes-trader-document-details{border-top:1px solid #dce6f0;background:#f8fbfe}
+.aes-trader-document-details > summary{padding:9px 11px;color:#1e507d;font-weight:750;cursor:pointer}
+.aes-trader-document-details > [data-trade-model]{padding:0 11px 10px}
+.aes-trader-document-details h3{margin:10px 0 5px;color:#294965}
+#aesTradeOperationPane .aes-add-user{display:none!important}
+@media(max-width:520px){.aes-trader-parties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:350px){.aes-trader-parties{grid-template-columns:1fr}}
 .aes-trader-parties label{display:block;margin:0 0 4px;font-weight:700;color:#4d6076}
 .aes-trader-parties select{width:100%}
 .aes-trader-commercial{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 18px}.aes-trader-commercial .wide{grid-column:1/-1}.aes-trader-commercial textarea{width:100%}.aes-trade-tabs{display:flex;gap:8px;border-bottom:1px solid #d8e4f1;margin:15px 0}.aes-trade-tabs button{padding:10px 16px;border:0;background:transparent;color:#526a82;font-weight:750;cursor:pointer;border-bottom:3px solid transparent}.aes-trade-tabs button.active{color:#19558a;border-bottom-color:#1873c8}.aes-trade-payments-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.aes-trade-payment-card{border:1px solid #d8e4f1;border-radius:12px;background:#fbfdff;padding:16px;min-width:0}.aes-trade-payment-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.aes-trade-payment-head span{font-size:11px;font-weight:800;color:#2272ba}.aes-trade-payment-head h3{margin:3px 0;color:#173e68;font-size:17px}.aes-trade-payment-head p{margin:0;color:#6b7e92;font-size:12px}.aes-trade-payment-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:15px 0}.aes-trade-payment-summary>div{padding:10px;border-radius:8px;background:#eef5fc}.aes-trade-payment-summary small{display:block;color:#58718a;font-size:11px}.aes-trade-payment-summary strong{display:block;margin-top:4px;color:#173e68;font-size:14px}.aes-trade-payment-table{min-width:780px}.aes-trade-payment-table input{min-width:100px;width:100%;box-sizing:border-box}.aes-trade-payment-table input[type="date"]{min-width:135px}.aes-trade-payment-table input[type="number"]{min-width:110px}@media(max-width:1050px){.aes-trade-payments-grid{grid-template-columns:1fr}}.aes-trader-side-terms{display:grid;gap:11px;padding:0 18px 18px}.aes-trader-side-terms textarea{width:100%}.aes-trader-common-si{padding:18px;border:1px solid #ccdaeb;border-radius:12px;margin-top:16px;background:#fafcff}
@@ -169,41 +178,35 @@ input::placeholder,textarea::placeholder{color:#76869a}
 .aes-trader-block-head h3{margin:0 0 4px;color:#183d66}.aes-trader-block-head p{margin:0}
 .aes-trader-pane{margin-top:18px;border:1px solid #dbe5f0;border-radius:12px;padding:18px}
 @media(max-width:900px){.aes-trader-sidebyside{grid-template-columns:1fr}.aes-trader-block-head{align-items:flex-start;flex-direction:column}}
-.aes-trader-intro{margin:10px 0 18px}
 .aes-trader-operation-actions{margin-top:18px;flex-wrap:wrap}
 #aesTraderEditor:not(.broker-mode):has(#aesTradeOperationPane:not([hidden])){padding:10px}
 #aesTraderEditor:not(.broker-mode):has(#aesTradeOperationPane:not([hidden])) > .aes-trade-tabs{margin:6px 0;gap:4px}
 #aesTraderEditor:not(.broker-mode):has(#aesTradeOperationPane:not([hidden])) > .aes-trade-tabs button{padding:6px 10px}
 #aesTraderEditor:not(.broker-mode) #aesTradeOperationPane {
-  .aes-trader-intro{margin:4px 0 8px}
-  .aes-trader-operation-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px 8px}
+  .aes-trader-overview{border:1px solid #dbe5f0;border-radius:10px;padding:0 10px 9px}
+  .aes-trader-overview > .aes-trader-section-title{padding:8px 0 6px}
+  .aes-trader-operation-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:6px 8px}
   label{margin-bottom:2px}
   :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea){min-height:30px;padding:4px 7px}
   textarea{resize:vertical}
   small.sub{display:block;margin-top:2px;line-height:1.2}
   .btn{padding:4px 8px;min-height:28px}
-  .aes-trader-operation-fields .btn{margin-top:3px}
   .aes-trader-totals{margin-top:7px;gap:6px}
   .aes-trader-totals > div{padding:6px 8px}
   .aes-trader-totals small{margin-bottom:2px}
-  .aes-trader-sidebyside{margin-top:9px;gap:8px}
-  .aes-trader-side-head{padding:6px 9px}
-  .aes-trader-side-head h3{margin:2px 0;font-size:15px}
-  .aes-trader-parties,.aes-trader-commercial{gap:5px 7px;padding:6px 9px}
-  .aes-trader-parties{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+  .aes-trader-sidebyside{margin-top:10px;gap:10px;align-items:start}
+  .aes-trader-side-head{padding:8px 11px}
+  .aes-trader-side-head h3{margin:0;font-size:15px}
   .aes-trader-parties label{margin-bottom:2px}
-  .aes-trader-commercial,.aes-trader-side-terms{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
-  .aes-trader-side-terms{gap:5px 7px;padding:0 9px 7px}
+  .aes-trader-commercial{grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:6px 8px;padding:0 11px 10px}
+  .aes-trader-side-terms{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:6px 8px;padding:0 11px 10px}
   .aes-trader-side-terms > div:has(textarea){grid-column:1/-1}
-  :is(.aes-trader-intermediary,.aes-trader-internal-broker){margin:0 9px 3px!important}
-  :is(#trPurchaseBrokerSearch,#trSaleBrokerSearch){margin-bottom:3px}
-  .aes-trader-operation-actions{margin-top:8px}
+  .aes-trader-operation-actions{margin-top:10px;padding:7px 9px;border:1px solid #dbe5f0;border-radius:8px;background:#fff}
+  .aes-trader-operation-actions #trFinalize{margin-inline-start:auto}
   .aes-trader-common-si,.aes-trader-pane{margin-top:8px;padding:8px}
   .aes-trader-block-head{margin-bottom:6px;gap:6px}
   .aes-trader-block-head h3{margin-bottom:2px}
   .aes-trader-si{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:5px 7px}
-  [data-trade-model]{margin-top:6px!important;padding-top:6px!important}
-  [data-trade-model] > h3{margin:6px 0 3px}
   [data-trade-model] > .grid2{gap:5px 7px}
   :is(.aes-trader-task-table,[data-trade-model] table) :is(th,td){padding:3px 5px}
 }
@@ -906,14 +909,16 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="toolbar" style="justify-content:space-between"><h3 id="aesTraderFormTitle" style="margin:0">Nova operação comercial</h3><button type="button" class="btn" onclick="aesTraderBack()">← Voltar para lista</button></div>
     <div class="aes-trade-tabs" role="tablist" aria-label="Compra e revenda"><button type="button" class="active" id="aesTradeOperationTab" onclick="aesTraderSetTab('operation')">Operação</button><button type="button" id="aesTradePaymentsTab" onclick="aesTraderSetTab('payments')">Pagamentos</button><button type="button" id="aesBrokerFinanceTab" hidden onclick="aesTraderSetTab('finance')">Financeiro · Comissões</button></div>
     <div id="aesTradeOperationPane">
-    <p class="sub aes-trader-intro">Registre os dados comerciais de cada lado nos quadros abaixo.</p>
+    <div class="aes-trader-overview">
+    <h4 class="aes-trader-section-title">Dados da operação</h4>
     <div class="grid4 aes-trader-operation-fields">
       <div><label for="trTradeNumber">Número da operação *</label><input id="trTradeNumber" placeholder="TR-2026-001" required></div>
       <div><label for="trDate">Data *</label><input id="trDate" type="date" required></div>
-      <div><label for="trStatus">Status</label><select id="trStatus"><option value="draft">Draft</option><option value="confirmed">Confirmado</option><option value="cancelled">Cancelado</option><option value="finalized">Finalizado</option></select><button type="button" class="btn" onclick="document.getElementById('trStatus').value='finalized';aesTraderSave()">Marcar como Finalizado</button></div>
+      <div><label for="trStatus">Status</label><select id="trStatus"><option value="draft">Draft</option><option value="confirmed">Confirmado</option><option value="cancelled">Cancelado</option><option value="finalized">Finalizado</option></select></div>
       <div id="trHasCommissionField"><label for="trHasCommission">Tem comissão?</label><select id="trHasCommission" data-aes-no-search><option value="no">Não</option><option value="yes">Sim</option></select><small class="sub">Ao salvar com Sim, aparece em Financeiro · Comissões.</small></div><div><label for="trCurrency">Moeda da compra e venda</label><select id="trCurrency"><option>USD</option><option>BRL</option><option>EUR</option></select></div>
     </div>
     <div class="aes-trader-totals" aria-live="polite"><div><small>Custo total</small><strong id="trBuyTotal">—</strong></div><div><small>Venda total</small><strong id="trSellTotal">—</strong></div><div><small>Margem bruta</small><strong id="trMargin">—</strong></div><div><small>Margem %</small><strong id="trMarginPct">—</strong></div></div>
+    </div>
     <div hidden aria-hidden="true"><select id="trTrader"></select><select id="trSupplier"></select><select id="trBuyer"></select><input id="trDelivery"><textarea id="trNotes"></textarea>      <div><label for="trProduct">Produto *</label><input id="trProduct" required></div>
       <div><label for="trQuantity">Quantidade *</label><input id="trQuantity" type="number" min="0.001" step="0.001" required></div>
       <div><label for="trUnit">Unidade</label><select id="trUnit"><option>MT</option><option>KG</option><option>UN</option></select></div>
@@ -922,19 +927,28 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </div>
     <div class="aes-trader-sidebyside">
       <div class="aes-trader-side-card">
-        <div class="aes-trader-side-head"><span>01 · COMPRA</span><h3>Contrato com o fornecedor</h3><p>Partes e condições comerciais da compra.</p></div>
-        <div class="aes-trader-parties" data-side="purchase"></div><div class="aes-trader-intermediary" style="margin:10px 0 14px;max-width:440px"><label for="trPurchaseBroker">Intermediário</label><input id="trPurchaseBrokerSearch" placeholder="Buscar intermediário" autocomplete="off"><select id="trPurchaseBroker" data-aes-user-in-search><option value="">Selecione intermediário</option></select></div>
+        <div class="aes-trader-side-head"><h3>Compra · Contrato com o fornecedor</h3></div>
+        <h4 class="aes-trader-section-title">Empresas</h4>
+        <div class="aes-trader-parties" data-side="purchase">
+          <div data-trade-intermediary><label for="trPurchaseBroker">Intermediário</label><select id="trPurchaseBroker" data-aes-user-in-search><option value="">Selecione intermediário</option></select></div>
+        </div>
+        <h4 class="aes-trader-section-title">Produto e valores</h4>
         <div class="aes-trader-commercial"><div><label for="trPurchaseProduct">Produto *</label><input id="trPurchaseProduct"></div><div><label for="trPurchaseQuantity">Quantidade *</label><input id="trPurchaseQuantity" type="number" min="0.001" step="0.001"></div><div><label for="trPurchaseUnit">Unidade</label><select id="trPurchaseUnit"><option>MT</option><option>KG</option><option>UN</option></select></div><div><label for="trPurchaseUnitPrice">Preço unitário de compra *</label><input id="trPurchaseUnitPrice" type="number" min="0" step="0.0001"></div><div class="wide"><label for="trPurchasePayment">Term payment · Compra</label><textarea id="trPurchasePayment" rows="2" placeholder="Prazo e forma de pagamento ao fornecedor"></textarea></div></div>
+        <h4 class="aes-trader-section-title">Condições comerciais</h4>
         <div class="aes-trader-side-terms"><div><label for="trContractNumber">Número do contrato de compra</label><input id="trContractNumber" placeholder="Número do contrato"></div><div><label for="trPurchaseDelivery">Entrega da compra</label><input id="trPurchaseDelivery" placeholder="Condição e local de entrega"></div><div><label for="trBuyTerms">Condições de compra</label><textarea id="trBuyTerms" rows="3"></textarea></div></div>
       </div>
       <div class="aes-trader-side-card">
-        <div class="aes-trader-side-head"><span>02 · REVENDA</span><h3>Proforma para o comprador</h3><p>Partes e condições comerciais da revenda.</p></div>
-        <div class="aes-trader-parties" data-side="sale"></div><div class="aes-trader-internal-broker" style="margin:10px 0 14px;max-width:440px"><label for="trSaleBroker">Intermediário</label><input id="trSaleBrokerSearch" placeholder="Buscar intermediário" autocomplete="off"><select id="trSaleBroker" data-aes-user-in-search><option value="">Selecione Broker cadastrado em Usuários</option></select></div>
+        <div class="aes-trader-side-head"><h3 data-sale-title>Revenda · Proforma para o comprador</h3></div>
+        <h4 class="aes-trader-section-title">Empresas</h4>
+        <div class="aes-trader-parties" data-side="sale">
+          <div data-trade-intermediary><label for="trSaleBroker">Intermediário</label><select id="trSaleBroker" data-aes-user-in-search><option value="">Selecione intermediário</option></select></div>
+        </div>
+        <h4 class="aes-trader-section-title">Produto e valores</h4>
         <div class="aes-trader-commercial"><div><label for="trSaleProduct">Produto *</label><input id="trSaleProduct"></div><div><label for="trSaleQuantity">Quantidade *</label><input id="trSaleQuantity" type="number" min="0.001" step="0.001"></div><div><label for="trSaleUnit">Unidade</label><select id="trSaleUnit"><option>MT</option><option>KG</option><option>UN</option></select></div><div><label for="trSaleUnitPrice">Preço unitário de revenda *</label><input id="trSaleUnitPrice" type="number" min="0" step="0.0001"></div><div class="wide"><label for="trSalePayment">Term payment · Revenda</label><textarea id="trSalePayment" rows="2" placeholder="Prazo e forma de recebimento do comprador"></textarea></div></div>
+        <h4 class="aes-trader-section-title">Condições comerciais</h4>
         <div class="aes-trader-side-terms"><div><label for="trProformaNumber">Número da Proforma de venda</label><input id="trProformaNumber" placeholder="Número da Proforma"></div><div><label for="trSaleDelivery">Entrega da revenda</label><input id="trSaleDelivery" placeholder="Condição e local de entrega"></div><div><label for="trSellTerms">Condições de venda</label><textarea id="trSellTerms" rows="3"></textarea></div></div>
       </div>
     </div>
-    <div class="toolbar aes-trader-operation-actions"><button type="button" class="btn primary" id="trSave" onclick="aesTraderSave()">Salvar operação</button><button type="button" class="btn" onclick="aesTraderDocument('contract')">Visualizar contrato de compra</button><button type="button" class="btn" onclick="aesTraderDocument('proforma')">Visualizar Proforma de venda</button></div>
     <div class="aes-trader-common-si">
       <div class="aes-trader-block-head"><div><h3>Shipping Instruction única</h3><p class="sub">Os mesmos dados de embarque são usados na compra e na revenda.</p></div><button type="button" class="btn" onclick="aesTraderSI()">Visualizar Shipping Instruction</button></div>
       <div class="grid4 aes-trader-si" data-side="shared"></div>
@@ -947,6 +961,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div class="toolbar" style="justify-content:space-between"><div><h3 style="margin:0">Correções e demandas</h3><p class="sub" style="margin:4px 0">Registre o que precisa ser corrigido, o responsável, o prazo e a conclusão.</p></div><button type="button" class="btn" onclick="aesTraderAddTask()">+ Tarefa</button></div>
       <div class="tablewrap"><table class="aes-trader-task-table"><thead><tr><th>Demanda / correção</th><th>Responsável</th><th>Prazo</th><th>Status</th><th>Observação</th><th></th></tr></thead><tbody id="trTaskRows"></tbody></table></div>
     </div>
+    <div class="toolbar aes-trader-operation-actions"><button type="button" class="btn primary" id="trSave" onclick="aesTraderSave()">Salvar operação</button><button type="button" class="btn" onclick="aesTraderDocument('contract')">Visualizar contrato</button><button type="button" class="btn" onclick="aesTraderDocument('proforma')">Visualizar proforma</button><button type="button" class="btn" id="trFinalize" onclick="document.getElementById('trStatus').value='finalized';aesTraderSave()">Marcar como Finalizado</button></div>
     </div>
     <div id="aesTradePaymentsPane" hidden>
       <p class="sub" style="margin:12px 0 18px">Registre cada saída da compra e cada entrada da revenda. Os lançamentos ficam vinculados a esta operação.</p>
@@ -11254,19 +11269,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  let commissionBanks=[];let companies=[],deals=[],editing=null,loading=false,broker=false,listMode="operations";
  const isBroker=d=>d?.sale_flow?.operation_kind==='broker';
  const hasCommission=d=>isBroker(d)||d?.sale_flow?.has_commission===true||(d?.sale_flow?.has_commission==null&&Array.isArray(d?.sale_flow?.commissions)&&d.sale_flow.commissions.length>0);
- function brokerUI(){const root=$('aesTraderEditor');$('trHasCommissionField').hidden=broker;root.classList.toggle('broker-mode',broker);$('aesBrokerFinanceTab').hidden=true;root.querySelector('.aes-trader-side-head span').closest('.aes-trader-side-card').hidden=broker;root.querySelector('.aes-trade-payment-card').hidden=broker;root.querySelector("[onclick=\"aesTraderDocument('contract')\"]").hidden=broker;root.querySelectorAll('.aes-trader-totals>div').forEach((n,i)=>n.hidden=broker&&i!==1);root.querySelectorAll('.aes-trader-side-head span,.aes-trade-payment-head span').forEach(n=>{if(n.textContent.includes('02')||n.dataset.sale){n.dataset.sale='1';n.textContent=broker?'01 · VENDA':'02 · REVENDA'}});root.querySelector('label[for=trCurrency]').textContent=broker?'Moeda da venda':'Moeda da compra e venda';root.querySelector('label[for=trSaleUnitPrice]').textContent=broker?'Preço unitário de venda *':'Preço unitário de revenda *';root.querySelector('label[for=trSalePayment]').textContent=broker?'Term payment · Venda':'Term payment · Revenda';root.querySelector('label[for=trSaleDelivery]').textContent=broker?'Entrega da venda':'Entrega da revenda';root.querySelector('#aesTradeOperationPane>p').textContent=broker?'Registre as partes e condições comerciais da venda intermediada.':'Registre os dados comerciais de cada lado nos quadros abaixo.';root.querySelector('.aes-trader-common-si p').textContent=broker?'Dados de embarque da venda.':'Os mesmos dados de embarque são usados na compra e na revenda.';root.querySelector('#aesTradePaymentsPane>p').textContent=broker?'Registre os recebimentos vinculados à venda.':'Registre cada saída da compra e cada entrada da revenda. Os lançamentos ficam vinculados a esta operação.';}
+ function brokerUI(){const root=$('aesTraderEditor');$('trHasCommissionField').hidden=broker;root.classList.toggle('broker-mode',broker);$('aesBrokerFinanceTab').hidden=true;root.querySelector('.aes-trader-side-card').hidden=broker;root.querySelector('[data-sale-title]').textContent=broker?'Venda intermediada':'Revenda · Proforma para o comprador';root.querySelector('.aes-trade-payment-card').hidden=broker;root.querySelector("[onclick=\"aesTraderDocument('contract')\"]").hidden=broker;root.querySelectorAll('.aes-trader-totals>div').forEach((n,i)=>n.hidden=broker&&i!==1);root.querySelectorAll('.aes-trade-payment-head span').forEach(n=>{if(n.textContent.includes('02')||n.dataset.sale){n.dataset.sale='1';n.textContent=broker?'01 · VENDA':'02 · REVENDA'}});root.querySelector('label[for=trCurrency]').textContent=broker?'Moeda da venda':'Moeda da compra e venda';root.querySelector('label[for=trSaleUnitPrice]').textContent=broker?'Preço unitário de venda *':'Preço unitário de revenda *';root.querySelector('label[for=trSalePayment]').textContent=broker?'Term payment · Venda':'Term payment · Revenda';root.querySelector('label[for=trSaleDelivery]').textContent=broker?'Entrega da venda':'Entrega da revenda';root.querySelector('.aes-trader-common-si p').textContent=broker?'Dados de embarque da venda.':'Os mesmos dados de embarque são usados na compra e na revenda.';root.querySelector('#aesTradePaymentsPane>p').textContent=broker?'Registre os recebimentos vinculados à venda.':'Registre cada saída da compra e cada entrada da revenda. Os lançamentos ficam vinculados a esta operação.';}
 
  /* AES_SELLER_INTERMEDIARY_V2 */
-for(const side of ['Purchase','Sale']){
-  const input=document.getElementById('tr'+side+'BrokerSearch'),select=document.getElementById('tr'+side+'Broker');
-  if(input&&select)input.addEventListener('input',()=>{
-    const previous=select.value,q=input.value.toLocaleLowerCase().trim();
-    select.replaceChildren(new Option('Selecione intermediário',''));
-    for(const c of companies.filter(c=>!q||c.name.toLocaleLowerCase().includes(q)||String(c.id)===previous))
-      select.add(new Option(c.name,c.id));
-    select.value=previous;
-  });
-}
 const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER'],['importer','Importador'],['consignee','Consignatário'],['notify','Notify']];
  const siKeys=[['booking','Booking'],['carrier','Armador'],['vessel','Navio'],['voyage','Viagem'],['bl','BL'],['pol','Port of Loading'],['pod','Port of Discharge'],['etd','ETD'],['eta','ETA'],['shipment_status','Status do embarque'],['dhl','Rastreamento DHL'],['instructions','Instruções adicionais']];
  const defaultDocs=['Commercial Invoice','Packing List','Bill of Lading','Certificate of Origin','Phytosanitary Certificate','Fumigation Certificate','Weight Certificate','Quality Certificate','Insurance Certificate'];
@@ -11278,13 +11283,18 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
  function addTradeRequiredDoc(side,d={}){const body=modelRoot(side).querySelector('[data-doc-body]'),row=body.insertRow();row.dataset.requiredDocument='1';row.innerHTML='<td><input data-doc="name" value="'+escape(d.name||'')+'"></td><td><input data-doc="originals" type="number" min="0" step="1" value="'+escape(d.originals??1)+'"></td><td><input data-doc="copies" type="number" min="0" step="1" value="'+escape(d.copies??0)+'"></td><td><input data-doc="required" type="checkbox" '+(d.required===false?'':'checked')+' style="width:auto"></td><td><input data-doc="notes" value="'+escape(d.notes||'')+'"></td><td><button type="button" class="btn">×</button></td>';row.querySelector('button').onclick=()=>row.remove()}
  function updateTradeSignatureOptions(side){const select=modelRoot(side)?.querySelector('[data-model-key=signature_id]');if(!select)return;const exporter=sideNode(side,'parties','exporter').value,current=select.value||select.dataset.saved||'',company=companies.find(c=>String(c.id)===exporter),templates=company?.signature_templates||[];select.replaceChildren(new Option('Selecione uma assinatura salva',''));for(const t of templates)select.add(new Option([t.name,t.stamp].filter(Boolean).join(' · '),t.id));select.value=templates.some(t=>String(t.id)===String(current))?String(current):'';delete select.dataset.saved;}
  function initTradeModels(){for(const side of ['purchase','sale']){
-  modelRoot(side)?.remove();const root=document.createElement('div');root.dataset.tradeModel=side;root.style.cssText='margin-top:18px;border-top:1px solid #dce5ed;padding-top:16px';
-  const group=(title)=>{const h=document.createElement('h3'),grid=document.createElement('div');h.textContent=title;h.style.fontSize='14px';grid.className='grid2';root.append(h,grid);return grid},product=group('Produto e Valores'),logistics=group('Logística e Condição Comercial'),clauseGroup=group('Cláusulas');
+  modelRoot(side)?.closest('.aes-trader-document-details')?.remove();
+   const details=document.createElement('details'),summary=document.createElement('summary'),root=document.createElement('div');
+   details.className='aes-trader-document-details';
+   summary.textContent=side==='purchase'?'Detalhes do contrato':'Detalhes da proforma';
+   root.dataset.tradeModel=side;
+   details.append(summary,root);
+  const group=(title)=>{const h=document.createElement('h3'),grid=document.createElement('div');h.textContent=title;h.style.fontSize='14px';grid.className='grid2';root.append(h,grid);return grid},product=group('Detalhes do produto'),logistics=group('Logística e Condição Comercial'),clauseGroup=group('Cláusulas');
   for(const [key,label,type] of tradeModelFields){const wrap=document.createElement('div'),caption=document.createElement('label'),input=document.createElement(Array.isArray(type)?'select':type==='textarea'?'textarea':'input');caption.textContent=label;input.dataset.modelKey=key;if(key==='pol'||key==='pod'){input.setAttribute('list','aesPortNames');input.autocomplete='off';}if(Array.isArray(type))input.replaceChildren(new Option('Selecione',''),...type.map(x=>new Option(x,x)));else if(type==='textarea'){input.rows=3;wrap.style.gridColumn='1 / -1';}else input.type=type;if(type==='number'){input.min='0';input.step=key==='container_qty'?'1':'0.01';}wrap.append(caption,input);(key==='clauses'?clauseGroup:['description','hs','crop'].includes(key)?product:logistics).append(wrap);}
   const bankWrap=document.createElement('div');bankWrap.innerHTML='<label>Bank Details</label><select data-model-key="bank_id"><option value="">Selecione banco cadastrado</option></select>';logistics.append(bankWrap);
   const docs=group('Documentos Necessários para Exportação');docs.style.display='block';docs.innerHTML='<div class="tablewrap"><table><thead><tr><th>Documento</th><th>Originais</th><th>Cópias</th><th>Obrigatório</th><th>Observação / Requisito</th><th></th></tr></thead><tbody data-doc-body></tbody></table></div><button class="btn" type="button" data-add-doc>+ Adicionar documento</button>';
   root.innerHTML+='<h3 style="font-size:14px">Assinatura cadastrada do Exportador</h3><select data-model-key="signature_id"><option value="">Selecione uma assinatura salva</option></select><button type="button" class="btn" data-register-signature>+ Cadastrar assinatura</button><div data-signature-form hidden><label>Nome<input data-signature-name></label><label>Carimbo<input data-signature-stamp></label><label>Assinatura e carimbo JPG<input data-signature-file type="file" accept="image/jpeg,.jpg,.jpeg"></label><button class="btn" type="button" data-signature-save>Salvar assinatura</button></div>';
-  document.querySelector('.aes-trader-parties[data-side="'+side+'"]').parentElement.append(root);
+  document.querySelector('.aes-trader-parties[data-side="'+side+'"]').parentElement.append(details);
   const printActions=document.createElement('div');printActions.className='toolbar';printActions.style.marginTop='14px';for(const [kind,label] of [['contract','Contrato · PDF'],['proforma','Proforma · PDF'],['si','Shipping Instruction · PDF']]){const btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent=label;btn.onclick=()=>tradePrintModel(side,kind);printActions.append(btn)}root.append(printActions);root.querySelector('[data-add-doc]').onclick=()=>addTradeRequiredDoc(side);root.querySelector('[data-register-signature]').onclick=()=>root.querySelector('[data-signature-form]').hidden=false;root.querySelector('[data-signature-save]').onclick=()=>saveTradeSignature(side);const exporter=sideNode(side,'parties','exporter');exporter.addEventListener('change',()=>{root.querySelector('[data-model-key=signature_id]').value='';updateTradeSignatureOptions(side)});root.querySelector('[data-model-key=signature_id]').onfocus=()=>updateTradeSignatureOptions(side);
  }
  client().from('bank_accounts').select('*').order('bank_name').then(({data,error})=>{if(error)return message('Bancos: '+error.message);tradeModelBanks=data||[];for(const side of ['purchase','sale']){const select=modelRoot(side).querySelector('[data-model-key=bank_id]'),value=select.dataset.saved||select.value;select.replaceChildren(new Option('Selecione banco cadastrado',''));for(const b of tradeModelBanks)select.add(new Option(b.bank_name+' · '+(b.beneficiary_name||''),b.id));select.value=value;delete select.dataset.saved;}});
@@ -11300,8 +11310,22 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
  function sideNode(side,kind,key){return document.querySelector(`[data-side="${side}"].aes-trader-${kind} [data-key="${key}"]`)}
  function initFlows(){
   for(const side of ['purchase','sale']){
-   const parties=document.querySelector(`.aes-trader-parties[data-side="${side}"]`);parties.replaceChildren();
-   for(const [key,label] of partyKeys){const wrap=document.createElement('div'),title=document.createElement('label'),select=document.createElement('select');title.textContent=label;select.dataset.key=key;select.add(new Option('Selecione em USER',''));for(const c of companies)select.add(new Option(c.name,c.id));select.setAttribute('data-aes-user-in-search','');wrap.append(title,select);parties.append(wrap)}
+   const parties=document.querySelector(`.aes-trader-parties[data-side="${side}"]`);
+   const intermediary=parties.querySelector('[data-trade-intermediary]');
+   const companyFields=partyKeys.map(([key,label])=>{
+    const wrap=document.createElement('div'),title=document.createElement('label'),select=document.createElement('select');
+    const id='tr-'+side+'-'+key;
+    title.htmlFor=id;
+    title.textContent=label;
+    select.id=id;
+    select.dataset.key=key;
+    select.add(new Option('Selecione uma empresa',''));
+    for(const company of companies) select.add(new Option(company.name,company.id));
+    select.setAttribute('data-aes-user-in-search','');
+    wrap.append(title,select);
+    return wrap;
+   });
+   parties.replaceChildren(...companyFields,intermediary);
   }
   const si=document.querySelector('.aes-trader-si[data-side="shared"]');si.replaceChildren();
   for(const [key,label] of siKeys){const wrap=document.createElement('div'),title=document.createElement('label'),field=key==='instructions'?document.createElement('textarea'):document.createElement('input');title.textContent=label;field.dataset.key=key;if(key==='pol'||key==='pod'){field.setAttribute('list','aesPortNames');field.autocomplete='off';}if(key==='carrier')field.setAttribute('list','aesCarrierList');if(['etd','eta'].includes(key))field.type='date';if(key==='instructions'){field.rows=3;wrap.className='wide'}wrap.append(title,field);si.append(wrap)}
@@ -12199,7 +12223,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    add.setAttribute('role','option');
    add.setAttribute('aria-selected','false');
    add.setAttribute('data-user-create','');
-   add.textContent='+ Cadastrar novo USER';
+   add.textContent='+ Cadastrar novo Usuário';
    add.style.cssText='color:#166534;font-weight:700;border-top:1px solid #dce5ed';
    add.addEventListener('mousedown',event=>event.preventDefault());
    add.addEventListener('click',()=>{close(state);window.aesBeginInlineUserCreate(state.select);});
@@ -12229,7 +12253,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   input.setAttribute('aria-label',label);input.title='Digite o nome e selecione uma opção';
   const menu=document.createElement('div');menu.id='aesSelectOptions-'+(++sequence);menu.className='aes-search-select-menu';menu.hidden=true;menu.setAttribute('role','listbox');
   input.setAttribute('aria-controls',menu.id);
-  select.before(wrapper);wrapper.append(select,input);select.classList.add('aes-search-native');select.tabIndex=-1;document.body.append(menu);
+  select.before(wrapper);wrapper.append(select,input);select.classList.add('aes-search-native');select.tabIndex=-1;if(select.hasAttribute('data-aes-user-in-search'))select.setAttribute('aria-hidden','true');document.body.append(menu);
   const state={select,input,menu,wrapper,index:-1};states.add(state);sync(state);
   input.addEventListener('focus',()=>{sync(state);render(state);input.select();if(select.id==='contractSignatureSelect')aesLoadSignatures();});
   input.addEventListener('input',()=>render(state,input.value));
@@ -12356,7 +12380,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
  window.aesBeginInlineUserCreate=begin;
  function scan(){
   document.querySelectorAll('#trader select,.view.active select,.view.active input[list]').forEach(field=>{
-   if(field.matches(contractParties)||field.hasAttribute('data-aes-user-in-search')||field.dataset.aesAddUser||!isUserField(field))return;
+   if(field.closest('#aesTradeOperationPane')||field.matches(contractParties)||field.hasAttribute('data-aes-user-in-search')||field.dataset.aesAddUser||!isUserField(field))return;
    field.dataset.aesAddUser='1';const button=document.createElement('button');button.type='button';button.className='btn aes-add-user';button.textContent='+ Cadastrar novo USER';button.style.cssText='margin-top:4px;font-size:11px;padding:4px 7px';button.onclick=()=>begin(field);
    const anchor=field.closest('.aes-search-select')||field;anchor.after(button);
   });
