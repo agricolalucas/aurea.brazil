@@ -310,6 +310,8 @@ input::placeholder,textarea::placeholder{color:#76869a}
   .aes-trader-commercial-pair.aes-trader-value-row,
   .aes-trader-commercial-pair.aes-trader-product-row{grid-template-columns:1fr}
 }
+.aes-trader-shipment-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.aes-trader-port-icon{margin-inline-end:4px;font-size:1em}
 </style><style>
 #bookingrequest .br-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;border-radius:14px;padding:24px 26px;background:linear-gradient(110deg,#103057,#174d80);color:#fff;margin-bottom:12px}
 #bookingrequest .br-hero h1{margin:4px 0;font-size:25px;color:#fff}#bookingrequest .br-hero p{margin:0;color:#dceafd;font-size:14px}
@@ -982,7 +984,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       #trShipmentsPane td .btn { padding: 3px 8px; min-height: 0; line-height: 1.35; }
       #trShipmentsPane .shipment-transit { white-space: nowrap; font-size: 12px; }
       #trShipmentsPane .shipment-ship { margin-right: 5px; }
-      #trShipmentsPane .shipment-dhl-number { margin-right: 6px; }
+      #trShipmentsPane .shipment-route { min-width: 150px; }
+      #trShipmentsPane .shipment-route div + div { margin-top: 3px; }
       #trShipmentsPane .shipment-party-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; text-transform: none; cursor: pointer; }
       #trShipmentShowParties { width: auto; min-height: 0; margin: 0; accent-color: var(--brand); }
       #trShipmentPartiesHead[hidden] { display: none; }
@@ -992,13 +995,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </style>
     <div id="trShipmentsPane" hidden>
       <div class="toolbar" style="margin:12px 0">
-        <input id="trShipmentSearch" type="search" aria-label="Buscar embarque" placeholder="Buscar ordem, booking, armador, navio ou DHL" style="max-width:380px" oninput="aesTraderRenderShipments()">
+        <input id="trShipmentSearch" type="search" aria-label="Buscar embarque" placeholder="Buscar ordem, booking, armador, navio ou porto" style="max-width:380px" oninput="aesTraderRenderShipments()">
         <select id="trShipmentCompletion" aria-label="Situação da operação" data-aes-no-search style="max-width:190px" onchange="aesTraderRenderShipments()">
           <option value="active">Não finalizados</option><option value="finalized">Finalizados</option><option value="all">Todas as ordens</option>
         </select>
         <label class="shipment-party-toggle"><input id="trShipmentShowParties" type="checkbox" onchange="aesTraderRenderShipments()"> Mostrar importador e exportador</label>
       </div>
-      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>DHL</th><th>Ação</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
     </div>
     <div id="trAllDocumentsPane" hidden>
       <div class="toolbar" style="margin:12px 0"><input id="trAllDocumentsSearch" placeholder="Buscar Trade, empresa ou documento" oninput="aesTraderRenderDocuments()" style="max-width:380px"><span class="sub">Vários PDFs por documento · até 10 MB por arquivo</span></div>
@@ -1112,7 +1115,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       </div>
     </div>
     <div class="aes-trader-common-si">
-      <div class="aes-trader-block-head"><div><h3>Shipping Instruction única</h3><p class="sub">Os mesmos dados de embarque são usados na compra e na revenda.</p></div><button type="button" class="btn" onclick="aesTraderSI()">Visualizar Shipping Instruction</button></div>
+      <div class="aes-trader-block-head"><div><h3>Shipping Instruction única</h3><p class="sub">Os mesmos dados de embarque são usados na compra e na revenda.</p></div><div class="aes-trader-shipment-actions"><button type="button" class="btn" onclick="aesTraderSI()">Visualizar Shipping Instruction</button><button type="button" class="btn" onclick="aesTraderShareShipment('whatsapp')">Enviar no WhatsApp</button><button type="button" class="btn" onclick="aesTraderShareShipment('email')">Enviar por e-mail</button></div></div>
       <div class="grid4 aes-trader-si" data-side="shared"></div>
     </div>
     <div class="aes-trader-pane" hidden style="display:none" aria-hidden="true">
@@ -11500,7 +11503,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 
  /* AES_SELLER_INTERMEDIARY_V2 */
 const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER'],['importer','Importador'],['consignee','Consignatário'],['notify','Notify']];
- const siKeys=[['booking','Booking'],['carrier','Armador'],['vessel','Navio'],['voyage','Viagem'],['bl','BL'],['pol','Port of Loading'],['pod','Port of Discharge'],['etd','ETD'],['eta','ETA'],['shipment_status','Status do embarque'],['dhl','Rastreamento DHL'],['instructions','Instruções adicionais']];
+ const siKeys=[['booking','Booking'],['carrier','Armador'],['vessel','Navio'],['voyage','Viagem'],['bl','BL'],['pol','Port of Loading'],['pod','Port of Discharge'],['etd','ETD'],['eta','ETA'],['instructions','Instruções adicionais']];
  const defaultDocs=['Commercial Invoice','Packing List','Bill of Lading','Certificate of Origin','Phytosanitary Certificate','Fumigation Certificate','Weight Certificate','Quality Certificate','Insurance Certificate'];
   const tradeModelFields=[['hs','NCM / HS Code','text'],['crop','Ano / Safra','text'],['packing','Packing','text'],['pol','Port of Loading','text'],['pod','Port of Discharge','text'],['transport','Transportation',['Ocean Freight','Road','Air']],['incoterm','Incoterm',['FOB','CFR','CIF','FCA','CPT','CIP','DAP','DPU','DDP','EXW']],['shipping_from','Previsão de embarque — mês inicial','month'],['shipping_until','Previsão de embarque — mês final','month'],['container_type','Container Type',["20\u0027 GP","40\u0027 GP","40\u0027 HC"]],['container_qty','Qty Container','number'],['advance_percent','Payment — Advance (%)','number'],['freight_per_container','Frete aprox. / contêiner','number'],['fob_value','Valor FOB','number'],['specifications','Specifications','textarea'],['clauses','Cláusulas','textarea']];
  let tradeModelBanks=[], tradeBankRevision=0;
@@ -11537,7 +11540,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    root.className='aes-trader-document-content';
    details.append(summary,root);
   const group=(title)=>{const h=document.createElement('h3'),grid=document.createElement('div');h.textContent=title;h.style.fontSize='14px';grid.className='grid2';root.append(h,grid);return grid},logistics=group('Logística e Condição Comercial'),clauseGroup=group('Cláusulas');
-  for(const [key,label,type] of tradeModelFields){if(card.querySelector('[data-model-key="'+key+'"]'))continue;const wrap=document.createElement('div'),caption=document.createElement('label'),input=document.createElement(Array.isArray(type)?'select':type==='textarea'?'textarea':'input');caption.textContent=label;input.dataset.modelKey=key;if(key==='pol'||key==='pod'){input.setAttribute('list','aesPortNames');input.autocomplete='off';}if(Array.isArray(type))input.replaceChildren(new Option('Selecione',''),...type.map(x=>new Option(x,x)));else if(type==='textarea'){input.rows=3;wrap.style.gridColumn='1 / -1';}else input.type=type;if(type==='number'){input.min='0';input.step=key==='container_qty'?'1':'0.01';}wrap.append(caption,input);(key==='clauses'?clauseGroup:logistics).append(wrap);}
+  for(const [key,label,type] of tradeModelFields){if(card.querySelector('[data-model-key="'+key+'"]'))continue;const wrap=document.createElement('div'),caption=document.createElement('label'),input=document.createElement(Array.isArray(type)?'select':type==='textarea'?'textarea':'input');caption.textContent=label;input.dataset.modelKey=key;if(key==='pol'||key==='pod'){caption.prepend(tradePortIcon());input.setAttribute('list','aesPortNames');input.autocomplete='off';}if(Array.isArray(type))input.replaceChildren(new Option('Selecione',''),...type.map(x=>new Option(x,x)));else if(type==='textarea'){input.rows=3;wrap.style.gridColumn='1 / -1';}else input.type=type;if(type==='number'){input.min='0';input.step=key==='container_qty'?'1':'0.01';}wrap.append(caption,input);(key==='clauses'?clauseGroup:logistics).append(wrap);}
   const docs=group('Documentos Necessários para Exportação');docs.style.display='block';docs.innerHTML='<div class="tablewrap"><table><thead><tr><th>Documento</th><th>Originais</th><th>Cópias</th><th>Obrigatório</th><th>Observação / Requisito</th><th></th></tr></thead><tbody data-doc-body></tbody></table></div><button class="btn" type="button" data-add-doc>+ Adicionar documento</button>';
   root.innerHTML+='<h3 style="font-size:14px">Assinatura cadastrada do Exportador</h3><select data-model-key="signature_id"><option value="">Selecione uma assinatura salva</option></select><button type="button" class="btn" data-register-signature>+ Cadastrar assinatura</button><div data-signature-form hidden><label>Nome<input data-signature-name></label><label>Carimbo<input data-signature-stamp></label><label>Assinatura e carimbo JPG<input data-signature-file type="file" accept="image/jpeg,.jpg,.jpeg"></label><button class="btn" type="button" data-signature-save>Salvar assinatura</button></div>';
   card.append(details);
@@ -11562,6 +11565,40 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
  const w=window.open('','_blank');if(!w)return message('Permita pop-ups para gerar o PDF.');aesWriteOrderPdf(w.document,'<!doctype html><html><head><meta charset="utf-8"><title>'+title+' '+e(number)+'</title><style>'+tradePdfStyle+'</style></head><body>'+head+parties+(kind==='si'?shipping+product+conditions+docs:conditions+product+docs+payment+'<h2>Clauses</h2><div class="clauses">'+e(m.clauses)+'</div>'+sign)+'<p style="text-align:right;margin-top:20px"><button onclick="window.print()">Imprimir / Salvar PDF</button></p></body></html>');w.document.close();}
 
  function sideNode(side,kind,key){return document.querySelector(`[data-side="${side}"].aes-trader-${kind} [data-key="${key}"]`)}
+ function tradePortIcon(){
+  const icon=document.createElement('span');
+  icon.className='aes-trader-port-icon';
+  icon.setAttribute('aria-hidden','true');
+  icon.textContent='🚢';
+  return icon;
+ }
+ function tradeShipmentDraft(order,shipment){
+  const fields=[
+   ['Booking',shipment.booking],['BL',shipment.bl],['Armador',shipment.carrier],
+   ['Navio',shipment.vessel],['Viagem',shipment.voyage],
+   ['Porto de embarque',shipment.pol],['Porto de descarga',shipment.pod],
+   ['ETD',shipment.etd&&localDate(shipment.etd)],['ETA',shipment.eta&&localDate(shipment.eta)]
+  ].filter(([,value])=>value);
+  if(!fields.length)return null;
+  const subject='Dados do embarque'+(order?' · '+order:'');
+  const body=['Olá,','',order?'Seguem os dados do embarque da operação '+order+'.':'Seguem os dados do embarque.','',...fields.map(([label,value])=>label+': '+value)].join('\n');
+  return {subject,body};
+ }
+ function shareTradeShipment(channel,order,shipment){
+  const draft=tradeShipmentDraft(order,shipment);
+  if(!draft){window.notify?.('Preencha pelo menos um dado do embarque para preparar a mensagem.');return;}
+  if(channel==='whatsapp'){
+   window.open('https://wa.me/?text='+encodeURIComponent(draft.body),'_blank','noopener,noreferrer');
+  }else{
+   window.location.href='mailto:?subject='+encodeURIComponent(draft.subject)+'&body='+encodeURIComponent(draft.body.replace(/\n/g,'\r\n'));
+  }
+ }
+ window.aesTraderShareShipment=channel=>{
+  const shipment=sharedSI();
+  shipment.pol=shipment.pol||modelValue('sale','pol')||modelValue('purchase','pol');
+  shipment.pod=shipment.pod||modelValue('sale','pod')||modelValue('purchase','pod');
+  shareTradeShipment(channel,$('trTradeNumber').value.trim(),shipment);
+ };
  function initFlows(){
   for(const side of ['purchase','sale']){
    const parties=document.querySelector(`.aes-trader-parties[data-side="${side}"]`);
@@ -11582,7 +11619,24 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    parties.replaceChildren(...companyFields,intermediary);
   }
   const si=document.querySelector('.aes-trader-si[data-side="shared"]');si.replaceChildren();
-  for(const [key,label] of siKeys){const wrap=document.createElement('div'),title=document.createElement('label'),field=key==='instructions'?document.createElement('textarea'):document.createElement('input');title.textContent=label;field.dataset.key=key;if(key==='pol'||key==='pod'){field.setAttribute('list','aesPortNames');field.autocomplete='off';}if(key==='carrier')field.setAttribute('list','aesCarrierList');if(['etd','eta'].includes(key))field.type='date';if(key==='instructions'){field.rows=3;wrap.className='wide'}wrap.append(title,field);si.append(wrap)}
+  for(const [key,label] of siKeys){
+   const wrap=document.createElement('div'),title=document.createElement('label');
+   const field=document.createElement(key==='instructions'?'textarea':'input');
+   field.id='tr-shared-si-'+key;
+   field.dataset.key=key;
+   title.htmlFor=field.id;
+   title.textContent=label;
+   if(key==='pol'||key==='pod'){
+    title.prepend(tradePortIcon());
+    field.setAttribute('list','aesPortNames');
+    field.autocomplete='off';
+   }
+   if(key==='carrier')field.setAttribute('list','aesCarrierList');
+   if(key==='etd'||key==='eta')field.type='date';
+   if(key==='instructions'){field.rows=3;wrap.className='wide';}
+   wrap.append(title,field);
+   si.append(wrap);
+  }
  }
  function sharedSI(){return Object.fromEntries(siKeys.map(([k])=>[k,sideNode('shared','si',k).value.trim()]))}
  /* Keep saved purchase and sale parties independent when opening an operation. */
@@ -11595,7 +11649,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
     ...Object.fromEntries(partyKeys.map(([key])=>[key,sideNode(side,'parties',key).value||null])),
     broker:$(pre+'Broker').value||null
    },
-   si:sharedSI(),
+   si:{...(editing?deals.find(deal=>deal.id===editing)?.[side+'_flow']?.si:null),...sharedSI()},
    delivery:$(pre+'Delivery').value.trim(),
    payments:paymentData(side),
    commercial:{
@@ -11741,7 +11795,9 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    if(completion==='active'&&finalized||completion==='finalized'&&!finalized)continue;
    const sale=deal.sale_flow?.si||{},purchase=deal.purchase_flow?.si||{};
    const field=key=>sale[key]||purchase[key]||'';
-   if(!traderNormalize([deal.trade_number,field('booking'),field('carrier'),field('vessel'),field('dhl'),field('shipment_status')].join(' ')).includes(search))continue;
+   const pol=field('pol')||deal.sale_flow?.model?.pol||deal.purchase_flow?.model?.pol||'';
+   const pod=field('pod')||deal.sale_flow?.model?.pod||deal.purchase_flow?.model?.pod||'';
+   if(!traderNormalize([deal.trade_number,field('booking'),field('carrier'),field('vessel'),field('bl'),pol,pod].join(' ')).includes(search))continue;
    const row=body.insertRow();
    row.insertCell().textContent=deal.trade_number||'—';
    if(showParties){
@@ -11757,7 +11813,15 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
      partiesCell.append(line);
     }
    }
-   for(const value of [field('booking'),field('carrier'),field('vessel'),field('etd')&&localDate(field('etd'))])row.insertCell().textContent=value||'—';
+   for(const value of [field('booking'),field('carrier'),field('vessel')])row.insertCell().textContent=value||'—';
+   const route=row.insertCell();
+   route.className='shipment-route';
+   for(const [label,port] of [['Embarque',pol],['Descarga',pod]]){
+    const line=document.createElement('div');
+    line.append(tradePortIcon(),label+': '+(port||'—'));
+    route.append(line);
+   }
+   row.insertCell().textContent=field('etd')?localDate(field('etd')):'—';
    const eta=field('eta');
    const arrival=tradeArrivalInfo(eta);
    const transit=row.insertCell();
@@ -11768,38 +11832,19 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    row.insertCell().textContent=eta?localDate(eta):'—';
    const button=document.createElement('button');
    button.type='button';button.className='btn';button.textContent='Abrir operação';button.onclick=()=>open(deal);
-   const dhlCell=row.insertCell();
-   const tracking=field('dhl');
-   const trackingNumber=document.createElement('span');
-   trackingNumber.className='shipment-dhl-number';trackingNumber.textContent=tracking;
-   const editTracking=document.createElement('button');
-   editTracking.type='button';editTracking.className='btn';
-   editTracking.textContent=tracking?'Editar DHL':'+ Adicionar DHL';
-   editTracking.setAttribute('aria-label',editTracking.textContent+' · '+deal.trade_number);
-   editTracking.onclick=async()=>{
-    const input=window.prompt('Número de rastreamento DHL · '+deal.trade_number,tracking);
-    const number=input?.trim();
-    if(!number||number===tracking)return;
-    editTracking.disabled=true;
-    try{
-     const db=client();
-     const {data:latest,error:readError}=await db.from('aes_trader_deals').select('sale_flow').eq('id',deal.id).single();
-     if(readError)throw readError;
-     const flow={...latest.sale_flow,si:{...latest.sale_flow?.si,dhl:number}};
-     let update=db.from('aes_trader_deals').update({sale_flow:flow}).eq('id',deal.id);
-     update=latest.sale_flow==null?update.is('sale_flow',null):update.eq('sale_flow',JSON.stringify(latest.sale_flow));
-     const {data:saved,error}=await update.select('sale_flow').maybeSingle();
-     if(error)throw error;
-     if(!saved)throw Error('A operação foi atualizada em outra sessão. Atualize a lista e tente novamente.');
-     deal.sale_flow=saved.sale_flow;
-     window.aesTraderRenderShipments();
-     window.notify?.('Rastreamento DHL salvo.');
-    }catch(error){window.notify?.('Não foi possível salvar o DHL: '+error.message);}
-    finally{editTracking.disabled=false;}
-   };
-   if(tracking)dhlCell.append(trackingNumber);
-   dhlCell.append(editTracking);
-   row.insertCell().append(button);
+   const actions=row.insertCell(),group=document.createElement('div');
+   group.className='aes-trader-shipment-actions';
+   group.append(button);
+   for(const [channel,label] of [['whatsapp','WhatsApp'],['email','E-mail']]){
+    const share=document.createElement('button');
+    share.type='button';
+    share.className='btn';
+    share.textContent=label;
+    share.setAttribute('aria-label','Enviar dados do embarque por '+label+' · '+deal.trade_number);
+    share.onclick=()=>shareTradeShipment(channel,deal.trade_number,{...Object.fromEntries(siKeys.map(([key])=>[key,field(key)])),pol,pod});
+    group.append(share);
+   }
+   actions.append(group);
   }
   if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=partiesHeader.parentElement.cells.length-Number(partiesHeader.hidden);cell.textContent='Nenhum embarque para os filtros selecionados.';}
  };
