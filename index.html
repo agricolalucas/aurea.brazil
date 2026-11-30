@@ -673,36 +673,22 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="toolbar"><button class="btn primary" type="button" onclick="aesSaveTemplate()">Salvar modelo</button><button class="btn" type="button" onclick="aesToggleTemplateForm(false)">Cancelar</button></div>
           <div class="sub">As cláusulas abaixo serão gravadas neste modelo e poderão ser carregadas em outros contratos.</div>
         </div>
-        <div class="grid2">
-          <div><label>Cláusulas padrão</label><textarea id="contractStandardClauses">1. Quality and specifications as agreed.
+        <div class="grid2 contract-clause-editors">
+          <div><label for="contractStandardClauses">Cláusulas padrão</label><textarea id="contractStandardClauses">1. Quality and specifications as agreed.
 2. Shipment subject to buyer import requirements.
 3. Payment according to commercial terms.</textarea></div>
-          <div><label>Cláusulas especiais / adicionais</label><textarea id="contractSpecialClauses" placeholder="Additional clauses..."></textarea></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="pagehead">
-          <div>
-            <h3 style="margin:0">Proforma Invoice</h3>
-            <div class="sub">A Proforma será gerada em PDF usando automaticamente os dados cadastrados acima.</div>
-          </div>
-          <span class="badge info">PDF automático</span>
-        </div>
-        <div class="toolbar">
-          <button class="btn primary" onclick="generateModernProforma(true)">Gerar Proforma Invoice PDF</button>
-          <button class="btn" onclick="generateModernProforma(false)">Visualizar Modelo</button>
+          <div><label for="contractSpecialClauses">Cláusulas especiais / adicionais</label><textarea id="contractSpecialClauses" placeholder="Additional clauses..."></textarea></div>
         </div>
       </div>
 
       <div class="card">
         <div style="margin-top:12px">
-          <div style="margin-bottom:12px"><label>Assinatura cadastrada do Exporter</label><div class="toolbar"><select id="contractSignatureSelect" onfocus="aesLoadSignatures()" onchange="aesChooseSignature(this.value)" style="flex:1"><option value="">Selecione uma assinatura salva</option></select><button type="button" class="btn" onclick="document.getElementById('aesSignatureRegistration').hidden=false">+ Cadastrar assinatura</button></div><input id="contractSignatureName" type="hidden"><input id="contractSignatureStamp" type="hidden"><input id="contractSignatureImage" type="hidden"><div id="aesSignatureSelected" class="sub" style="margin-top:6px"></div></div>
-          <div id="aesSignatureRegistration" hidden style="padding:12px;border:1px solid #d9dee5;border-radius:8px;margin-bottom:12px"><div class="grid"><div><label>Nome do signatário</label><input id="signatureRegistryName"></div><div><label>Carimbo</label><input id="signatureRegistryStamp" placeholder="Empresa / cargo"></div><div><label>Assinatura e carimbo · JPG</label><input id="signatureRegistryFile" type="file" accept="image/jpeg,.jpg,.jpeg"></div></div><div class="toolbar" style="margin-top:10px"><button type="button" class="btn primary" id="signatureRegistrySave" onclick="aesSaveSignatureTemplate()">Salvar no cadastro</button><button type="button" class="btn" onclick="document.getElementById('aesSignatureRegistration').hidden=true">Fechar</button></div><div class="sub">Assinatura salva no Exporter e disponível para outras ordens.</div></div>
+          <div class="contract-signature-field"><label for="contractSignatureSelect">Assinatura cadastrada do Exporter</label><div class="toolbar"><select id="contractSignatureSelect" aria-label="Assinatura cadastrada do Exporter" onchange="aesChooseSignature(this.value)" style="flex:1"><option value="">Selecione uma assinatura salva</option></select></div><input id="contractSignatureName" type="hidden"><input id="contractSignatureStamp" type="hidden"><input id="contractSignatureImage" type="hidden"><div id="aesSignatureSelected" class="sub" style="margin-top:6px"></div></div>
         </div>
         <div class="toolbar" style="margin-top:12px">
           <button class="btn primary" onclick="saveContractLogistics('Contrato salvo.')">Salvar Contrato</button>
           <button class="btn" onclick="generateContractDocument(false)">Visualizar Contrato</button>
+          <button class="btn" type="button" onclick="generateModernProforma(false)">Visualizar Proforma</button>
           <button class="btn" onclick="generateContractDocument(true)">Gerar PDF Contrato</button>
           <button class="btn" onclick="notify('Contrato enviado para assinatura.')">Enviar para Assinatura</button>
         </div>
@@ -7209,27 +7195,76 @@ function aesExporterLogo(company){
  const draftLogo=norm(draftName)===norm(user?.name||name)?document.getElementById('uLogoData')?.value:'';
  return user?.logo_data||draftLogo||window.aesUserLogoData?.[user?.name||name]||'';
 }
-let aesSignatureOptions=[];
-async function aesLoadSignatures(){
- const select=document.getElementById('contractSignatureSelect'),id=fieldVal('contractExporterId');
- if(!id){select.replaceChildren(new Option('Selecione o Exporter primeiro',''));return}
- try{const {data,error}=await window.aesSharedClient.from('companies').select('signature_templates').eq('id',id).single();if(error)throw error;
- aesSignatureOptions=Array.isArray(data.signature_templates)?data.signature_templates:[];const current=select.value;
- select.replaceChildren(new Option('Selecione uma assinatura salva',''));for(const entry of aesSignatureOptions)select.add(new Option([entry.name,entry.stamp].filter(Boolean).join(' · '),entry.id));
- if(aesSignatureOptions.some(x=>x.id===current))select.value=current;
- }catch(e){notify('Assinaturas: '+e.message)}
+let aesSignatureOptions=[], aesSignatureLoad=0;
+function aesRenderSignatureOptions(entries,selected=''){
+ const select=document.getElementById('contractSignatureSelect');
+ aesSignatureOptions=entries;
+ const placeholder=fieldVal('contractExporterId')?'Selecione uma assinatura salva':'Selecione o Exporter primeiro';
+ select.replaceChildren(new Option(placeholder,''));
+ for(const entry of entries)select.add(new Option([entry.name,entry.stamp].filter(Boolean).join(' · '),entry.id));
+ if(entries.some(entry=>entry.id===selected))select.value=selected;
 }
-function aesChooseSignature(id){const entry=aesSignatureOptions.find(x=>x.id===id);for(const [field,key] of [['contractSignatureName','name'],['contractSignatureStamp','stamp'],['contractSignatureImage','image']])document.getElementById(field).value=entry?.[key]||'';document.getElementById('aesSignatureSelected').textContent=entry?'Selecionada: '+entry.name:'Sem assinatura selecionada';}
+async function aesLoadSignatures(){
+ const id=fieldVal('contractExporterId'),request=++aesSignatureLoad;
+ if(!id){aesRenderSignatureOptions([]);return}
+ try{
+  const {data,error}=await window.aesSharedClient.from('companies').select('signature_templates').eq('id',id).single();
+  if(request!==aesSignatureLoad||id!==fieldVal('contractExporterId'))return;
+  if(error)throw error;
+  const select=document.getElementById('contractSignatureSelect');
+  aesRenderSignatureOptions(Array.isArray(data.signature_templates)?data.signature_templates:[],select.value);
+ }catch(error){if(request===aesSignatureLoad)notify('Assinaturas: '+error.message)}
+}
+function aesChooseSignature(id){
+ const entry=aesSignatureOptions.find(x=>x.id===id);
+ for(const [field,key] of [['contractSignatureName','name'],['contractSignatureStamp','stamp'],['contractSignatureImage','image']]){
+  document.getElementById(field).value=entry?.[key]||'';
+ }
+ document.getElementById('aesSignatureSelected').textContent=entry?'Selecionada: '+entry.name:'Sem assinatura selecionada';
+}
+function aesOpenSignatureRegistration(){
+ if(!fieldVal('contractExporterId')){notify('Selecione o Exporter antes de cadastrar a assinatura.');return}
+ document.getElementById('signatureRegistryForm').reset();
+ document.getElementById('signatureRegistryStatus').hidden=true;
+ document.getElementById('signatureRegistryExporter').textContent=fieldVal('contractExporterSearch');
+ document.getElementById('aesSignatureRegistration').showModal();
+}
+function aesCloseSignatureRegistration(){
+ if(!document.getElementById('signatureRegistrySave').disabled)document.getElementById('aesSignatureRegistration').close();
+}
 async function aesSaveSignatureTemplate(){
- const id=fieldVal('contractExporterId'),name=fieldVal('signatureRegistryName'),stamp=fieldVal('signatureRegistryStamp'),file=document.getElementById('signatureRegistryFile').files?.[0];
- if(!id)return notify('Selecione o Exporter antes de cadastrar a assinatura.');if(!name||!file)return notify('Informe o nome e anexe a assinatura JPG.');if(file.type!=='image/jpeg'||file.size>2*1024*1024)return notify('Selecione JPG de até 2 MB.');
- const button=document.getElementById('signatureRegistrySave');button.disabled=true;
- try{const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Não foi possível ler o JPG.'));reader.readAsDataURL(file)});
- const {data,error}=await window.aesSharedClient.from('companies').select('signature_templates').eq('id',id).single();if(error)throw error;
- const entry={id:crypto.randomUUID(),name,stamp,image},entries=[...(Array.isArray(data.signature_templates)?data.signature_templates:[]),entry];
- const saved=await window.aesSharedClient.from('companies').update({signature_templates:entries}).eq('id',id).select('id').single();if(saved.error)throw saved.error;
- await aesLoadSignatures();document.getElementById('contractSignatureSelect').value=entry.id;aesChooseSignature(entry.id);document.getElementById('aesSignatureRegistration').hidden=true;notify('Assinatura cadastrada. Disponível para reutilizar nas ordens deste Exporter.');
- }catch(e){notify('Assinatura não salva: '+e.message)}finally{button.disabled=false}
+ const dialog=document.getElementById('aesSignatureRegistration');
+ const button=document.getElementById('signatureRegistrySave');
+ if(!dialog.open||button.disabled)return;
+ const id=fieldVal('contractExporterId'),name=fieldVal('signatureRegistryName'),stamp=fieldVal('signatureRegistryStamp');
+ const file=document.getElementById('signatureRegistryFile').files?.[0];
+ const status=document.getElementById('signatureRegistryStatus');
+ const message=value=>{status.textContent=value;status.hidden=!value};
+ if(!id)return message('Selecione o Exporter antes de cadastrar a assinatura.');
+ if(!name||!file)return message('Informe o nome e anexe a assinatura JPG.');
+ if(file.type!=='image/jpeg'||file.size>2*1024*1024)return message('Selecione JPG de até 2 MB.');
+ message('');
+ button.disabled=true;
+ try{
+  const image=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(Error('Não foi possível ler o JPG.'));
+   reader.readAsDataURL(file);
+  });
+  const {data,error}=await window.aesSharedClient.from('companies').select('signature_templates').eq('id',id).single();
+  if(error)throw error;
+  const entry={id:crypto.randomUUID(),name,stamp,image};
+  const entries=[...(Array.isArray(data.signature_templates)?data.signature_templates:[]),entry];
+  const saved=await window.aesSharedClient.from('companies').update({signature_templates:entries}).eq('id',id).select('id').single();
+  if(saved.error)throw saved.error;
+  aesSignatureLoad++;
+  aesRenderSignatureOptions(entries,entry.id);
+  aesChooseSignature(entry.id);
+  dialog.close();
+  notify('Assinatura cadastrada. Disponível para reutilizar nas ordens deste Exporter.');
+ }catch(error){message('Assinatura não salva: '+error.message)}
+ finally{button.disabled=false}
 }
 function aesContractSignature(){
  const data=fieldVal('contractSignatureImage');
@@ -12016,6 +12051,19 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   if(state.select.matches('.aes-trader-parties select,#trTrader,#trSupplier,#trBuyer,#trPurchaseBroker,#trSaleBroker')&&window.aesBeginInlineUserCreate){
    const add=document.createElement('button');add.type='button';add.className='aes-search-select-option';add.textContent='+ Cadastrar novo USER';add.style.cssText='color:#166534;font-weight:700;border-top:1px solid #dce5ed';add.addEventListener('mousedown',event=>event.preventDefault());add.onclick=()=>{close(state);window.aesBeginInlineUserCreate(state.select);};state.menu.append(add);
   }
+  if(state.select.id==='contractSignatureSelect'){
+   const add=document.createElement('button');
+   add.type='button';
+   add.className='aes-search-select-option contract-signature-add';
+   add.id=state.menu.id+'-new-signature';
+   add.setAttribute('role','option');
+   add.setAttribute('aria-selected','false');
+   add.setAttribute('data-no-translate','');
+   add.textContent='+ Cadastrar assinatura';
+   add.addEventListener('mousedown',event=>event.preventDefault());
+   add.addEventListener('click',()=>{close(state);aesOpenSignatureRegistration()});
+   state.menu.append(add);
+  }
   state.menu.hidden=false;state.input.setAttribute('aria-expanded','true');position(state);
  }
  function enhance(select){
@@ -12029,7 +12077,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   input.setAttribute('aria-controls',menu.id);
   select.before(wrapper);wrapper.append(select,input);select.classList.add('aes-search-native');select.tabIndex=-1;document.body.append(menu);
   const state={select,input,menu,wrapper,index:-1};states.add(state);sync(state);
-  input.addEventListener('focus',()=>{sync(state);render(state);input.select();});
+  input.addEventListener('focus',()=>{sync(state);render(state);input.select();if(select.id==='contractSignatureSelect')aesLoadSignatures();});
   input.addEventListener('input',()=>render(state,input.value));
   input.addEventListener('keydown',e=>{
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(menu.hidden)render(state,input.value);highlight(state,state.index+(e.key==='ArrowDown'?1:-1));}
@@ -12580,6 +12628,24 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 }
 #bookingRequestOrdersTable :is(.br-order-importer,.br-order-port){white-space:nowrap}
 </style>
+<dialog id="aesSignatureRegistration" aria-labelledby="signatureRegistryTitle" oncancel="if(document.getElementById('signatureRegistrySave').disabled)event.preventDefault()">
+  <div class="pagehead">
+    <div><h2 id="signatureRegistryTitle">Cadastrar assinatura</h2><div class="sub" id="signatureRegistryExporter"></div></div>
+    <button class="btn" type="button" onclick="aesCloseSignatureRegistration()" aria-label="Fechar">×</button>
+  </div>
+  <form id="signatureRegistryForm" onsubmit="event.preventDefault();aesSaveSignatureTemplate()">
+    <div class="grid2">
+      <div><label for="signatureRegistryName">Nome do signatário</label><input id="signatureRegistryName" required autofocus></div>
+      <div><label for="signatureRegistryStamp">Carimbo</label><input id="signatureRegistryStamp" placeholder="Empresa / cargo"></div>
+      <div class="wide"><label for="signatureRegistryFile">Assinatura e carimbo · JPG</label><input id="signatureRegistryFile" type="file" accept="image/jpeg,.jpg,.jpeg" required></div>
+    </div>
+    <p id="signatureRegistryStatus" role="alert" hidden></p>
+    <div class="toolbar">
+      <button class="btn" type="button" onclick="aesCloseSignatureRegistration()">Cancelar</button>
+      <button class="btn primary" type="submit" id="signatureRegistrySave">Salvar assinatura</button>
+    </div>
+  </form>
+</dialog>
 <style id="contract-worksheet">
 @media screen {
   #contract :is(#contractListView,#contractFormView) {
@@ -12794,6 +12860,44 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   }
   #contractFormView #c1 .contract-document-standard .contract-document-note{grid-template-columns:minmax(0,1fr)}
 }
+@media screen {
+  #contractFormView #c1 .contract-clause-editors {
+    grid-template-columns:minmax(0,2fr) minmax(0,1fr);
+    gap:8px;
+  }
+  #contractFormView #c1 .contract-clause-editors textarea{min-height:220px}
+  #contractFormView #c1 .contract-signature-field{margin-bottom:6px}
+  .aes-search-select-menu .contract-signature-add {
+    position:sticky;
+    bottom:0;
+    border-top:1px solid #cbd8e4;
+    background:#eef5ff;
+    color:#1d4f97;
+    font-weight:700;
+  }
+  .aes-search-select-menu .contract-signature-add:is(:hover,[aria-selected=true]){background:#dcecff}
+  #aesSignatureRegistration {
+    box-sizing:border-box;
+    width:min(530px,calc(100vw - 28px));
+    max-height:calc(100dvh - 28px);
+    padding:18px;
+    border:1px solid #cbd8e4;
+    border-radius:12px;
+    background:#fff;
+    color:#233952;
+    box-shadow:0 18px 55px #15263e42;
+  }
+  #aesSignatureRegistration::backdrop{background:#142a46a3}
+  #aesSignatureRegistration .pagehead{align-items:center;margin-bottom:14px}
+  #aesSignatureRegistration h2{font-size:18px;margin:0}
+  #aesSignatureRegistration .pagehead>.btn{width:auto;flex:none}
+  #aesSignatureRegistration .toolbar{justify-content:flex-end;margin-top:14px}
+  #signatureRegistryStatus{color:#a32235;margin:8px 0 0}
+  @media(max-width:650px){
+    #contractFormView #c1 .contract-clause-editors{grid-template-columns:1fr}
+  }
+}
+
 </style>
 </body>
 </html>
