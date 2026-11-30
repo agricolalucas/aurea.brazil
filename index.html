@@ -169,6 +169,45 @@ input::placeholder,textarea::placeholder{color:#76869a}
 .aes-trader-block-head h3{margin:0 0 4px;color:#183d66}.aes-trader-block-head p{margin:0}
 .aes-trader-pane{margin-top:18px;border:1px solid #dbe5f0;border-radius:12px;padding:18px}
 @media(max-width:900px){.aes-trader-sidebyside{grid-template-columns:1fr}.aes-trader-block-head{align-items:flex-start;flex-direction:column}}
+.aes-trader-intro{margin:10px 0 18px}
+.aes-trader-operation-actions{margin-top:18px;flex-wrap:wrap}
+#aesTraderEditor:not(.broker-mode):has(#aesTradeOperationPane:not([hidden])){padding:10px}
+#aesTraderEditor:not(.broker-mode):has(#aesTradeOperationPane:not([hidden])) > .aes-trade-tabs{margin:6px 0;gap:4px}
+#aesTraderEditor:not(.broker-mode):has(#aesTradeOperationPane:not([hidden])) > .aes-trade-tabs button{padding:6px 10px}
+#aesTraderEditor:not(.broker-mode) #aesTradeOperationPane {
+  .aes-trader-intro{margin:4px 0 8px}
+  .aes-trader-operation-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px 8px}
+  label{margin-bottom:2px}
+  :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea){min-height:30px;padding:4px 7px}
+  textarea{resize:vertical}
+  small.sub{display:block;margin-top:2px;line-height:1.2}
+  .btn{padding:4px 8px;min-height:28px}
+  .aes-trader-operation-fields .btn{margin-top:3px}
+  .aes-trader-totals{margin-top:7px;gap:6px}
+  .aes-trader-totals > div{padding:6px 8px}
+  .aes-trader-totals small{margin-bottom:2px}
+  .aes-trader-sidebyside{margin-top:9px;gap:8px}
+  .aes-trader-side-head{padding:6px 9px}
+  .aes-trader-side-head h3{margin:2px 0;font-size:15px}
+  .aes-trader-parties,.aes-trader-commercial{gap:5px 7px;padding:6px 9px}
+  .aes-trader-parties{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+  .aes-trader-parties label{margin-bottom:2px}
+  .aes-trader-parties .aes-add-user{margin-top:2px!important;padding:2px 5px!important;min-height:24px}
+  .aes-trader-commercial,.aes-trader-side-terms{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
+  .aes-trader-side-terms{gap:5px 7px;padding:0 9px 7px}
+  .aes-trader-side-terms > div:has(textarea){grid-column:1/-1}
+  :is(.aes-trader-intermediary,.aes-trader-internal-broker){margin:0 9px 3px!important}
+  :is(#trPurchaseBrokerSearch,#trSaleBrokerSearch){margin-bottom:3px}
+  .aes-trader-operation-actions{margin-top:8px}
+  .aes-trader-common-si,.aes-trader-pane{margin-top:8px;padding:8px}
+  .aes-trader-block-head{margin-bottom:6px;gap:6px}
+  .aes-trader-block-head h3{margin-bottom:2px}
+  .aes-trader-si{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:5px 7px}
+  [data-trade-model]{margin-top:6px!important;padding-top:6px!important}
+  [data-trade-model] > h3{margin:6px 0 3px}
+  [data-trade-model] > .grid2{gap:5px 7px}
+  :is(.aes-trader-task-table,[data-trade-model] table) :is(th,td){padding:3px 5px}
+}
 </style><style>
 #bookingrequest .br-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;border-radius:14px;padding:24px 26px;background:linear-gradient(110deg,#103057,#174d80);color:#fff;margin-bottom:12px}
 #bookingrequest .br-hero h1{margin:4px 0;font-size:25px;color:#fff}#bookingrequest .br-hero p{margin:0;color:#dceafd;font-size:14px}
@@ -808,6 +847,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       #trShipmentsPane .shipment-transit { white-space: nowrap; font-size: 12px; }
       #trShipmentsPane .shipment-ship { margin-right: 5px; }
       #trShipmentsPane .shipment-dhl-number { margin-right: 6px; }
+      #trShipmentsPane .shipment-party-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; text-transform: none; cursor: pointer; }
+      #trShipmentShowParties { width: auto; min-height: 0; margin: 0; accent-color: var(--brand); }
+      #trShipmentPartiesHead[hidden] { display: none; }
+      #trShipmentsPane .shipment-parties { min-width: 165px; max-width: 260px; overflow-wrap: anywhere; }
+      #trShipmentsPane .shipment-parties div + div { margin-top: 2px; }
     </style>
     <div id="trShipmentsPane" hidden>
       <div class="toolbar" style="margin:12px 0">
@@ -815,8 +859,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <select id="trShipmentCompletion" aria-label="Situação da operação" data-aes-no-search style="max-width:190px" onchange="aesTraderRenderShipments()">
           <option value="active">Não finalizados</option><option value="finalized">Finalizados</option><option value="all">Todas as ordens</option>
         </select>
+        <label class="shipment-party-toggle"><input id="trShipmentShowParties" type="checkbox" onchange="aesTraderRenderShipments()"> Mostrar importador e exportador</label>
       </div>
-      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th>Status do embarque</th><th>Booking</th><th>Armador</th><th>Navio</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>DHL</th><th>Ação</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>DHL</th><th>Ação</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
     </div>
     <div id="trAllDocumentsPane" hidden>
       <div class="toolbar" style="margin:12px 0"><input id="trAllDocumentsSearch" placeholder="Buscar Trade, empresa ou documento" oninput="aesTraderRenderDocuments()" style="max-width:380px"><span class="sub">Vários PDFs por documento · até 10 MB por arquivo</span></div>
@@ -827,8 +872,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="toolbar" style="justify-content:space-between"><h3 id="aesTraderFormTitle" style="margin:0">Nova operação comercial</h3><button type="button" class="btn" onclick="aesTraderBack()">← Voltar para lista</button></div>
     <div class="aes-trade-tabs" role="tablist" aria-label="Compra e revenda"><button type="button" class="active" id="aesTradeOperationTab" onclick="aesTraderSetTab('operation')">Operação</button><button type="button" id="aesTradePaymentsTab" onclick="aesTraderSetTab('payments')">Pagamentos</button><button type="button" id="aesBrokerFinanceTab" hidden onclick="aesTraderSetTab('finance')">Financeiro · Comissões</button></div>
     <div id="aesTradeOperationPane">
-    <p class="sub" style="margin:10px 0 18px">Registre os dados comerciais de cada lado nos quadros abaixo.</p>
-    <div class="grid4">
+    <p class="sub aes-trader-intro">Registre os dados comerciais de cada lado nos quadros abaixo.</p>
+    <div class="grid4 aes-trader-operation-fields">
       <div><label for="trTradeNumber">Número da operação *</label><input id="trTradeNumber" placeholder="TR-2026-001" required></div>
       <div><label for="trDate">Data *</label><input id="trDate" type="date" required></div>
       <div><label for="trStatus">Status</label><select id="trStatus"><option value="draft">Draft</option><option value="confirmed">Confirmado</option><option value="cancelled">Cancelado</option><option value="finalized">Finalizado</option></select><button type="button" class="btn" onclick="document.getElementById('trStatus').value='finalized';aesTraderSave()">Marcar como Finalizado</button></div>
@@ -846,16 +891,16 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div class="aes-trader-side-head"><span>01 · COMPRA</span><h3>Contrato com o fornecedor</h3><p>Partes e condições comerciais da compra.</p></div>
         <div class="aes-trader-parties" data-side="purchase"></div><div class="aes-trader-intermediary" style="margin:10px 0 14px;max-width:440px"><label for="trPurchaseBroker">Intermediário</label><input id="trPurchaseBrokerSearch" placeholder="Buscar intermediário" autocomplete="off"><select id="trPurchaseBroker"><option value="">Selecione intermediário</option></select></div>
         <div class="aes-trader-commercial"><div><label for="trPurchaseProduct">Produto *</label><input id="trPurchaseProduct"></div><div><label for="trPurchaseQuantity">Quantidade *</label><input id="trPurchaseQuantity" type="number" min="0.001" step="0.001"></div><div><label for="trPurchaseUnit">Unidade</label><select id="trPurchaseUnit"><option>MT</option><option>KG</option><option>UN</option></select></div><div><label for="trPurchaseUnitPrice">Preço unitário de compra *</label><input id="trPurchaseUnitPrice" type="number" min="0" step="0.0001"></div><div class="wide"><label for="trPurchasePayment">Term payment · Compra</label><textarea id="trPurchasePayment" rows="2" placeholder="Prazo e forma de pagamento ao fornecedor"></textarea></div></div>
-        <div class="aes-trader-side-terms"><div><label for="trContractNumber">Número do contrato de compra</label><input id="trContractNumber" placeholder="Número do contrato"></div><div><label for="trBuyTerms">Condições de compra</label><textarea id="trBuyTerms" rows="3"></textarea></div><div><label for="trPurchaseDelivery">Entrega da compra</label><input id="trPurchaseDelivery" placeholder="Condição e local de entrega"></div></div>
+        <div class="aes-trader-side-terms"><div><label for="trContractNumber">Número do contrato de compra</label><input id="trContractNumber" placeholder="Número do contrato"></div><div><label for="trPurchaseDelivery">Entrega da compra</label><input id="trPurchaseDelivery" placeholder="Condição e local de entrega"></div><div><label for="trBuyTerms">Condições de compra</label><textarea id="trBuyTerms" rows="3"></textarea></div></div>
       </div>
       <div class="aes-trader-side-card">
         <div class="aes-trader-side-head"><span>02 · REVENDA</span><h3>Proforma para o comprador</h3><p>Partes e condições comerciais da revenda.</p></div>
         <div class="aes-trader-parties" data-side="sale"></div><div class="aes-trader-internal-broker" style="margin:10px 0 14px;max-width:440px"><label for="trSaleBroker">Intermediário</label><input id="trSaleBrokerSearch" placeholder="Buscar intermediário" autocomplete="off"><select id="trSaleBroker"><option value="">Selecione Broker cadastrado em Usuários</option></select></div>
         <div class="aes-trader-commercial"><div><label for="trSaleProduct">Produto *</label><input id="trSaleProduct"></div><div><label for="trSaleQuantity">Quantidade *</label><input id="trSaleQuantity" type="number" min="0.001" step="0.001"></div><div><label for="trSaleUnit">Unidade</label><select id="trSaleUnit"><option>MT</option><option>KG</option><option>UN</option></select></div><div><label for="trSaleUnitPrice">Preço unitário de revenda *</label><input id="trSaleUnitPrice" type="number" min="0" step="0.0001"></div><div class="wide"><label for="trSalePayment">Term payment · Revenda</label><textarea id="trSalePayment" rows="2" placeholder="Prazo e forma de recebimento do comprador"></textarea></div></div>
-        <div class="aes-trader-side-terms"><div><label for="trProformaNumber">Número da Proforma de venda</label><input id="trProformaNumber" placeholder="Número da Proforma"></div><div><label for="trSellTerms">Condições de venda</label><textarea id="trSellTerms" rows="3"></textarea></div><div><label for="trSaleDelivery">Entrega da revenda</label><input id="trSaleDelivery" placeholder="Condição e local de entrega"></div></div>
+        <div class="aes-trader-side-terms"><div><label for="trProformaNumber">Número da Proforma de venda</label><input id="trProformaNumber" placeholder="Número da Proforma"></div><div><label for="trSaleDelivery">Entrega da revenda</label><input id="trSaleDelivery" placeholder="Condição e local de entrega"></div><div><label for="trSellTerms">Condições de venda</label><textarea id="trSellTerms" rows="3"></textarea></div></div>
       </div>
     </div>
-    <div class="toolbar" style="margin-top:18px;flex-wrap:wrap"><button type="button" class="btn primary" id="trSave" onclick="aesTraderSave()">Salvar operação</button><button type="button" class="btn" onclick="aesTraderDocument('contract')">Visualizar contrato de compra</button><button type="button" class="btn" onclick="aesTraderDocument('proforma')">Visualizar Proforma de venda</button></div>
+    <div class="toolbar aes-trader-operation-actions"><button type="button" class="btn primary" id="trSave" onclick="aesTraderSave()">Salvar operação</button><button type="button" class="btn" onclick="aesTraderDocument('contract')">Visualizar contrato de compra</button><button type="button" class="btn" onclick="aesTraderDocument('proforma')">Visualizar Proforma de venda</button></div>
     <div class="aes-trader-common-si">
       <div class="aes-trader-block-head"><div><h3>Shipping Instruction única</h3><p class="sub">Os mesmos dados de embarque são usados na compra e na revenda.</p></div><button type="button" class="btn" onclick="aesTraderSI()">Visualizar Shipping Instruction</button></div>
       <div class="grid4 aes-trader-si" data-side="shared"></div>
@@ -11274,6 +11319,9 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   body.replaceChildren();
   const search=traderNormalize($('trShipmentSearch').value);
   const completion=$('trShipmentCompletion').value;
+  const showParties=$('trShipmentShowParties').checked;
+  const partiesHeader=$('trShipmentPartiesHead');
+  partiesHeader.hidden=!showParties;
   for(const deal of sortTradeDocuments(deals)){
    const finalized=operationStatus(deal)==='finalized';
    if(completion==='active'&&finalized||completion==='finalized'&&!finalized)continue;
@@ -11281,7 +11329,21 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    const field=key=>sale[key]||purchase[key]||'';
    if(!traderNormalize([deal.trade_number,field('booking'),field('carrier'),field('vessel'),field('dhl'),field('shipment_status')].join(' ')).includes(search))continue;
    const row=body.insertRow();
-   for(const value of [deal.trade_number,field('shipment_status'),field('booking'),field('carrier'),field('vessel'),field('etd')&&localDate(field('etd'))])row.insertCell().textContent=value||'—';
+   row.insertCell().textContent=deal.trade_number||'—';
+   if(showParties){
+    const partiesCell=row.insertCell();
+    partiesCell.className='shipment-parties';
+    const exporter=deal.sale_flow?.parties?.exporter||tradeSupplierId(deal);
+    for(const [label,id] of [['Importador',tradeBuyerId(deal)],['Exportador',exporter]]){
+     const line=document.createElement('div');
+     const caption=document.createElement('strong');
+     caption.textContent=label+': ';
+     const company=companies.find(c=>id!=null&&String(c.id)===String(id));
+     line.append(caption,[company?.name,company?.country].filter(Boolean).join(' · ')||'—');
+     partiesCell.append(line);
+    }
+   }
+   for(const value of [field('booking'),field('carrier'),field('vessel'),field('etd')&&localDate(field('etd'))])row.insertCell().textContent=value||'—';
    const eta=field('eta');
    const arrival=tradeArrivalInfo(eta);
    const transit=row.insertCell();
@@ -11325,7 +11387,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    dhlCell.append(editTracking);
    row.insertCell().append(button);
   }
-  if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=10;cell.textContent='Nenhum embarque para os filtros selecionados.';}
+  if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=partiesHeader.parentElement.cells.length-Number(partiesHeader.hidden);cell.textContent='Nenhum embarque para os filtros selecionados.';}
  };
  function tradeMatchesFilters(d){
   const value=id=>$(id)?.value||'',includes=(text,id)=>traderNormalize(text).includes(traderNormalize(value(id)));
