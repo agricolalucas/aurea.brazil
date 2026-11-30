@@ -214,7 +214,6 @@ input::placeholder,textarea::placeholder{color:#76869a}
   .aes-trader-operation-actions{margin-top:10px;padding:7px 9px;border:1px solid #dbe5f0;border-radius:8px;background:#fff}
   .aes-trader-operation-actions #trFinalize{margin-inline-start:auto}
   .aes-trader-common-si,.aes-trader-pane{margin-top:8px;padding:8px}
-  .aes-trader-si-heading{grid-column:1/-1;margin:3px 0 0;padding:4px 6px;background:#eaf1f8;color:#173f69;font-size:11px}
   .aes-trader-si .wide{grid-column:1/-1}
   .aes-trader-block-head{margin-bottom:6px;gap:6px}
   .aes-trader-block-head h3{margin-bottom:2px}
@@ -11513,11 +11512,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  /* AES_SELLER_INTERMEDIARY_V2 */
 const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER'],['importer','Importador'],['consignee','Consignatário'],['notify','Notify']];
  const siGroups=[
-  ['Booking e transporte','Booking & Transport',[['booking','Booking'],['bl','BL'],['carrier','Armador','Shipping Line'],['forwarder','Freight Forwarder']]],
-  ['Rota e datas','Route & Schedule',[['pol','Porto de embarque','Port of Loading'],['pod','Porto de descarga','Port of Discharge'],['etd','ETD'],['eta','ETA']]],
-  ['Navio e condições','Vessel & Terms',[['vessel','Navio','Vessel'],['voyage','Viagem','Voyage'],['free_time','Free Time'],['instructions','Instruções adicionais','Additional Instructions']]]
+  ['Booking & Transport',[['booking','Booking'],['bl','BL'],['carrier','Armador','Shipping Line'],['forwarder','Freight Forwarder']]],
+  ['Route & Schedule',[['pol','Porto de embarque','Port of Loading'],['pod','Porto de descarga','Port of Discharge'],['etd','ETD'],['eta','ETA']]],
+  ['Vessel & Terms',[['vessel','Navio','Vessel'],['voyage','Viagem','Voyage'],['free_time','Free Time'],['instructions','Instruções adicionais','Additional Instructions']]]
  ];
- const siKeys=siGroups.flatMap(([, ,fields])=>fields);
+ const siKeys=siGroups.flatMap(([,fields])=>fields);
  const defaultDocs=['Commercial Invoice','Packing List','Bill of Lading','Certificate of Origin','Phytosanitary Certificate','Fumigation Certificate','Weight Certificate','Quality Certificate','Insurance Certificate'];
   const tradeModelFields=[['hs','NCM / HS Code','text'],['crop','Ano / Safra','text'],['packing','Packing','text'],['pol','Port of Loading','text'],['pod','Port of Discharge','text'],['transport','Transportation',['Ocean Freight','Road','Air']],['incoterm','Incoterm',['FOB','CFR','CIF','FCA','CPT','CIP','DAP','DPU','DDP','EXW']],['shipping_from','Previsão de embarque — mês inicial','month'],['shipping_until','Previsão de embarque — mês final','month'],['container_type','Container Type',["20\u0027 GP","40\u0027 GP","40\u0027 HC"]],['container_qty','Qty Container','number'],['advance_percent','Payment — Advance (%)','number'],['freight_per_container','Frete aprox. / contêiner','number'],['fob_value','Valor FOB','number'],['specifications','Specifications','textarea'],['clauses','Cláusulas','textarea']];
  let tradeModelBanks=[], tradeBankRevision=0;
@@ -11598,7 +11597,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    const attributes=fullWidth?' colspan="3" class="spec"':'';
    return '<th scope="row">'+escape(pdfLabel||label)+'</th><td'+attributes+'>'+escape(formatted||'—')+'</td>';
   };
-  const groups=siGroups.map(([,title,fields])=>{
+  const groups=siGroups.map(([title,fields])=>{
    const paired=fields.filter(([key])=>key!=='instructions');
    const rows=[];
    for(let i=0;i<paired.length;i+=2){
@@ -11667,30 +11666,24 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    parties.replaceChildren(...companyFields,intermediary);
   }
   const si=document.querySelector('.aes-trader-si[data-side="shared"]');si.replaceChildren();
-  for(const [title,,groupFields] of siGroups){
-   const heading=document.createElement('h4');
-   heading.className='aes-trader-si-heading';
-   heading.textContent=title;
-   si.append(heading);
-   for(const [key,label] of groupFields){
-    const wrap=document.createElement('div'),title=document.createElement('label');
-    const field=document.createElement(key==='instructions'?'textarea':'input');
-    field.id='tr-shared-si-'+key;
-    field.dataset.key=key;
-    title.htmlFor=field.id;
-    title.textContent=label;
-    if(key==='pol'||key==='pod'){
-     title.prepend(tradePortIcon());
-     field.setAttribute('list','aesPortNames');
-     field.autocomplete='off';
-    }
-    if(key==='carrier')field.setAttribute('list','aesCarrierList');
-    if(key==='etd'||key==='eta')field.type='date';
-    if(key==='free_time')field.placeholder='Ex.: 14 dias no destino';
-    if(key==='instructions'){field.rows=3;wrap.className='wide';}
-    wrap.append(title,field);
-    si.append(wrap);
+  for(const [key,label] of siKeys){
+   const wrap=document.createElement('div'),title=document.createElement('label');
+   const field=document.createElement(key==='instructions'?'textarea':'input');
+   field.id='tr-shared-si-'+key;
+   field.dataset.key=key;
+   title.htmlFor=field.id;
+   title.textContent=label;
+   if(key==='pol'||key==='pod'){
+    title.prepend(tradePortIcon());
+    field.setAttribute('list','aesPortNames');
+    field.autocomplete='off';
    }
+   if(key==='carrier')field.setAttribute('list','aesCarrierList');
+   if(key==='etd'||key==='eta')field.type='date';
+   if(key==='free_time')field.placeholder='Ex.: 14 dias no destino';
+   if(key==='instructions'){field.rows=3;wrap.className='wide';}
+   wrap.append(title,field);
+   si.append(wrap);
   }
  }
  const tradeSIPortKeys=['pol','pod'];
