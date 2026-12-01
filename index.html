@@ -11489,9 +11489,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src='https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
-   script.integrity='sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';
-   script.crossOrigin='anonymous';
+   script.src='js/jspdf-4.2.1.umd.min.js';
    const fail=()=>{script.remove();reject(Error('Não foi possível carregar o gerador de PDF.'))};
    script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):fail();
    script.onerror=fail;
