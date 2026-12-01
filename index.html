@@ -12538,7 +12538,8 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
  }
  window.aesTraderRenderDocuments=function(){
    const body=$('trAllDocumentsRows');if(!body)return;body.replaceChildren();const search=$('trAllDocumentsSearch').value.trim().toLowerCase();
-   const activeDeals=deals.filter(deal=>operationStatus(deal)!=='finalized');
+   const activeDeals=deals.filter(deal=>![operationStatus(deal),deal.sale_flow?.operation_status]
+    .some(status=>['finalized','finalizado'].includes(traderNormalize(status))));
    const columns=[...defaultDocs];for(const deal of activeDeals)for(const doc of deal.document_flow||[])if(doc.name&&!columns.includes(doc.name))columns.push(doc.name);
    const head=body.closest('table').tHead;head.replaceChildren();const header=head.insertRow();for(const label of ['Trade','Exportador → Importador','ETA · Prioridade',...columns]){const cell=document.createElement('th');cell.textContent=label;header.append(cell)}
    for(const deal of sortTradeDocuments(activeDeals)){const docs=Array.isArray(deal.document_flow)&&deal.document_flow.length?deal.document_flow:defaultDocs.map(name=>({name}));
@@ -12574,7 +12575,7 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
        };
      });
    }
-   if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=columns.length+3;cell.textContent='Nenhum Trade ou documento encontrado.'}
+   if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=columns.length+3;cell.textContent=activeDeals.length?'Nenhuma ordem não finalizada corresponde à busca.':'Nenhuma ordem não finalizada.'}
  };
 
 
