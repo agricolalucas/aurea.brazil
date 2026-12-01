@@ -27,6 +27,9 @@
   let busy = false;
   let mailReady = false;
   let batchId = null;
+  let paymentRequest = 0;
+  let paymentBank = '';
+  const pdfLimit = 5 * 1024 * 1024;
 
   function scheduledInstant(value) {
     const wallTime = new Date(value + 'Z');
@@ -61,39 +64,119 @@
   }
 
   function applyDraft() {
-    const order = contracts.get($('aesEmailOrder').value)?.order_number || '';
+    const contract = contracts.get($('aesEmailOrder').value);
+    const order = contract?.order_number || '';
     const type = $('aesEmailType').value;
     const advance = type !== 'operational';
+    const shipmentStatus = type === 'advance_receivable';
     $('aesEmailAdvanceFields').hidden = !advance;
     $('aesEmailAmount').required = advance;
-    const subject = order ? order + ' · ' + labels[type] : '';
+    $('aesEmailAttachmentField').hidden = !shipmentStatus;
+    $('aesEmailAttachment').required = shipmentStatus;
+    $('aesEmailMessage').readOnly = shipmentStatus;
+    const subject = order ? (shipmentStatus ? 'Shipment Process Status · Order ' + order : order + ' · ' + labels[type]) : '';
+    const importer = companies.get(String(contract?.importer_id))?.name;
     const messages = {
       operational: '',
-      advance_receivable: 'Hello,\n\nPlease arrange the advance payment for order ' + order + '.\n\nThank you.',
+      advance_receivable: shipmentStatusMessage(order, importer, emailAdvanceAmount(), paymentBank),
       advance_payable: 'Hello,\n\nThis is a reminder about the advance payment payable for order ' + order + '.\n\nThank you.'
     };
     const message = order ? messages[type] : '';
     if (!$('aesEmailSubject').value || $('aesEmailSubject').value === draft.subject) $('aesEmailSubject').value = subject;
-    if (!$('aesEmailMessage').value || $('aesEmailMessage').value === draft.message) $('aesEmailMessage').value = message;
+    if (shipmentStatus || !$('aesEmailMessage').value || $('aesEmailMessage').value === draft.message) $('aesEmailMessage').value = message;
     draft = {subject, message};
+  }
+
+  function emailAdvanceAmount() {
+    const amount = $('aesEmailAmount').valueAsNumber;
+    const currency = $('aesEmailCurrency').value;
+    return amount > 0 ? new Intl.NumberFormat('en', {style: 'currency', currency, currencyDisplay: 'code'}).format(amount) : '';
+  }
+
+  function shipmentStatusMessage(order, importer, amount, bank) {
+    return [
+      importer ? 'Dear ' + importer + ' team,' : 'Dear Customer,',
+      'Please complete the following steps for shipment order ' + order + ':',
+      '1. Advance payment\nPlease arrange the advance payment of ' + (amount || '[amount]') + ' using the bank details below.',
+      bank || '[Bank details from the order]',
+      '2. Shipping Instruction\nPlease review the attached Shipping Instruction and confirm that your company details are correct. Let us know if any information needs to be updated before we prepare the shipping documents.',
+      'Please complete both steps promptly so we can keep your shipment on schedule.',
+      'Best regards,\nExport Team'
+    ].join('\n\n');
+  }
+
+  function bankDetails(bank) {
+    if (!bank?.bank_name || !bank.beneficiary_name || !(bank.account_number || bank.iban)) return '';
+    return [
+      ['Beneficiary', bank.beneficiary_name], ['Beneficiary address', bank.beneficiary_address],
+      ['Bank', bank.bank_name], ['Bank address', bank.bank_address], ['Account number', bank.account_number],
+      ['IBAN', bank.iban], ['SWIFT/BIC', bank.swift], ['ABA number', bank.aba_number], ['Routing number', bank.routing_number]
+    ].filter(([, value]) => value).map(([label, value]) => label + ': ' + value).join('\n');
+  }
+
+  async function loadPaymentBank(contract, token) {
+    const {trade_id, contract_id} = contract.reference;
+    const response = trade_id
+      ? await client().from('aes_trader_deals').select('sale_flow,currency').eq('id', trade_id).single()
+      : await client().from('contracts').select('details,currency').eq('id', contract_id).single();
+    if (token !== paymentRequest) return;
+    if (response.error) throw response.error;
+    const record = response.data;
+    const bankId = trade_id ? record.sale_flow?.model?.bank_id : record.details?._selectedBankData?.id;
+    let bank;
+    if (bankId) {
+      const result = await client().from('bank_accounts')
+        .select('beneficiary_name,beneficiary_address,bank_name,bank_address,account_number,iban,swift,aba_number,routing_number,status')
+        .eq('id', bankId).maybeSingle();
+      if (token !== paymentRequest) return;
+      if (result.error) throw result.error;
+      if (result.data?.status?.toLowerCase() !== 'inactive') bank = result.data;
+    } else if (!trade_id) {
+      const saved = record.details?._selectedBankData;
+      if (saved?.status?.toLowerCase() !== 'inactive') {
+        bank = {
+          beneficiary_name: saved?.beneficiary, beneficiary_address: saved?.beneficiaryAddress,
+          bank_name: saved?.bank, bank_address: saved?.address, account_number: saved?.accountNumber,
+          iban: saved?.iban, swift: saved?.swift, aba_number: saved?.abaNumber, routing_number: saved?.routingNumber
+        };
+      }
+    }
+    paymentBank = bankDetails(bank);
+    const currency = $('aesEmailCurrency');
+    if (Array.from(currency.options).some(option => option.value === record.currency)) currency.value = record.currency;
+    applyDraft();
+    feedback(paymentBank ? '' : 'Vincule uma conta com beneficiário e número de conta ou IBAN à venda ou ao contrato.');
+    updateButton();
   }
 
   function selectedOrder(suggestRole = false) {
     const contract = contracts.get($('aesEmailOrder').value);
+    const shipmentStatus = $('aesEmailType').value === 'advance_receivable';
+    const token = ++paymentRequest;
+    paymentBank = '';
+    if (shipmentStatus) feedback('');
     const importer = setParty('importer', companies.get(String(contract?.importer_id)));
     const exporter = setParty('exporter', companies.get(String(contract?.exporter_id)));
     if (suggestRole) {
       importer.value = $('aesEmailType').value === 'advance_payable' ? '' : importer.options[1]?.value || '';
       exporter.value = $('aesEmailType').value === 'advance_payable' ? exporter.options[1]?.value || '' : '';
     }
+    if (shipmentStatus) {
+      exporter.value = '';
+      exporter.disabled = true;
+    }
     applyDraft();
     updateButton();
+    if (shipmentStatus && contract) loadPaymentBank(contract, token).catch(error => {
+      if (token === paymentRequest) feedback('Não foi possível carregar a conta da ordem. ' + error.message);
+    });
   }
 
   function updateButton() {
     $('aesEmailSubmit').textContent = mailReady ? 'Agendar envio' : 'Salvar rascunho';
     $('aesEmailSubmit').disabled = busy || !$('aesEmailOrder').value
-      || !($('aesEmailImporter').value || $('aesEmailExporter').value);
+      || !($('aesEmailImporter').value || $('aesEmailExporter').value)
+      || ($('aesEmailType').value === 'advance_receivable' && !paymentBank);
   }
 
   async function loadAll(name, fields, onlyActiveOrders = false) {
@@ -256,16 +339,24 @@
     const subject = $('aesEmailSubject').value.trim();
     let message = $('aesEmailMessage').value.trim();
     if (!subject || !message) return feedback('Preencha o assunto e a mensagem.');
+    let file;
     if (type !== 'operational') {
-      const currency = $('aesEmailCurrency').value;
-      const amount = $('aesEmailAmount').valueAsNumber;
-      if (!(amount > 0)) return feedback('Informe o valor do adiantamento.');
-      message += '\n\nAdvance amount: ' + new Intl.NumberFormat('en', {style: 'currency', currency, currencyDisplay: 'code'}).format(amount);
+      const amount = emailAdvanceAmount();
+      if (!amount) return feedback('Informe o valor do adiantamento.');
+      if (type === 'advance_receivable') {
+        if (!paymentBank) return feedback('Vincule os dados bancários à ordem.');
+        file = $('aesEmailAttachment').files[0];
+        if (!file || !/\.pdf$/i.test(file.name) || file.size > pdfLimit) return feedback('Anexe a Shipping Instruction em PDF de até 5 MB.');
+        message = shipmentStatusMessage(order.order_number, companies.get(String(order.importer_id))?.name, amount, paymentBank);
+      } else {
+        message += '\n\nAdvance amount: ' + amount;
+      }
     }
     const emails = new Set();
     const rows = [];
     batchId ||= crypto.randomUUID();
     for (const [party, field] of [['importer', 'aesEmailImporter'], ['exporter', 'aesEmailExporter']]) {
+      if (file && party !== 'importer') continue;
       const email = $(field).value;
       if (!email || emails.has(email)) continue;
       emails.add(email);
@@ -276,10 +367,22 @@
     busy = true;
     updateButton();
     try {
+      if (file) {
+        if (await file.slice(0, 5).text() !== '%PDF-') throw Error('Selecione um arquivo PDF válido.');
+        const content = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = () => reject(Error('Não foi possível ler o PDF.'));
+          reader.readAsDataURL(file);
+        });
+        rows[0].attachment_name = file.name.replace(/[\\/\r\n]/g, '_').slice(-180);
+        rows[0].attachment_content = content;
+      }
       const {data, error} = await client().from(table).insert(rows).select('status');
       if (error && error.code !== '23505') throw error;
       batchId = null;
       $('aesEmailDate').value = '';
+      $('aesEmailAttachment').value = '';
       feedback((data?.[0]?.status === 'draft' || !mailReady) ? 'Rascunho salvo.' : 'Alerta agendado.');
       page = 0;
       await loadHistory();
@@ -299,9 +402,16 @@
       $('aesEmailSubject').value = '';
       $('aesEmailMessage').value = '';
       $('aesEmailAmount').value = '';
+      $('aesEmailAttachment').value = '';
       selectedOrder(true);
     });
-    $('aesEmailType').addEventListener('change', () => selectedOrder(true));
+    $('aesEmailType').addEventListener('change', () => {
+      $('aesEmailAttachment').value = '';
+      feedback('');
+      selectedOrder(true);
+    });
+    $('aesEmailAmount').addEventListener('input', applyDraft);
+    $('aesEmailCurrency').addEventListener('change', applyDraft);
     $('aesEmailAlertForm').addEventListener('input', () => { if (!busy) batchId = null; });
     for (const id of ['aesEmailImporter', 'aesEmailExporter']) $(id).addEventListener('change', updateButton);
     $('aesEmailAlertForm').addEventListener('submit', submit);

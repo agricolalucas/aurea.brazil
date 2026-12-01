@@ -1,4 +1,4 @@
--- Apply export_email_alert_trade_orders.sql before enabling the dispatcher.
+-- Apply export_email_alert_pdf_attachment.sql before enabling the dispatcher.
 begin;
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -72,7 +72,11 @@ begin
       headers := jsonb_build_object('Authorization','Bearer ' || api_key,
         'Content-Type','application/json','Idempotency-Key','aes-export-alert/' || alert.id),
       body := jsonb_build_object('from',coalesce(alert.sender,from_email),
-        'to',jsonb_build_array(alert.email),'subject',alert.subject,'text',alert.message),
+        'to',jsonb_build_array(alert.email),'subject',alert.subject,'text',alert.message)
+        || case when alert.attachment_content is null then '{}'::jsonb else
+          jsonb_build_object('attachments',jsonb_build_array(jsonb_build_object(
+            'filename',alert.attachment_name,'content',alert.attachment_content)))
+        end,
       timeout_milliseconds := 10000
     );
     update public.aes_export_email_alerts set status = 'sending', attempts = attempts + 1,

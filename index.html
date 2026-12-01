@@ -1038,6 +1038,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 </div>
                 <label for="aesEmailMessage">Mensagem</label>
                 <textarea id="aesEmailMessage" rows="5" required maxlength="4800"></textarea>
+                <div id="aesEmailAttachmentField" hidden>
+                  <label for="aesEmailAttachment">Shipping Instruction (PDF até 5 MB)</label>
+                  <input id="aesEmailAttachment" type="file" accept=".pdf,application/pdf">
+                </div>
                 <div class="toolbar" style="margin-top:8px">
                   <button class="btn primary" id="aesEmailSubmit" type="submit" disabled>Agendar envio</button>
                   <span class="sub" id="aesEmailFeedback" role="status"></span>
@@ -13266,7 +13270,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <script src="js/finance-orders-payments-excel.js?v=20261028-1"></script>
 <script src="js/finance-dre.js?v=20261121-1"></script>
 <script src="js/claim-evidence.js?v=20261126-claim-pdf"></script>
-<script src="js/export-email-alerts.js?v=compra-revenda"></script>
+<script src="js/export-email-alerts.js?v=shipment-process-status"></script>
 <style id="tradeCompactFilters20261125">
 #aesTraderList{padding:10px 12px}
 #aesTraderList .aes-trade-tabs{margin-top:6px;margin-bottom:4px;gap:2px}
