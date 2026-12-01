@@ -606,7 +606,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="tabs"><button class="tab active" data-tab="userform">Cadastro</button><button class="tab" data-tab="userlist">Lista de USER</button></div>
           <div id="userform" class="tabpane active">
             <div class="grid2">
-              <div><label>Perfil</label><select id="uProfile"><option>Administrador</option><option>Exportador</option><option>Importador</option><option>Notify</option><option>Consignee</option><option value="Porto / Terminal / Local" data-no-translate>Terminal / Depot</option><option>Empresa de Fumigação</option><option>Agente de Carga</option><option>Armador</option></select></div>
+              <div><label>Perfil</label><select id="uProfile"><option>Administrador</option><option>Exportador</option><option>Importador</option><option>Notify</option><option>Consignee</option><option>Transportadora</option><option value="Porto / Terminal / Local" data-no-translate>Terminal / Depot</option><option>Empresa de Fumigação</option><option>Agente de Carga</option><option>Armador</option></select></div>
               <div><label>Nome da Empresa / Pessoal</label><input id="uCompany" placeholder="Nome da Empresa / Pessoal"></div>
               <div class="wide"><label>Endereço</label><input id="uAddress" placeholder="Full Address"></div>
               <div><label>País</label><input id="uCountry" placeholder="Country"></div><div><label>Tax ID / Registro</label><input id="uTaxId" placeholder="Tax ID / Registration"></div>
@@ -4543,12 +4543,12 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 <div id="aesRemessaModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aesRemessaTitle">
   <div class="modalbox aes-remessa-dialog">
     <header class="aes-remessa-header">
-      <div><span class="aes-remessa-eyebrow">LOADING · CONTROLE DOCUMENTAL</span><h2 id="aesRemessaTitle">Nota de remessa com fim específico</h2><p id="aesRemessaTruckInfo" class="aes-remessa-context"></p></div>
+      <div><h2 id="aesRemessaTitle">Nota de remessa com fim específico</h2><p id="aesRemessaTruckInfo" class="aes-remessa-context"></p></div>
       <button class="btn" type="button" onclick="aesCloseRemessa()" aria-label="Fechar nota de remessa">Fechar</button>
     </header>
     <div class="aes-remessa-scroll">
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>01</span><div><h3>Identificação da operação</h3><p>Order e booking vinculados ao carregamento.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>Identificação da operação</h3><p>Order e booking vinculados ao carregamento.</p></div></div>
         <div class="aes-remessa-grid aes-cols-3">
           <div class="aes-remessa-field"><label for="aesRemessaOrder">Order Number</label><input id="aesRemessaOrder" readonly></div>
           <div class="aes-remessa-field"><label for="aesRemessaBooking">Booking</label><input id="aesRemessaBooking" readonly placeholder="Buscando no Booking…"></div>
@@ -4556,14 +4556,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </section>
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>02</span><div><h3>Partes da operação</h3><p>Selecione as empresas cadastradas em USER.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>Partes da operação</h3><p>Selecione as empresas cadastradas em USER.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-party"><label for="aesRemessaSender">Remetente · USER</label><input id="aesRemessaSender" list="aesRemessaUserLocations" autocomplete="off" placeholder="Buscar empresa remetente"><div class="aes-remessa-party-info" id="aesSenderUserInfo"></div></div>
           <div class="aes-remessa-party"><label for="aesRemessaReceiver">Destinatário · USER</label><input id="aesRemessaReceiver" list="aesRemessaUserLocations" autocomplete="off" placeholder="Buscar empresa destinatária"><div class="aes-remessa-party-info" id="aesReceiverUserInfo"></div></div>
         </div>
       </section>
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>03</span><div><h3>Trajeto da carga</h3><p>Origem e destino utilizados no draft e no PDF.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>Trajeto da carga</h3><p>Origem e destino utilizados no draft e no PDF.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-party"><label for="aesRemessaPickup">Local de retirada · USER</label><input id="aesRemessaPickup" list="aesRemessaUserLocations" autocomplete="off" placeholder="Selecionar local de retirada"><div class="aes-remessa-party-info" id="aesPickupUserInfo"></div></div>
           <div class="aes-remessa-party"><label for="aesRemessaDelivery">Local de entrega · USER</label><input id="aesRemessaDelivery" list="aesRemessaUserLocations" autocomplete="off" placeholder="Selecionar local de entrega"><div class="aes-remessa-party-info" id="aesDeliveryUserInfo"></div></div>
@@ -4571,7 +4571,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <datalist id="aesRemessaUserLocations"></datalist>
       </section>
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>04</span><div><h3>Carga e valor do contrato</h3><p>Dados trazidos do caminhão e do contrato.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>Carga e valor do contrato</h3><p>Dados trazidos do caminhão e do contrato.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-field"><label for="aesRemessaProduct">Produto</label><input id="aesRemessaProduct" readonly></div>
           <div class="aes-remessa-field"><label for="aesRemessaWeight">Peso do caminhão (kg)</label><input id="aesRemessaWeight" readonly></div>
@@ -4580,7 +4580,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </section>
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>05</span><div><h3>PTAX e valor em reais</h3><p>Informe a cotação utilizada para o cálculo por quilo.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>PTAX e valor em reais</h3><p>Informe a cotação utilizada para o cálculo por quilo.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-field"><label for="aesRemessaPtaxDate">Data da PTAX</label><input id="aesRemessaPtaxDate" type="date"></div>
           <div class="aes-remessa-field"><label for="aesRemessaPtax">PTAX venda</label><input id="aesRemessaPtax" type="text" inputmode="decimal" placeholder="Ex.: 5,4321" oninput="aesRecalculateRemessa()"></div>
@@ -4589,15 +4589,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
       </section>
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>06</span><div><h3>Classificação e observações</h3><p>CFOP selecionado e informações para conferência.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>Classificação e observações</h3><p>CFOP selecionado e informações para conferência.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-field"><label for="aesRemessaCFOP">CFOP</label><div class="lookup"><select id="aesRemessaCFOP"><option value="">Selecione um CFOP cadastrado</option></select><button class="btn" type="button" onclick="aesOpenCFOP()">+ Cadastrar</button></div></div>
           <div class="aes-remessa-field"><label for="aesRemessaDocStatus">Status do documento</label><input id="aesRemessaDocStatus" readonly value="Draft"></div>
-          <div class="aes-remessa-field aes-full"><label for="aesRemessaNotes">Observações</label><textarea id="aesRemessaNotes" rows="3" placeholder="Informações importantes para a emissão e o transporte"></textarea></div>
+          <div class="aes-remessa-field aes-full"><label for="aesRemessaNotes">Observações</label><textarea id="aesRemessaNotes" rows="2" placeholder="Informações importantes para a emissão e o transporte"></textarea></div>
         </div>
       </section>
       <section class="aes-remessa-section">
-        <div class="aes-remessa-section-title"><span>07</span><div><h3>XML da NF-e</h3><p>Anexe o XML diretamente. O número, a chave e o peso em kg serão lidos do arquivo.</p></div></div>
+        <div class="aes-remessa-section-title"><div><h3>XML da NF-e</h3><p>Anexe o XML diretamente. O número, a chave e o peso em kg serão lidos do arquivo.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-field"><label for="aesRemessaXML">Selecionar XML da NF-e</label><input id="aesRemessaXML" type="file" accept=".xml,application/xml,text/xml"><small>Escolha o arquivo emitido. O número da NF-e será lido do XML.</small></div>
           <div class="aes-remessa-field"><label for="aesRemessaXMLNumber">Número da NF-e de remessa</label><input id="aesRemessaXMLNumber" readonly placeholder="Lido do XML"></div><div class="aes-remessa-field"><label for="aesRemessaXMLKey">Chave de acesso (44 dígitos)</label><input id="aesRemessaXMLKey" readonly placeholder="Lida do XML"></div><div class="aes-remessa-field"><label for="aesRemessaXMLWeight">Peso líquido do XML (kg)</label><input id="aesRemessaXMLWeight" readonly placeholder="Lido do XML, quando informado em kg"></div>
@@ -9867,6 +9867,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     } catch(error) { window.notify('Falha ao salvar: '+errorText(error)); }
     finally {button.disabled=false;}
   }
+  window.aesReloadCadastro=loadUsers;
   async function begin(){
     const attempt=++authAttempt;lock(true);
     if(!client)return message('Biblioteca do Supabase indisponível. Verifique a conexão.');
@@ -10214,6 +10215,17 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const matches=rows().filter(u=>norm([u.name,u.profile,u.country,u.tax].join(' ')).includes(q)).slice(0,12);
       for(const u of matches){const option=document.createElement('button');option.type='button';option.className='aes-user-option';option.setAttribute('role','option');const name=document.createElement('span');name.textContent=u.name;const extra=document.createElement('small');extra.textContent=[u.profile,u.country].filter(Boolean).join(' · ');option.append(name,extra);option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(u));menu.append(option)}
       if(!matches.length){const empty=document.createElement('div');empty.className='aes-user-empty';empty.textContent=rows().length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';menu.append(empty)}
+      const truckType=input.id==='truckLoadingPlace'?'loading':input.id==='truckCarrier'?'carrier':'';
+      if(q&&!matches.length&&truckType&&typeof window.aesTruckQuickAdd==='function'){
+        const add=document.createElement('button');
+        add.type='button';
+        add.className='aes-user-option';
+        add.setAttribute('role','option');
+        add.textContent=truckType==='loading'?'+ Cadastrar novo local de embarque':'+ Cadastrar nova transportadora';
+        add.addEventListener('mousedown',event=>event.preventDefault());
+        add.addEventListener('click',()=>{close();window.aesTruckQuickAdd(truckType);});
+        menu.append(add);
+      }
       menu.hidden=false;input.setAttribute('aria-expanded','true');
     }
     input.addEventListener('focus',show);
@@ -11564,6 +11576,41 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 .aes-remessa-actions .btn{white-space:normal;text-align:center}
 @media(max-width:820px){#aesRemessaModal .aes-remessa-dialog{width:100%;height:96vh;max-height:96vh}.aes-remessa-header{padding:18px}.aes-remessa-header h2{font-size:19px}.aes-remessa-scroll{padding:4px 18px 20px}.aes-remessa-footer{padding:12px 18px}.aes-cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){#aesRemessaModal{padding:5px}.aes-cols-2,.aes-cols-3{grid-template-columns:1fr}.aes-remessa-actions{justify-content:stretch}.aes-remessa-actions .btn{flex:1 1 42%}}
+#aesLoadingRemessas{padding:8px}
+#aesLoadingRemessas>.pagehead{margin:0 0 5px;gap:6px}
+#aesLoadingRemessas>.pagehead h2{margin:0;font-size:16px}
+#aesLoadingRemessas>.toolbar{margin:4px 0!important;gap:4px 6px!important}
+#aesLoadingRemessas #aesRemessaSearch{min-width:min(100%,200px)!important;max-width:340px!important}
+#aesLoadingRemessas #aesRemessaFilter{min-width:130px!important}
+#aesLoadingRemessas>.tablewrap{margin:0}
+#aesLoadingRemessas .aes-remessa-table{min-width:850px;border-collapse:collapse}
+#aesLoadingRemessas .aes-remessa-table :is(th,td){padding:3px 5px!important;border:1px solid #dfe6ed;vertical-align:middle;font-size:11px;line-height:1.15}
+#aesLoadingRemessas .aes-remessa-table th{white-space:normal;font-size:10px;letter-spacing:0}
+#aesLoadingRemessas .aes-remessa-table strong,#aesLoadingRemessas .aes-remessa-table small,#aesLoadingRemessas .aes-remessa-table .aes-route-arrow{margin:0;font-size:11px;line-height:1.15}
+#aesLoadingRemessas .aes-remessa-table td:first-child input[type=checkbox]{width:13px;height:13px;min-height:0;margin:0;padding:0}
+#aesLoadingRemessas .aes-remessa-table .aes-status{font-size:10px;margin:1px 0;padding:1px 4px;border-radius:3px}
+#aesLoadingRemessas .aes-remessa-table .aes-xml-list-upload{margin:2px 0 0;padding:2px 4px;font-size:10px}
+#aesLoadingRemessas .aes-remessa-table .btn{margin:1px 0;padding:2px 5px;min-height:22px;font-size:10px;line-height:1.15}
+#aesRemessaModal .aes-remessa-dialog{height:auto;border-radius:8px}
+#aesRemessaModal .aes-remessa-header,#aesRemessaModal .aes-remessa-footer{padding:7px 10px;gap:6px}
+#aesRemessaModal .aes-remessa-header h2{font-size:16px}
+#aesRemessaModal .aes-remessa-context{margin:2px 0 0;font-size:11px}
+#aesRemessaModal .aes-remessa-scroll{padding:0 10px 5px}
+#aesRemessaModal .aes-remessa-section{padding:5px 0}
+#aesRemessaModal .aes-remessa-section-title{margin:0 0 3px}
+#aesRemessaModal .aes-remessa-section-title h3{font-size:12px}
+#aesRemessaModal .aes-remessa-section-title p{margin:1px 0;font-size:10px}
+#aesRemessaModal .aes-remessa-grid{gap:4px 6px}
+#aesRemessaModal :is(.aes-remessa-field,.aes-remessa-party) label{margin:0 0 2px;line-height:1.15;font-size:10px}
+#aesRemessaModal .aes-remessa-party{padding:4px 5px;min-height:0;border-radius:3px}
+#aesRemessaModal .aes-remessa-party-info{margin-top:3px;line-height:1.2;font-size:10px}
+#aesRemessaModal .aes-remessa-party-info:empty{display:none}
+#aesRemessaModal .aes-remessa-field small{margin-top:2px;font-size:10px}
+#aesRemessaModal .aes-remessa-footer>span{margin:0 0 3px}
+#aesRemessaModal .aes-remessa-actions,#aesRemessaModal .aes-remessa-xml-actions{gap:4px}
+#aesLoadingRemessas>.toolbar :is(input,select),#aesRemessaModal :is(input,select):not([type=hidden]){padding:3px 5px!important;min-height:28px!important;height:28px!important;font-size:11px!important;line-height:1.2}
+#aesLoadingRemessas>.pagehead .btn,#aesLoadingRemessas>.toolbar .btn,#aesRemessaModal .btn{min-height:26px!important;padding:3px 6px!important;font-size:11px!important;line-height:1.2}
+#aesRemessaModal textarea{padding:4px 5px;min-height:38px;font-size:11px;resize:vertical}
 </style>
 <style>
 .aes-export-edit-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#e9f2ff;border:1px solid #bdd4ef;border-radius:9px;padding:11px 14px;color:#173f69}.aes-export-edit-banner[hidden]{display:none}.aes-export-edit-banner button{margin-left:auto}.aes-export-balance{display:block;color:#b3262d;font-size:12px;margin:6px 0;font-weight:800}.aes-export-form{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,1.5fr);gap:14px;margin:20px 0}.aes-export-form label{display:block;font-weight:700;margin-bottom:6px}.aes-export-form select{width:100%}.aes-export-panels{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(400px,1.6fr);gap:16px}.aes-export-panels section{border:1px solid #dbe5ee;border-radius:10px;padding:16px}.aes-export-panels h3{font-size:15px;margin:0 0 12px}.aes-export-checklist{max-height:370px;overflow:auto}.aes-export-container{display:flex;align-items:center;gap:10px;border-bottom:1px solid #edf2f6;padding:9px 0}.aes-export-remessa{padding:12px 0;border-bottom:1px solid #e4ebf2}.aes-export-remessa strong,.aes-export-remessa small{display:block}.aes-export-remessa small{color:#60778e;margin:4px 0 8px}.aes-export-quantity{display:flex;align-items:center;gap:9px;margin:6px 0}.aes-export-quantity label{flex:1;font-size:12px}.aes-export-quantity input{width:130px}.aes-export-attach{display:inline-block;margin:4px;padding:7px;border:1px solid #b7cadb;border-radius:5px;color:#174c77;font-size:11px;cursor:pointer}.aes-export-attach input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.aes-export-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}@media(max-width:850px){.aes-export-form,.aes-export-panels{grid-template-columns:1fr}}
@@ -13174,6 +13221,72 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
  const list=document.getElementById('financeOrderList');
  if(list){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Atualizar ordens';button.style.marginBottom='10px';button.onclick=async()=>{button.disabled=true;try{await reloadOrders('finance');}finally{button.disabled=false;}};list.querySelector('h2')?.after(button);}
  const gate=document.getElementById('aesAuthGate');if(gate)new MutationObserver(()=>{if(gate.style.display==='none'){const view=document.querySelector('#finance.active,#trader.active')?.id;if(view)reloadOrders(view);}}).observe(gate,{attributes:true,attributeFilter:['style']});
+})();
+</script>
+<dialog id="truckQuickForm" data-no-translate aria-labelledby="truckQuickTitle" style="width:min(540px,calc(100% - 28px));border:1px solid #cbd5e1;border-radius:12px;padding:20px;max-height:85vh;overflow:auto">
+ <form id="truckQuickCadastro">
+  <h3 id="truckQuickTitle"></h3>
+  <div class="grid2">
+   <div><label for="truckQuickName">Nome</label><input id="truckQuickName" maxlength="150" required></div>
+   <div id="truckQuickTaxWrap"><label id="truckQuickTaxLabel" for="truckQuickTax">CPF</label><input id="truckQuickTax" maxlength="18"></div>
+   <div><label for="truckQuickPhone">Telefone</label><input id="truckQuickPhone" type="tel" maxlength="30"></div>
+   <div id="truckQuickAddressWrap"><label for="truckQuickAddress">Endereço do local</label><input id="truckQuickAddress" maxlength="500"></div>
+  </div>
+  <p id="truckQuickStatus" role="status"></p>
+  <button type="submit" class="btn primary" id="truckQuickSave">Salvar no Cadastro</button>
+  <button type="button" class="btn" onclick="document.getElementById('truckQuickForm').close()">Cancelar</button>
+ </form>
+</dialog>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const types={
+   loading:{field:'truckLoadingPlace',title:'Cadastrar local de embarque',profile:'Porto / Terminal / Local'},
+   carrier:{field:'truckCarrier',title:'Cadastrar transportadora',profile:'Transportadora'}
+ };
+ const form=$('truckQuickCadastro'),dialog=$('truckQuickForm'),save=$('truckQuickSave');
+ const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ let selection;
+ window.aesTruckQuickAdd=type=>{
+   selection=types[type];if(!selection)return;
+   form.reset();
+   $('truckQuickTitle').textContent=selection.title;
+   $('truckQuickTaxLabel').textContent='CNPJ (opcional)';
+   $('truckQuickTaxWrap').hidden=type==='loading';
+   $('truckQuickName').value=$(selection.field).value.trim();
+   $('truckQuickStatus').textContent='';
+   dialog.showModal();
+   $('truckQuickName').focus();
+ };
+ form.addEventListener('submit',async event=>{
+   event.preventDefault();
+   if(!selection||save.disabled)return;
+   const target=$(selection.field),profile=selection.profile,db=window.aesSharedClient;
+   const name=$('truckQuickName').value.trim(),tax=$('truckQuickTax').value.trim();
+   const phone=$('truckQuickPhone').value.trim(),address=$('truckQuickAddress').value.trim(),status=$('truckQuickStatus');
+   if(!name||!db){status.textContent=name?'Entre no sistema para salvar.':'Informe o nome.';return;}
+   save.disabled=true;
+   try{
+     const rows=await loadTruckAddressRegistry();
+     const matches=rows.filter(row=>normalize(row.name)===normalize(name));
+     if(matches.length>1)throw Error('Há mais de um cadastro com este nome. Escolha o registro na busca.');
+     let row=matches[0];
+     if(!row){
+       const record={name,profile_type:profile,tax_id:tax||null,phone:phone||null,address:address||null,country:'Brazil',status:'Active',
+         contacts:phone?[{name,phone,email:''}]:[]};
+       const {data,error}=await db.from('companies').insert(record).select('id,name,address,country').single();
+       if(error)throw error;
+       row=data;
+     }
+     target.value=row.name;
+     target.dataset.companyId=row.id;
+     dialog.close();
+     try{await window.aesReloadCadastro?.();}catch(error){notify('Cadastro salvo. Não foi possível atualizar a lista agora.');return;}
+     document.dispatchEvent(new CustomEvent('aes-user-saved',{detail:row}));
+     notify('Salvo no Cadastro e selecionado no caminhão.');
+   }catch(error){status.textContent='Não foi possível salvar: '+error.message;}
+   finally{save.disabled=false;}
+ });
 })();
 </script>
 <script id="aesInlineUserCreate">
