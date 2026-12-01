@@ -109,24 +109,34 @@
   }
 
   async function loadOrders() {
-    const [orderRows, companyRows] = await Promise.all([
+    const [tradeRows, exportRows, companyRows] = await Promise.all([
+      loadAll('aes_email_alert_trade_orders', 'id,order_number,importer_id,exporter_id'),
       loadAll('contracts', 'id,order_number,importer_id,exporter_id', true),
       loadAll('companies', 'id,name,email,contacts,status')
     ]);
-    contracts = new Map(orderRows.map(row => [String(row.id), row]));
+    contracts = new Map();
     companies = new Map(companyRows.map(row => [String(row.id), row]));
     const select = $('aesEmailOrder');
     const existing = select.value;
-    const currentOrder = document.querySelector('#releasedContractsTable .row-selected')?.dataset.order;
-    const currentId = orderRows.find(row => row.order_number === currentOrder)?.id;
-    orderRows.sort((a, b) => a.order_number.localeCompare(b.order_number, 'pt-BR', {numeric: true}));
     select.replaceChildren(new Option('Selecione a ordem', ''));
-    for (const row of orderRows) {
-      const importer = companies.get(String(row.importer_id))?.name;
-      select.append(new Option([row.order_number, importer].filter(Boolean).join(' · '), row.id));
+    for (const [field, label, rows] of [
+      ['trade_id','Compra e revenda',tradeRows],
+      ['contract_id','Ordens de exportação',exportRows]
+    ]) {
+      if (!rows.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = label;
+      rows.sort((a, b) => a.order_number.localeCompare(b.order_number, 'pt-BR', {numeric: true}));
+      for (const row of rows) {
+        const key = field + ':' + row.id;
+        const importer = companies.get(String(row.importer_id))?.name;
+        contracts.set(key, {...row, reference: {[field]: row.id}});
+        group.append(new Option([row.order_number, importer].filter(Boolean).join(' · '), key));
+      }
+      select.append(group);
     }
-    select.value = contracts.has(existing) ? existing : String(currentId ?? '');
-    selectedOrder(!existing || existing !== select.value);
+    select.value = contracts.has(existing) ? existing : '';
+    selectedOrder(Boolean(select.value) && select.value !== existing);
   }
 
   function addText(cell, text, secondary) {
@@ -259,7 +269,7 @@
       const email = $(field).value;
       if (!email || emails.has(email)) continue;
       emails.add(email);
-      rows.push({batch_id: batchId, contract_id: order.id, party, email, alert_type: type, subject, message, send_at: instant.toISOString(), schedule_requested: mailReady});
+      rows.push({batch_id: batchId, ...order.reference, party, email, alert_type: type, subject, message, send_at: instant.toISOString(), schedule_requested: mailReady});
     }
     if (!rows.length) return feedback('Selecione pelo menos um e-mail cadastrado.');
     if (mailReady && !window.confirm('Agendar o envio automático para ' + [...emails].join(' e ') + '?')) return;

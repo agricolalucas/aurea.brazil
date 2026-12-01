@@ -1,3 +1,4 @@
+-- Apply export_email_alert_trade_orders.sql before enabling the dispatcher.
 begin;
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -55,9 +56,9 @@ begin
       order by send_at,id limit 10 for update skip locked
   loop
     if not exists (
-      select from public.contracts c
-      join public.companies p on p.id = case alert.party when 'importer' then c.importer_id else c.exporter_id end
-      where c.id = alert.contract_id and c.status <> 'cancelled' and c.order_number = alert.order_number
+      select from aes_email_private.resolve_alert_order(alert.contract_id,alert.trade_id) c
+      join public.companies p on p.id::text = case alert.party when 'importer' then c.importer_id else c.exporter_id end
+      where c.order_number = alert.order_number
         and p.id = alert.company_id and lower(coalesce(p.status,'')) <> 'inactive'
         and aes_email_private.is_registered_email(p.email,p.contacts,alert.email)
     ) then
