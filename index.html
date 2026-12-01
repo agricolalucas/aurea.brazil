@@ -12534,18 +12534,30 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
      columns.forEach(documentName=>{const index=docs.findIndex(d=>d.name===documentName);const documentCell=tradeRow.insertCell();if(index<0){documentCell.textContent='—';return}let doc={...docs[index]};
        const row=document.createElement('div');row.className='tr-document-column';documentCell.append(row);row.insertCell=()=>{const cell=document.createElement('div');row.append(cell);return cell};
        const status=document.createElement('select');for(const [value,label] of [['pending','Pendente'],['correction','Correção solicitada'],['received','Recebido do Exportador'],['forwarded','Encaminhado ao Importador'],['approved','Aprovado']])status.add(new Option(label,value));status.value=doc.status==='finalized'?'pending':doc.status||'pending';row.insertCell().append(status);const paintApproved=()=>{const approved=status.value==='approved';documentCell.style.background=approved?'#dcfce7':'';documentCell.style.borderLeft=approved?'3px solid #16a34a':'';status.style.background=approved?'#bbf7d0':'';status.style.color=approved?'#166534':'';};status.onchange=paintApproved;paintApproved();
-       const attachments=row.insertCell(),filesBox=document.createElement('div'),upload=document.createElement('input');upload.type='file';upload.accept='application/pdf,.pdf';upload.multiple=true;upload.setAttribute('aria-label','Anexar PDFs '+deal.trade_number+' '+doc.name);attachments.append(filesBox,upload);
-       const paintFiles=()=>{filesBox.replaceChildren();for(const file of tradeDocFiles(doc)){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=file.filename||'Abrir PDF';button.style.display='block';button.onclick=async()=>{try{const {data,error}=await client().storage.from('aes-trader-docs').download(file.path);if(error)throw error;const url=URL.createObjectURL(data),link=document.createElement('a');link.href=url;link.download=file.filename||'documento.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){window.notify?.('PDF indisponível: '+e.message)}};filesBox.append(button)}};paintFiles();
-       const save=document.createElement('button');save.className='btn primary';save.type='button';save.textContent='Salvar';row.insertCell().append(save);appendDocumentTasks(row,deal,documentName);const taskPanel=row.lastElementChild;taskPanel.classList.add('tr-document-tasks');save.parentElement.classList.add('tr-document-actions');save.parentElement.append(taskPanel.firstElementChild);
+       const filesBox=row.insertCell(),upload=document.createElement('input'),attach=document.createElement('button');
+       filesBox.className='tr-document-files';
+       upload.type='file';upload.accept='application/pdf,.pdf';upload.multiple=true;upload.hidden=true;
+       attach.type='button';attach.className='btn';attach.textContent='Anexar';
+       attach.setAttribute('aria-label','Anexar PDFs '+deal.trade_number+' '+doc.name);
+       attach.onclick=()=>upload.click();
+       const paintFiles=()=>{filesBox.replaceChildren();for(const file of tradeDocFiles(doc)){const button=document.createElement('button');button.type='button';button.className='btn';const filename=file.filename||'documento.pdf';button.textContent='↓ '+filename;button.title='Baixar '+filename;button.setAttribute('aria-label',button.title);button.onclick=async()=>{try{const {data,error}=await client().storage.from('aes-trader-docs').download(file.path);if(error)throw error;const url=URL.createObjectURL(data),link=document.createElement('a');link.href=url;link.download=file.filename||'documento.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){window.notify?.('PDF indisponível: '+e.message)}};filesBox.append(button)}};paintFiles();
+       const save=document.createElement('button');
+       save.className='btn primary';save.type='button';save.textContent='Salvar';
+       const actions=row.insertCell();actions.className='tr-document-actions';actions.append(attach,upload,save);
+       appendDocumentTasks(row,deal,documentName);
+       const taskPanel=row.lastElementChild,taskButton=taskPanel.firstElementChild;
+       taskPanel.classList.add('tr-document-tasks');
+       taskButton.textContent='+ Tarefa';taskButton.setAttribute('aria-label','Adicionar tarefa');
+       actions.append(taskButton);
        const current=()=>({...doc,status:status.value});
-       save.onclick=async()=>{save.disabled=upload.disabled=true;try{doc=await saveTradeListDoc(deal,index,current());window.notify?.('Documento salvo para '+deal.trade_number+'.')}catch(e){window.notify?.('Documento não salvo: '+e.message)}finally{save.disabled=upload.disabled=false}};
-       upload.onchange=async()=>{const selected=[...upload.files];if(!selected.length)return;if(selected.some(f=>!f.name.toLowerCase().endsWith('.pdf')||f.size>10485760)){window.notify?.('Selecione PDFs de até 10 MB cada.');upload.value='';return}save.disabled=upload.disabled=true;
+       save.onclick=async()=>{save.disabled=attach.disabled=upload.disabled=true;try{doc=await saveTradeListDoc(deal,index,current());window.notify?.('Documento salvo para '+deal.trade_number+'.')}catch(e){window.notify?.('Documento não salvo: '+e.message)}finally{save.disabled=attach.disabled=upload.disabled=false}};
+       upload.onchange=async()=>{const selected=[...upload.files];if(!selected.length)return;if(selected.some(f=>!f.name.toLowerCase().endsWith('.pdf')||f.size>10485760)){window.notify?.('Selecione PDFs de até 10 MB cada.');upload.value='';return}save.disabled=attach.disabled=upload.disabled=true;
          try{const {data:{user},error}=await client().auth.getUser();if(error||!user)throw Error('Entre no sistema para anexar.');
            for(const file of selected){const path=user.id+'/'+deal.id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\w.\-]/g,'_');const {error:failure}=await client().storage.from('aes-trader-docs').upload(path,file,{upsert:false,contentType:'application/pdf'});if(failure)throw failure;
              const next=current();next.attachments=[...tradeDocFiles(doc),{path,filename:file.name}];next.status='received';next.received_at=doc.received_at||new Date().toLocaleDateString('en-CA');
-             try{doc=await saveTradeListDoc(deal,index,next)}catch(e){await client().storage.from('aes-trader-docs').remove([path]);throw e}status.value=finalized?'finalized':doc.status;paintFiles();paintApproved();
+             try{doc=await saveTradeListDoc(deal,index,next)}catch(e){await client().storage.from('aes-trader-docs').remove([path]);throw e}status.value=doc.status;paintFiles();paintApproved();
            }window.notify?.('PDFs anexados e salvos para '+deal.trade_number+'.');
-         }catch(e){window.notify?.('Anexo não concluído: '+e.message)}finally{upload.value='';save.disabled=upload.disabled=false}
+         }catch(e){window.notify?.('Anexo não concluído: '+e.message)}finally{upload.value='';save.disabled=attach.disabled=upload.disabled=false}
        };
      });
    }
@@ -13277,9 +13289,14 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <style id="tradeDocumentsEtaLayout">
 #trAllDocumentsPane>.tablewrap{height:calc(100vh - 215px)!important;min-height:350px}
 #trAllDocumentsPane th,#trAllDocumentsPane td{padding:3px 5px!important;line-height:1.1!important}
-.tr-document-column{gap:2px!important;width:205px!important}
-.tr-document-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.tr-document-actions .btn{max-width:none!important;white-space:nowrap!important}
+#trAllDocumentsPane :is(th,td):nth-child(n+4){min-width:155px;max-width:175px}
+#trAllDocumentsPane .tr-document-column{gap:2px!important;width:155px!important}
+#trAllDocumentsPane .tr-document-column select{height:22px!important;min-height:22px!important}
+#trAllDocumentsPane .tr-document-actions{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+#trAllDocumentsPane .tr-document-actions .btn,#trAllDocumentsPane .tr-document-files .btn{padding:1px 4px!important;min-height:22px!important;white-space:nowrap!important}
+#trAllDocumentsPane .tr-document-files:empty{display:none}
+#trAllDocumentsPane .tr-document-files{display:grid;gap:2px}
+#trAllDocumentsPane .tr-document-files .btn{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .tr-document-tasks>div:empty{display:none}
 .tr-document-tasks form:not([hidden]){padding:5px;background:#f1f5f9;margin:3px 0}
 #trAllDocumentsPane th:nth-child(3),#trAllDocumentsPane td:nth-child(3){min-width:125px!important;max-width:150px!important}
