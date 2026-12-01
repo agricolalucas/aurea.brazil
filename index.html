@@ -1826,7 +1826,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card oc-table-card">
     <div class="tablewrap">
       <table id="orderContainersTable">
         <thead>
@@ -10604,10 +10604,21 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #orderContainersTable tr[hidden]{display:none!important}
 #containerRecordsTable .oc-terminal-delivery{white-space:nowrap}
 #containerRecordsTable .oc-terminal-delivery input{width:auto;margin-right:4px}
-#orderContainersTable tbody td{padding-block:2px;line-height:1.15}
-#orderContainersTable tbody .badge{padding-block:1px;line-height:1.15}
-#orderContainersTable tbody .btn{min-height:22px;margin-block:0;padding-block:2px;line-height:1.15}
-#orderContainersTable td.oc-importer-name{white-space:pre}
+#ordercontainers .oc-table-card{padding:6px}
+#orderContainersTable{table-layout:fixed;width:100%;min-width:1080px;font-size:11px}
+#orderContainersTable :is(th,td){padding:3px 5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+#orderContainersTable th{font-size:10px;letter-spacing:0}
+#orderContainersTable th:nth-child(1){width:6%}
+#orderContainersTable th:nth-child(2){width:9%}
+#orderContainersTable th:is(:nth-child(3),:nth-child(4)){width:11%}
+#orderContainersTable th:nth-child(5){width:8%}
+#orderContainersTable th:is(:nth-child(6),:nth-child(13),:nth-child(14)){width:5%}
+#orderContainersTable th:is(:nth-child(7),:nth-child(12)){width:4%}
+#orderContainersTable th:is(:nth-child(8),:nth-child(9),:nth-child(11)){width:6%}
+#orderContainersTable th:is(:nth-child(10),:nth-child(15)){width:7%}
+#orderContainersTable :is(th,td):is(:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(12)){text-align:center;font-variant-numeric:tabular-nums}
+#orderContainersTable tbody .badge{display:inline-block;padding:1px 3px;white-space:normal;line-height:1.15}
+#orderContainersTable tbody .btn{min-height:22px;margin:0;padding:2px 4px;font-size:10px;white-space:normal;line-height:1.15}
 #orderContainersTable .aes-ft-warning{font-weight:700;color:#a55e00}#orderContainersTable .aes-ft-overdue{font-weight:700;color:#b3262d}
 #bookingPendencyTable .aes-booking-task{min-width:145px;width:100%;min-height:32px;box-sizing:border-box;padding:5px 8px;border:1px solid #cbd8ea;border-radius:7px;font:inherit}
 .aes-freight-row{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:10px;overflow-x:auto;padding:14px;background:#f7faff;border:1px solid #dbe6f5;border-radius:12px;min-width:0}
@@ -10934,14 +10945,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      tr.dataset.order=order;tr.dataset.booking=b.number;tr.dataset.line=b.line;tr.dataset.containerTotal=String(qty);
      const orderCell=cell(tr,order);orderCell.style.fontWeight='700';
      cell(tr,b.number||'Aguardando booking');
-     const importer=companies[c.importer_id]||'';
-     const importerLines=importer.trim().replace(/\s+/g,' ').match(/\S+(?: \S+){0,2}/g);
-     cell(tr,importerLines?.join('\n')||'—').classList.add('oc-importer-name');
+     cell(tr,companies[c.importer_id]||'—');
      cell(tr,c.product||'—');
      cell(tr,b.line||'—');cell(tr,b.brCntrType||d.contractContainerType||'—');cell(tr,qty||'—');
      const added=cell(tr,records.length);added.id='ocAdded-'+order;
      const pending=cell(tr,Math.max(0,qty-records.length));pending.id='ocPending-'+order;
-     const numbers=cell(tr,'—');numbers.id='ocNumbers-'+order;numbers.style.minWidth='165px';
+     const numbers=cell(tr,'—');numbers.id='ocNumbers-'+order;
      const risk=tr.insertCell(),riskBadge=document.createElement('span');riskBadge.id='ocDetention-'+order;riskBadge.className='badge';riskBadge.textContent='No data';risk.append(riskBadge);
      const remaining=cell(tr,'—');remaining.id='ocRemaining-'+order;
      const transfer=cell(tr,fmtDate(d.full_container_transfer_date));transfer.id='ocTransferDate-'+order;
