@@ -13291,20 +13291,28 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <script src="js/claim-notes.js?v=20261126-claim-pdf"></script>
 <style id="tradeDocumentsEtaLayout">
 #trAllDocumentsPane>.tablewrap{height:calc(100vh - 215px)!important;min-height:350px}
-#trAllDocumentsPane th,#trAllDocumentsPane td{padding:3px 5px!important;line-height:1.1!important}
-#trAllDocumentsPane :is(th,td):nth-child(n+4){min-width:155px;max-width:175px}
-#trAllDocumentsPane .tr-document-column{gap:2px!important;width:155px!important}
-#trAllDocumentsPane .tr-document-column select{height:22px!important;min-height:22px!important}
-#trAllDocumentsPane .tr-document-actions{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
-#trAllDocumentsPane .tr-document-actions .btn,#trAllDocumentsPane .tr-document-files .btn{padding:1px 4px!important;min-height:22px!important;white-space:nowrap!important}
+#trAllDocumentsPane>.tablewrap>table{width:max-content;min-width:0;border-collapse:collapse}
+#trAllDocumentsPane :is(th,td){box-sizing:border-box;padding:2px 4px!important;border-inline-end:1px solid #dce4ed;font-size:10px!important;line-height:1.1!important;overflow-wrap:anywhere}
+#trAllDocumentsPane th{letter-spacing:0;white-space:normal}
+#trAllDocumentsPane :is(th,td):first-child{width:72px;min-width:72px;max-width:72px;white-space:nowrap}
+#trAllDocumentsPane :is(th,td):nth-child(2){width:200px;min-width:200px;max-width:200px}
+#trAllDocumentsPane :is(th,td):nth-child(3){width:106px;min-width:106px;max-width:106px}
+#trAllDocumentsPane :is(th,td):nth-child(n+4){width:132px;min-width:132px;max-width:132px}
+#trAllDocumentsRows td:nth-child(3)>div{margin-top:1px!important;font-weight:500!important;font-size:9px}
+#trAllDocumentsPane .tr-document-column{gap:1px!important;width:123px!important}
+#trAllDocumentsPane .tr-document-column select{height:19px!important;min-height:19px!important;padding:0 3px!important;font-size:9px!important;border-radius:3px}
+#trAllDocumentsPane .tr-document-actions{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+#trAllDocumentsPane .tr-document-actions .btn,#trAllDocumentsPane .tr-document-files .btn{padding:0 3px!important;min-height:18px!important;font-size:9px!important;line-height:1.1;border-radius:3px;white-space:nowrap!important}
 #trAllDocumentsPane .tr-document-files:empty{display:none}
-#trAllDocumentsPane .tr-document-files{display:grid;gap:2px}
+#trAllDocumentsPane .tr-document-files{display:grid;gap:1px}
 #trAllDocumentsPane .tr-document-files .btn{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.tr-document-tasks>div:empty{display:none}
-.tr-document-tasks form:not([hidden]){padding:5px;background:#f1f5f9;margin:3px 0}
-#trAllDocumentsPane th:nth-child(3),#trAllDocumentsPane td:nth-child(3){min-width:125px!important;max-width:150px!important}
-#trAllDocumentsRows td:nth-child(3)>div{margin-top:2px!important;font-weight:500!important;font-size:10px}
-#trAllDocumentsPane th:first-child,#trAllDocumentsPane td:first-child{min-width:105px!important;max-width:120px!important}
+#trAllDocumentsPane .tr-document-tasks>div:empty{display:none}
+#trAllDocumentsPane .tr-document-tasks>div>div{display:grid;grid-template-columns:auto 1fr;gap:1px 4px;align-items:center;padding:2px 3px!important;margin-top:2px!important;border-radius:2px!important}
+#trAllDocumentsPane .tr-document-tasks>div>div>div{grid-column:1/-1}
+#trAllDocumentsPane .tr-document-tasks>div>div>small{font-size:9px;white-space:nowrap}
+#trAllDocumentsPane .tr-document-tasks>div>div>label{margin:0!important;gap:2px!important;font-size:9px;text-transform:none;letter-spacing:0}
+#trAllDocumentsPane .tr-document-tasks>div>div input[type=checkbox]{width:12px!important;height:12px!important;min-height:0!important;margin:0!important;padding:0!important}
+#trAllDocumentsPane .tr-document-tasks form:not([hidden]){padding:3px;background:#f1f5f9;margin:2px 0}
 </style>
 <script src="js/finance-orders-payments-excel.js?v=20261028-1"></script>
 <script src="js/finance-dre.js?v=20261121-1"></script>
