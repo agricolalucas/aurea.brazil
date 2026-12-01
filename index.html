@@ -1012,12 +1012,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       #trShipmentsPane .shipment-route div + div { margin-top: 1px; }
       #trShipmentsPane .shipment-party-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; text-transform: none; cursor: pointer; }
       #trShipmentShowParties { width: auto; min-height: 0; margin: 0; accent-color: var(--brand); }
-      #trShipmentPartiesHead[hidden] { display: none; }
+      #trShipmentsPane th.shipment-party[hidden] { display: none; }
       #aesTraderList #trOperationFilters[hidden],
       #trOperationFilters > [hidden],
       #aesTraderList > .tablewrap[hidden] { display: none !important; }
-      #trShipmentsPane .shipment-parties { min-width: 165px; max-width: 260px; overflow-wrap: anywhere; }
-      #trShipmentsPane .shipment-parties div + div { margin-top: 2px; }
+      #trShipmentsPane .shipment-party { min-width: 110px; max-width: 200px; overflow-wrap: anywhere; }
     </style>
     <div id="trEmailAlertsPane" hidden>
             <div class="card">
@@ -1064,7 +1063,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </select>
         <label class="shipment-party-toggle"><input id="trShipmentShowParties" type="checkbox" onchange="aesTraderRenderShipments()"> Mostrar importador e exportador</label>
       </div>
-      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th id="trShipmentPartiesHead" hidden>Importador / Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Courier</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Ordem</th><th class="shipment-party" hidden>Importador</th><th class="shipment-party" hidden>Exportador</th><th>Booking</th><th>Armador</th><th>Navio</th><th>Portos</th><th>ETD</th><th>Chegada prevista</th><th>ETA</th><th>Courier</th><th>Ações</th></tr></thead><tbody id="trShipmentRows"></tbody></table></div>
       <dialog id="trShipmentCourierDialog" class="aes-export-dialog" aria-labelledby="trShipmentCourierTitle">
         <form id="trShipmentCourierForm">
           <h3 id="trShipmentCourierTitle"></h3>
@@ -1079,7 +1078,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       </dialog>
     </div>
     <div id="trAllDocumentsPane" hidden>
-      <div class="toolbar" style="margin:12px 0"><input id="trAllDocumentsSearch" placeholder="Buscar Trade, empresa ou documento" oninput="aesTraderRenderDocuments()" style="max-width:380px"><span class="sub">Vários PDFs por documento · até 10 MB por arquivo</span></div>
+      <div class="toolbar" style="margin:12px 0"><input id="trAllDocumentsSearch" placeholder="Buscar Trade, empresa ou documento" oninput="aesTraderRenderDocuments()" style="max-width:380px"><span class="sub">Ordens não finalizadas · PDFs de até 10 MB por arquivo</span></div>
       <div class="tablewrap" style="height:clamp(380px,55vh,700px);overflow:auto"><table><thead style="position:sticky;top:0;z-index:2"><tr><th>Trade</th><th>Exportador → Importador</th><th>Documento</th><th>Status</th><th>Recebido</th><th>Encaminhado</th><th>PDFs anexados</th><th>Observação</th><th>Ação</th></tr></thead><tbody id="trAllDocumentsRows"></tbody></table></div>
     </div>
   </div>
@@ -12082,8 +12081,8 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   const search=traderNormalize($('trShipmentSearch').value);
   const completion=$('trShipmentCompletion').value;
   const showParties=$('trShipmentShowParties').checked;
-  const partiesHeader=$('trShipmentPartiesHead');
-  partiesHeader.hidden=!showParties;
+  const header=body.closest('table').tHead.rows[0];
+  for(const cell of header.querySelectorAll('.shipment-party'))cell.hidden=!showParties;
   for(const deal of sortTradeDocuments(deals)){
    const finalized=operationStatus(deal)==='finalized';
    if(completion==='active'&&finalized||completion==='finalized'&&!finalized)continue;
@@ -12096,16 +12095,13 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    const row=body.insertRow();
    row.insertCell().textContent=deal.trade_number||'—';
    if(showParties){
-    const partiesCell=row.insertCell();
-    partiesCell.className='shipment-parties';
     const exporter=deal.sale_flow?.parties?.exporter||tradeSupplierId(deal);
-    for(const [label,id] of [['Importador',tradeBuyerId(deal)],['Exportador',exporter]]){
-     const line=document.createElement('div');
-     const caption=document.createElement('strong');
-     caption.textContent=label+': ';
+    for(const id of [tradeBuyerId(deal),exporter]){
+     const cell=row.insertCell();
+     cell.className='shipment-party';
      const company=companies.find(c=>id!=null&&String(c.id)===String(id));
-     line.append(caption,[company?.name,company?.country].filter(Boolean).join(' · ')||'—');
-     partiesCell.append(line);
+     renderTradeImporter(cell,company?.name);
+     if(company?.country)cell.title+=' · '+company.country;
     }
    }
    for(const value of [field('booking'),field('carrier'),field('vessel')])row.insertCell().textContent=value||'—';
@@ -12142,7 +12138,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    button.type='button';button.className='btn';button.textContent='Abrir operação';button.onclick=()=>open(deal);
    row.insertCell().append(button);
   }
-  if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=partiesHeader.parentElement.cells.length-Number(partiesHeader.hidden);cell.textContent='Nenhum embarque para os filtros selecionados.';}
+  if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=Array.from(header.cells).filter(cell=>!cell.hidden).length;cell.textContent='Nenhum embarque para os filtros selecionados.';}
  };
  function activeTradeSide(){
   return listMode==='purchase'||listMode==='sale'?listMode:null;
