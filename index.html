@@ -1801,8 +1801,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="pagehead">
     <div>
       <h1>Order Containers</h1>
-      <div class="sub">Pedidos com Booking confirmado, controle de containers, free time e detention por Shipping Line.</div>
+      <div class="sub" data-no-translate>Controle de booking, entrega no terminal, prazo livre e detention por armador.</div>
     </div>
+  </div>
+
+  <div id="ocViews" role="group" aria-label="Visões de contêineres da ordem" data-no-translate>
+    <button type="button" class="btn primary" data-view-filter="all" aria-pressed="true" onclick="selectOrderContainersView(this)">Todas</button>
+    <button type="button" class="btn" data-view-filter="booking-pending" aria-pressed="false" onclick="selectOrderContainersView(this)">Booking pendente</button>
+    <button type="button" class="btn" data-view-filter="terminal-pending" aria-pressed="false" onclick="selectOrderContainersView(this)">Contêiner não entregue no terminal</button>
   </div>
 
   <div class="card">
@@ -4447,6 +4453,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label>Data Retirada Container</label><input id="containerPickupDateInput" type="date"></div>
       <div><label>Data Limite Detention</label><input id="containerDetentionLimitInput" type="date" readonly></div>
       <div><label for="containerTransferDateInput">Data prevista transferência</label><input id="containerTransferDateInput" type="date"><div class="sub">Carregada do Stage da Order.</div></div>
+      <div><label for="containerTerminalDeliveryDate">Data real de entrega no terminal</label><input id="containerTerminalDeliveryDate" type="date"></div>
     </div>
 
     <div class="grid3" style="margin-top:10px">
@@ -4488,6 +4495,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <th>Free Time Restante</th>
             <th>Limite Detention</th>
             <th>Devolução</th>
+            <th>Entrega no terminal</th>
             <th>Dias Detention</th>
             <th>Tarifa / Dia</th>
             <th>Valor Detention</th>
@@ -4591,8 +4599,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <section class="aes-remessa-section">
         <div class="aes-remessa-section-title"><div><h3>Classificação e observações</h3><p>CFOP selecionado e informações para conferência.</p></div></div>
         <div class="aes-remessa-grid aes-cols-2">
-          <div class="aes-remessa-field"><label for="aesRemessaCFOP">CFOP</label><div class="lookup"><select id="aesRemessaCFOP"><option value="">Selecione um CFOP cadastrado</option></select><button class="btn" type="button" onclick="aesOpenCFOP()">+ Cadastrar</button></div></div>
-          <div class="aes-remessa-field"><label for="aesRemessaDocStatus">Status do documento</label><input id="aesRemessaDocStatus" readonly value="Draft"></div>
+          <div class="aes-remessa-field aes-full" id="aesRemessaCFOPPicker">
+            <label for="aesRemessaCFOPSearch">CFOP</label>
+            <input id="aesRemessaCFOP" type="hidden">
+            <input id="aesRemessaCFOPSearch" type="search" autocomplete="off" placeholder="Buscar CFOP por código ou descrição" aria-controls="aesRemessaCFOPResults">
+            <div id="aesRemessaCFOPResults" hidden>
+              <div id="aesRemessaCFOPOptions"></div>
+              <button id="aesRemessaCFOPAdd" class="btn" type="button">+ Cadastrar novo CFOP</button>
+            </div>
+          </div>
           <div class="aes-remessa-field aes-full"><label for="aesRemessaNotes">Observações</label><textarea id="aesRemessaNotes" rows="2" placeholder="Informações importantes para a emissão e o transporte"></textarea></div>
         </div>
       </section>
@@ -4612,11 +4627,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   </div>
 </div>
 
-<div id="aesCFOPModal" class="modal" role="dialog" aria-modal="true"><div class="modalbox">
-  <div class="pagehead"><div><h2>Cadastro de CFOP</h2><div class="sub">Cadastre o código aprovado para a operação.</div></div><button type="button" class="btn" onclick="aesCloseCFOP()">Fechar</button></div>
-  <div class="grid2"><div><label>CFOP (4 dígitos)</label><input id="aesCFOPCode" maxlength="4" inputmode="numeric" placeholder="Código"></div><div><label>Descrição</label><input id="aesCFOPDescription" placeholder="Descrição do uso"></div></div>
+<div id="aesCFOPModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aesCFOPTitle"><div class="modalbox">
+  <div class="pagehead"><div><h2 id="aesCFOPTitle">Cadastro de CFOP</h2><div class="sub">Cadastre o código aprovado para a operação.</div></div><button type="button" class="btn" onclick="aesCloseCFOP()">Fechar</button></div>
+  <div class="grid2"><div><label for="aesCFOPCode">CFOP (4 dígitos)</label><input id="aesCFOPCode" maxlength="4" inputmode="numeric" placeholder="Código"></div><div><label for="aesCFOPDescription">Descrição</label><input id="aesCFOPDescription" placeholder="Descrição do uso"></div></div>
+  <p id="aesCFOPError" class="sub" role="alert"></p>
   <div class="toolbar" style="justify-content:flex-end;margin-top:14px"><button id="aesCFOPSave" type="button" class="btn primary" onclick="aesSaveCFOP()">Salvar CFOP</button></div>
-  <div id="aesCFOPList" class="sub" style="margin-top:14px"></div>
 </div></div>
 <div id="truckModal" class="modal">
   <div class="modalbox">
@@ -6067,9 +6082,10 @@ function openContainerModal(order,booking,total){
   window.currentContainerTotal=total;
   document.getElementById('containerOrderTitle').textContent=order;
   document.getElementById('containerBookingTitle').textContent=booking;
-  ['containerNumberInput','containerSealInput','containerPickupDateInput','containerReturnDateInput','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
+  ['containerNumberInput','containerSealInput','containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
+  document.getElementById('containerTerminalDeliveryDate').max=todayISO();
   const ft=document.getElementById('containerFreeTimeInput'); if(ft) ft.value='14';
   const transfer=document.getElementById('containerTransferDateInput');
   if(transfer){
@@ -6086,6 +6102,7 @@ function openContainerModal(order,booking,total){
   }
 
   renderContainerRecords(order);
+  filterOrderContainers();
   window.aesLoadRegisteredContainers?.(order);
   document.getElementById('containerModal').classList.add('open');
 }
@@ -6141,13 +6158,50 @@ function renderContainerRecords(order){
       '<td><b>'+((det.remaining===null)?'—':det.remaining+' days')+'</b></td>'+
       '<td>'+formatDateBR(r.detentionLimit)+'</td>'+
       '<td>'+formatDateBR(r.returnDate)+'</td>'+
+      '<td class="oc-terminal-delivery"></td>'+
       '<td>'+(det.days>0?det.days+' day(s)':'0')+'</td>'+
       '<td>'+money(r.tariffRate,r.tariffCurrency)+'</td>'+
       '<td><b>'+money(det.amount,r.tariffCurrency)+'</b></td>'+
       '<td><span class="'+det.className+'">'+det.status+'</span></td>';
+    const deliveryCell=tr.querySelector('.oc-terminal-delivery');
+    const date=document.createElement('input'),save=document.createElement('button');
+    date.type='date';
+    date.value=r.terminalDeliveryDate||'';
+    date.max=todayISO();
+    date.setAttribute('aria-label','Data real de entrega no terminal de '+r.number);
+    save.type='button';
+    save.className='btn';
+    save.textContent='Salvar';
+    save.setAttribute('aria-label','Salvar entrega no terminal de '+r.number);
+    save.onclick=()=>saveContainerTerminalDelivery(order,r.number,date,save);
+    deliveryCell.append(date,save);
     tbody.appendChild(tr);
   });
   updateOrderDetentionRisk(order);
+}
+
+async function saveContainerTerminalDelivery(order,number,input,button){
+  const date=input.value;
+  const client=window.aesSharedClient;
+  if(!input.reportValidity())return;
+  if(!client){notify('Conexão Supabase indisponível.');return;}
+  button.disabled=true;
+  try{
+    const table='aes_export_containers';
+    const {data:record,error:readError}=await client.from(table).select('payload').eq('order_number',order).eq('number',number).single();
+    if(readError)throw readError;
+    const payload={...record.payload,terminalDeliveryDate:date};
+    const {data:saved,error:saveError}=await client.from(table).update({payload}).eq('order_number',order).eq('number',number).select('number').maybeSingle();
+    if(saveError||!saved)throw saveError||Error('Sem permissão para atualizar o contêiner.');
+    const local=window.orderContainerRecords[order]?.find(record=>record.number===number);
+    if(local)Object.assign(local,payload);
+    if(window.currentContainerOrder===order)renderContainerRecords(order);
+    filterOrderContainers();
+    notify(date?'Entrega no terminal registrada.':'Entrega no terminal removida.');
+  }catch(error){
+    notify('Entrega no terminal não salva: '+error.message);
+    button.disabled=false;
+  }
 }
 
 function loadDetentionTariff(){
@@ -6187,6 +6241,8 @@ async function saveContainerRecord(){
   const shippingLine=getVal('containerShippingLineInput');
   const pickupDate=getVal('containerPickupDateInput');
   const returnDate=getVal('containerReturnDateInput');
+  const delivery=document.getElementById('containerTerminalDeliveryDate');
+  if(!delivery.reportValidity())return;
   const freeTime=Number(getVal('containerFreeTimeInput')||0);
   const detentionLimit=getVal('containerDetentionLimitInput') || addDaysToDate(pickupDate,freeTime);
   const tariffRate=Number(getVal('containerTariffInput')||0);
@@ -6203,7 +6259,7 @@ async function saveContainerRecord(){
 
   const savedContainer={
     number,seal,shippingLine,pickupDate,freeTime,detentionLimit,returnDate,
-    tariffRate,tariffCurrency
+    tariffRate,tariffCurrency,terminalDeliveryDate:delivery.value
   };
   const client=window.aesSharedClient;if(!client){notify('Conexão Supabase indisponível.');return;}
   const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user){notify('Faça login para salvar o contêiner.');return;}
@@ -6213,8 +6269,9 @@ async function saveContainerRecord(){
 
   updateOrderContainerRow(order,window.currentContainerTotal);
   renderContainerRecords(order);
+  filterOrderContainers();
 
-  ['containerNumberInput','containerSealInput','containerPickupDateInput','containerReturnDateInput','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
+  ['containerNumberInput','containerSealInput','containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
   notify('Container adicionado ao '+order+' com controle de free time e detention.');
@@ -6276,27 +6333,53 @@ function updateOrderDetentionRisk(order){
   }
 }
 
+function selectOrderContainersView(selected){
+  for(const button of document.querySelectorAll('#ocViews button')){
+    button.classList.toggle('primary',button===selected);
+    button.setAttribute('aria-pressed',String(button===selected));
+  }
+  filterOrderContainers();
+}
+
 function filterOrderContainers(){
-  const order=(getVal('ocFilterOrder')||'').toLowerCase();
-  const booking=(getVal('ocFilterBooking')||'').toLowerCase();
-  const line=(getVal('ocFilterLine')||'').toLowerCase();
-  document.querySelectorAll('#orderContainersTable tbody tr').forEach(row=>{
-    const ok=
-      (!order || (row.dataset.order||'').toLowerCase().includes(order)) &&
-      (!booking || (row.dataset.booking||'').toLowerCase().includes(booking)) &&
-      (!line || (row.dataset.line||'').toLowerCase().includes(line));
-    row.style.display=ok?'':'none';
-  });
+  const body=document.getElementById('orderContainersTable')?.tBodies[0];
+  if(!body)return;
+  document.getElementById('ocNoMatches')?.remove();
+  const view=document.querySelector('#ocViews [aria-pressed="true"]')?.dataset.viewFilter||'all';
+  const order=getVal('ocFilterOrder').toLowerCase();
+  const booking=getVal('ocFilterBooking').toLowerCase();
+  const line=getVal('ocFilterLine').toLowerCase();
+  const rows=[...body.querySelectorAll('tr[data-order]')];
+  let hasMatches=false;
+  for(const row of rows){
+    const {order:rowOrder,booking:rowBooking='',line:rowLine=''}=row.dataset;
+    const records=window.orderContainerRecords[rowOrder]||[];
+    const terminalPending=view==='terminal-pending';
+    const listed=terminalPending?records.filter(record=>record.number&&!record.terminalDeliveryDate):records;
+    const numbers=document.getElementById('ocNumbers-'+rowOrder);
+    if(numbers)numbers.textContent=listed.map(record=>record.number).filter(Boolean).join(' · ')||'—';
+    const bookingPending=!rowBooking.trim()||['-','—'].includes(rowBooking.trim())||row.classList.contains('aes-booking-pending');
+    const matchesView=view==='all'||(view==='booking-pending'&&bookingPending)||(terminalPending&&listed.length>0);
+    const matches=matchesView&&rowOrder.toLowerCase().includes(order)&&rowBooking.toLowerCase().includes(booking)&&rowLine.toLowerCase().includes(line);
+    row.hidden=!matches;
+    hasMatches=hasMatches||matches;
+  }
+  if(rows.length&&!hasMatches){
+    const row=body.insertRow(),message=row.insertCell();
+    row.id='ocNoMatches';
+    message.colSpan=document.getElementById('orderContainersTable').tHead.rows[0].cells.length;
+    message.className='sub';
+    message.textContent='Nenhuma ordem encontrada nesta visão com os filtros atuais.';
+  }
 }
 
 function clearOrderContainersFilters(){
-  ['ocFilterOrder','ocFilterBooking','ocFilterLine'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.value='';
-  });
-  document.querySelectorAll('#orderContainersTable tbody tr').forEach(row=>row.style.display='');
+  for(const id of ['ocFilterOrder','ocFilterBooking','ocFilterLine']){
+    const input=document.getElementById(id);
+    if(input)input.value='';
+  }
+  filterOrderContainers();
 }
-
-
 
 
 window.currentBrokerOrder='';
@@ -8333,6 +8416,7 @@ function bookingPortLines(value){
      row.classList.toggle('aes-booking-pending',pendingBookingOrders.has(order));
      row.classList.toggle('aes-booking-overdue',Boolean(pendingBookingOrders.get(order)?.overdue));
    });
+   window.filterOrderContainers?.();
  };
  window.refreshBookingRequestOrders=function(){
    const tb=document.querySelector('#bookingRequestOrdersTable tbody');if(!tb)return;
@@ -10498,6 +10582,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 })();
 </script>
 <style>
+#ocViews{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+#ocViews .btn{margin:0;padding:5px 9px;font-size:12px}
+#orderContainersTable tr[hidden]{display:none!important}
+#containerRecordsTable .oc-terminal-delivery{white-space:nowrap}
+#containerRecordsTable .oc-terminal-delivery input{width:auto;margin-right:4px}
 #orderContainersTable tbody td{padding-block:2px;line-height:1.15}
 #orderContainersTable tbody .badge{padding-block:1px;line-height:1.15}
 #orderContainersTable tbody .btn{min-height:22px;margin-block:0;padding-block:2px;line-height:1.15}
@@ -10934,6 +11023,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    for(const tr of $('orderContainersTable')?.tBodies[0]?.rows||[]){const order=tr.dataset.order;if(!order)continue;window.orderContainerRecords[order]=grouped[order]||[];
      const total=Number(tr.cells[6]?.textContent)||0;window.updateOrderContainerRow?.(order,total);
    }
+   window.filterOrderContainers?.();
  };
  function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();window.aesRefreshBookingAlerts?.()}
  async function refresh(){
@@ -11325,9 +11415,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   $('aesRemessaPtax').value=r.ptax||'';
   $('aesRemessaXML').value='';
   $('aesRemessaXMLNumber').value=r.xml?.number||'';$('aesRemessaXMLKey').value=r.xml?.key||'';$('aesRemessaXMLWeight').value=r.xml?.weightKg||'';
-  $('aesRemessaDocStatus').value=r.xml?.authorized?'XML autorizado anexado':r.xml?'XML anexado':'Draft';
   $('aesRemessaDownload').hidden=!r.xml?.path;
-  loadCFOP().then(()=>{$('aesRemessaCFOP').value=r.cfop||''}).catch(e=>msg('CFOP: '+e.message));
+  cfopResults.hidden = true;
+  setCFOP(r.cfop || '');
+  loadCFOP().catch(e=>msg('CFOP: '+e.message));
   window.aesRecalculateRemessa();
   $('aesRemessaModal').classList.add('open');
  }
@@ -11379,10 +11470,144 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  }
  window.aesPreviewRemessa=async()=>{const t=selectedTruck();if(!t)return;const w=window.open('','_blank');if(!w)return msg('Permita a janela para visualizar o PDF.');try{await loadRemessaUsers();const r=formData(),problem=validate(r);if(problem){w.close();return msg(problem)}showDraft('Nota de remessa com fim específico',r,t,unit(current.order),w)}catch(e){w.close();msg('PDF não gerado: '+e.message)}};
  window.aesPrepareExportInvoice=async()=>{const t=selectedTruck();if(!t)return;const w=window.open('','_blank');if(!w)return msg('Permita a janela para visualizar o PDF.');try{await loadRemessaUsers();const r=formData(),problem=validate(r);if(problem){w.close();return msg(problem)}showDraft('Dados para nota de exportação',r,t,unit(current.order),w)}catch(e){w.close();msg('PDF não gerado: '+e.message)}};
- async function loadCFOP(){const {data,error}=await client().from('aes_cfop_codes').select('code,description,active').order('code');if(error)throw error;cfopCodes=(data||[]).filter(c=>c.active);const select=$('aesRemessaCFOP'),old=select.value;select.replaceChildren(new Option('Selecione um CFOP cadastrado',''),...cfopCodes.map(c=>new Option(c.code+' · '+c.description,c.code)));select.value=old;renderCFOP()}
- function renderCFOP(){$('aesCFOPList').replaceChildren(...cfopCodes.map(c=>{const div=document.createElement('div');div.textContent=c.code+' · '+c.description;return div}))}
- window.aesOpenCFOP=()=>{$('aesCFOPModal').classList.add('open');loadCFOP().catch(e=>msg('CFOP: '+e.message))};window.aesCloseCFOP=()=>{$('aesCFOPModal').classList.remove('open')};
- window.aesSaveCFOP=async()=>{const code=$('aesCFOPCode').value.trim(),description=$('aesCFOPDescription').value.trim();if(!/^\d{4}$/.test(code)||!description)return msg('Informe o CFOP de quatro dígitos e sua descrição.');const button=$('aesCFOPSave');button.disabled=true;try{const {data:{user}}=await client().auth.getUser();if(!user)throw Error('Faça login.');const {error}=await client().from('aes_cfop_codes').insert({code,description,created_by:user.id});if(error)throw error;await loadCFOP();$('aesRemessaCFOP').value=code;$('aesCFOPCode').value='';$('aesCFOPDescription').value='';window.aesCloseCFOP();msg('CFOP cadastrado.')}catch(e){msg('CFOP não salvo: '+e.message)}finally{button.disabled=false}};
+ const defaultCFOPs = [
+  {code:'5501', description:'Remessa de produção do estabelecimento, com fim específico de exportação', active:true},
+  {code:'5502', description:'Remessa de mercadoria adquirida ou recebida de terceiros, com fim específico de exportação', active:true},
+  {code:'6501', description:'Remessa de produção do estabelecimento, com fim específico de exportação', active:true},
+  {code:'6502', description:'Remessa de mercadoria adquirida ou recebida de terceiros, com fim específico de exportação', active:true}
+ ];
+ let savedCFOPs = [], cfopLoadVersion = 0;
+ cfopCodes = defaultCFOPs;
+
+ const cfopSearch = $('aesRemessaCFOPSearch'), cfopResults = $('aesRemessaCFOPResults');
+ const cfopLabel = c => c.code+' · '+c.description;
+ const cfopSearchKey = value => value.normalize('NFD').replace(/[\u0300-\u036f]|\.(?=\d)/g,'').toLowerCase().trim();
+
+ function setCFOP(code) {
+  $('aesRemessaCFOP').value = code;
+  const entry = cfopCodes.find(c => c.code === code);
+  cfopSearch.value = entry ? cfopLabel(entry) : code;
+ }
+
+ function renderCFOPOptions() {
+  const options = $('aesRemessaCFOPOptions');
+  const query = $('aesRemessaCFOP').value ? '' : cfopSearchKey(cfopSearch.value);
+  const matches = cfopCodes.filter(c => cfopSearchKey(cfopLabel(c)).includes(query));
+  options.replaceChildren(...matches.map(c => {
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.className = 'btn aes-cfop-option';
+   button.textContent = cfopLabel(c);
+   button.addEventListener('click', () => {
+    setCFOP(c.code);
+    cfopSearch.focus();
+    cfopResults.hidden = true;
+   });
+   return button;
+  }));
+  if (!matches.length) {
+   const empty = document.createElement('small');
+   empty.textContent = 'Nenhum CFOP encontrado.';
+   options.append(empty);
+  }
+ }
+
+ function updateCFOPs(records) {
+  savedCFOPs = records;
+  const byCode = new Map(defaultCFOPs.map(c => [c.code, c]));
+  for (const record of records) byCode.set(record.code, record);
+  cfopCodes = [...byCode.values()].filter(c => c.active).sort((a,b) => a.code.localeCompare(b.code));
+  const selected = $('aesRemessaCFOP').value;
+  if (selected) setCFOP(selected);
+  if (!cfopResults.hidden) renderCFOPOptions();
+ }
+
+ async function loadCFOP() {
+  const version = ++cfopLoadVersion;
+  const {data,error} = await client().from('aes_cfop_codes').select('code,description,active').order('code');
+  if (version !== cfopLoadVersion) return;
+  if (error) throw error;
+  updateCFOPs(data || []);
+ }
+
+ function showCFOPOptions() {
+  renderCFOPOptions();
+  cfopResults.hidden = false;
+ }
+
+ cfopSearch.addEventListener('focus', () => {
+  if ($('aesRemessaCFOP').value) cfopSearch.select();
+  showCFOPOptions();
+ });
+ cfopSearch.addEventListener('click', () => {
+  if (cfopResults.hidden) showCFOPOptions();
+ });
+ cfopSearch.addEventListener('input', () => {
+  $('aesRemessaCFOP').value = '';
+  showCFOPOptions();
+ });
+ $('aesRemessaCFOPPicker').addEventListener('focusout', event => {
+  if (!event.currentTarget.contains(event.relatedTarget)) cfopResults.hidden = true;
+ });
+ $('aesRemessaCFOPPicker').addEventListener('keydown', event => {
+  if (cfopResults.hidden) return;
+  if (event.key === 'Escape') {
+   event.preventDefault();
+   event.stopPropagation();
+   cfopSearch.focus();
+   cfopResults.hidden = true;
+  } else if (event.target === cfopSearch && event.key === 'ArrowDown') {
+   event.preventDefault();
+   ($('aesRemessaCFOPOptions').querySelector('button') || $('aesRemessaCFOPAdd')).focus();
+  }
+ });
+ $('aesRemessaCFOPAdd').addEventListener('click', () => {
+  const code = $('aesRemessaCFOP').value ? '' : cfopSearchKey(cfopSearch.value);
+  $('aesCFOPCode').value = /^\d{4}$/.test(code) ? code : '';
+  $('aesCFOPDescription').value = '';
+  $('aesCFOPError').textContent = '';
+  $('aesCFOPModal').classList.add('open');
+  $($('aesCFOPCode').value ? 'aesCFOPDescription' : 'aesCFOPCode').focus();
+  cfopResults.hidden = true;
+ });
+ window.aesCloseCFOP = () => {
+  $('aesCFOPModal').classList.remove('open');
+  if (current) cfopSearch.focus();
+  cfopResults.hidden = true;
+ };
+ window.aesSaveCFOP = async () => {
+  const code = $('aesCFOPCode').value.trim(), description = $('aesCFOPDescription').value.trim();
+  const feedback = $('aesCFOPError');
+  feedback.textContent = '';
+  if (!/^\d{4}$/.test(code) || !description) {
+   feedback.textContent = 'Informe o CFOP de quatro dígitos e sua descrição.';
+   return;
+  }
+  if (defaultCFOPs.some(c => c.code === code) || savedCFOPs.some(c => c.code === code)) {
+   feedback.textContent = 'Este CFOP já está cadastrado.';
+   return;
+  }
+  const button = $('aesCFOPSave'), remessa = current;
+  button.disabled = true;
+  try {
+   const {data:{user},error:authError} = await client().auth.getUser();
+   if (authError) throw authError;
+   if (!user) throw Error('Faça login.');
+   const {error} = await client().from('aes_cfop_codes').insert({code,description,created_by:user.id});
+   if (error) throw error;
+   ++cfopLoadVersion;
+   updateCFOPs([...savedCFOPs.filter(c => c.code !== code), {code,description,active:true}]);
+   if (current === remessa && $('aesCFOPModal').classList.contains('open')) {
+    setCFOP(code);
+    window.aesCloseCFOP();
+   }
+   msg('CFOP cadastrado.');
+  } catch (error) {
+   feedback.textContent = error.code === '23505' ? 'Este CFOP já está cadastrado.' : 'CFOP não salvo: '+error.message;
+  } finally {
+   button.disabled = false;
+  }
+ };
  window.aesUploadRemessaXML=async(order=current?.order,id=current?.id,chosenFile)=>{
   const truck=(window.truckRecordsByContract[order]||[]).find(t=>t.id===id),file=chosenFile||$('aesRemessaXML').files[0];if(!truck)return msg('Caminhão não encontrado.');
   if(!file||!file.name.toLowerCase().endsWith('.xml')||file.size>5*1024*1024)return msg('Selecione um arquivo XML de até 5 MB.');
@@ -11406,7 +11631,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const path=user.id+'/'+truck.id+'/'+crypto.randomUUID()+'.xml';const {error:uploadError}=await client().storage.from('aes-nfe-xml').upload(path,file,{contentType:'application/xml',upsert:false});if(uploadError)throw uploadError;uploadedPath=path;
     const xml={number,series,key,weightKg,path,fileName:file.name,authorized,attachedAt:new Date().toISOString()};const updated={...truck,remessa:{...truck.remessa,number,series,invoiceNumber:number,accessKey:key,xmlWeightKg:weightKg,xml}};
     await persist(order,updated);Object.assign(truck,updated);uploadedPath='';
-    if(current?.order===order&&current?.id===id){$('aesRemessaXMLNumber').value=number;$('aesRemessaXMLKey').value=key;$('aesRemessaXMLWeight').value=weightKg||'';$('aesRemessaDocStatus').value=authorized?'XML autorizado anexado':'XML anexado (autorização não verificada)';$('aesRemessaDownload').hidden=false}
+    if(current?.order===order&&current?.id===id){$('aesRemessaXMLNumber').value=number;$('aesRemessaXMLKey').value=key;$('aesRemessaXMLWeight').value=weightKg||'';$('aesRemessaDownload').hidden=false}
     render();msg('XML salvo: NF-e '+number+' · chave '+key+(weightKg?' · '+weightKg.toLocaleString('pt-BR')+' kg':' · peso não informado em kg no XML')+'.');
   }catch(e){if(uploadedPath)await client().storage.from('aes-nfe-xml').remove([uploadedPath]);msg('XML não salvo: '+e.message)}finally{if(button)button.disabled=false}
  };
@@ -11611,6 +11836,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #aesLoadingRemessas>.toolbar :is(input,select),#aesRemessaModal :is(input,select):not([type=hidden]){padding:3px 5px!important;min-height:28px!important;height:28px!important;font-size:11px!important;line-height:1.2}
 #aesLoadingRemessas>.pagehead .btn,#aesLoadingRemessas>.toolbar .btn,#aesRemessaModal .btn{min-height:26px!important;padding:3px 6px!important;font-size:11px!important;line-height:1.2}
 #aesRemessaModal textarea{padding:4px 5px;min-height:38px;font-size:11px;resize:vertical}
+#aesCFOPModal{z-index:10011}
+#aesCFOPError:empty{display:none}
+#aesCFOPError{color:#a11b26}
+#aesRemessaCFOPResults{margin-top:2px;padding:3px;border:1px solid #dbe5ee;border-radius:5px;background:#fff}
+#aesRemessaCFOPOptions{display:grid;gap:2px;max-height:132px;overflow:auto}
+#aesRemessaCFOPOptions .aes-cfop-option{text-align:left;white-space:normal;justify-content:flex-start;font-weight:500}
+#aesRemessaCFOPAdd{width:100%;margin-top:3px;color:#235b87}
 </style>
 <style>
 .aes-export-edit-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#e9f2ff;border:1px solid #bdd4ef;border-radius:9px;padding:11px 14px;color:#173f69}.aes-export-edit-banner[hidden]{display:none}.aes-export-edit-banner button{margin-left:auto}.aes-export-balance{display:block;color:#b3262d;font-size:12px;margin:6px 0;font-weight:800}.aes-export-form{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,1.5fr);gap:14px;margin:20px 0}.aes-export-form label{display:block;font-weight:700;margin-bottom:6px}.aes-export-form select{width:100%}.aes-export-panels{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(400px,1.6fr);gap:16px}.aes-export-panels section{border:1px solid #dbe5ee;border-radius:10px;padding:16px}.aes-export-panels h3{font-size:15px;margin:0 0 12px}.aes-export-checklist{max-height:370px;overflow:auto}.aes-export-container{display:flex;align-items:center;gap:10px;border-bottom:1px solid #edf2f6;padding:9px 0}.aes-export-remessa{padding:12px 0;border-bottom:1px solid #e4ebf2}.aes-export-remessa strong,.aes-export-remessa small{display:block}.aes-export-remessa small{color:#60778e;margin:4px 0 8px}.aes-export-quantity{display:flex;align-items:center;gap:9px;margin:6px 0}.aes-export-quantity label{flex:1;font-size:12px}.aes-export-quantity input{width:130px}.aes-export-attach{display:inline-block;margin:4px;padding:7px;border:1px solid #b7cadb;border-radius:5px;color:#174c77;font-size:11px;cursor:pointer}.aes-export-attach input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.aes-export-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}@media(max-width:850px){.aes-export-form,.aes-export-panels{grid-template-columns:1fr}}
@@ -11641,7 +11873,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  const rate=()=>{const raw=String($('aesExportPtax').value||'').trim().replace(/\s/g,'');return Number(raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw)};
  window.aesExportRecalculate=()=>{const c=contractByOrder.get(order())||{},base=Number(c.unit_price)||0,currency=c.currency||'USD',fx=currency==='BRL'?1:rate(),unit=base/1000,brl=base&&Number.isFinite(fx)&&fx>0?unit*fx:0,selected=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((a,x)=>a+(Number(x.value)||0),0);$('aesExportUnitForeign').value=base?currency+' '+unit.toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'';$('aesExportUnitBRL').value=brl?'R$ '+brl.toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'';$('aesExportTotalBRL').value=brl?'R$ '+(selected*brl).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):''};
  window.aesExportOrderChanged=()=>{const c=contractByOrder.get(order())||{};$('aesExportPtaxDate').value=todayCuiaba();$('aesExportPtax').value=c.currency==='BRL'?'1':'';$('aesExportPtax').disabled=c.currency==='BRL';showContainers();showRemessas();summary()};window.aesExportModeChanged=()=>{showRemessas();summary()};
- window.aesLoadRegisteredContainers=async selectedOrder=>{if(!db())return;const {data,error}=await db().from('aes_export_containers').select('number,payload').eq('order_number',selectedOrder);if(error)return notice('Contêineres não carregados: '+error.message);window.orderContainerRecords[selectedOrder]=(data||[]).map(c=>({...c.payload,number:c.number}));if(window.currentContainerOrder===selectedOrder){window.renderContainerRecords?.(selectedOrder);window.updateOrderContainerRow?.(selectedOrder,window.currentContainerTotal)}};
+ window.aesLoadRegisteredContainers=async selectedOrder=>{if(!db())return;const {data,error}=await db().from('aes_export_containers').select('number,payload').eq('order_number',selectedOrder);if(error)return notice('Contêineres não carregados: '+error.message);window.orderContainerRecords[selectedOrder]=(data||[]).map(c=>({...c.payload,number:c.number}));if(window.currentContainerOrder===selectedOrder){window.renderContainerRecords?.(selectedOrder);window.updateOrderContainerRow?.(selectedOrder,window.currentContainerTotal);window.filterOrderContainers?.()}};
  window.aesCreateExportInvoices=async()=>{const selected=selectedContainers(),mode=$('aesExportMode').value,inputs=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')],button=$('aesExportCreate');if(!order()||!selected.length)return notice('Selecione uma Order e ao menos um contêiner cadastrado.');const ptaxDate=$('aesExportPtaxDate').value,ptax=(contractByOrder.get(order())?.currency==='BRL'?1:rate());if(!ptaxDate||!Number.isFinite(ptax)||ptax<=0)return notice('Informe a data e a PTAX positiva para calcular o preço do produto em reais.');const perTruck=new Map(),groups=new Map(selected.map(c=>[c,[]]));if(mode==='single')groups.set('total',[]);
   for(const input of inputs){const q=Number(input.value||0);if(!Number.isFinite(q)||q<0||Math.round(q*1000)!==q*1000)return notice('Informe quantidades válidas em kg com até três casas decimais.');if(!q)continue;perTruck.set(input.dataset.truck,(perTruck.get(input.dataset.truck)||0)+q);groups.get(input.dataset.container)?.push({truck_id:input.dataset.truck,quantity_kg:q})}
   for(const [id,q] of perTruck){const t=trucks.find(r=>r.id===id);if(!t||q>kg(t)-used(id)+(editingDraft?allocations.filter(a=>a.invoice_id===editingDraft.id&&a.truck_id===id).reduce((n,a)=>n+Number(a.quantity_kg),0):0)+0.00001)return notice('Quantidade acima do saldo disponível da remessa NF-e '+(t?nf(t):id)+'.')}
