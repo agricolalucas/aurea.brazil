@@ -996,7 +996,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
     <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Trade</th><th>Data</th><th>Fornecedor → Comprador</th><th>Produto / Quantidade</th><th>Compra</th><th>Venda</th><th>Margem bruta</th><th>Status</th><th>Previsão de embarque</th><th class="trade-container-count" title="Quantidade de contêineres">Qtd. cont.</th><th>Ação</th></tr></thead><tbody id="aesTraderRows"><tr><td colspan="11">Carregando…</td></tr></tbody></table></div>
     <div id="trSideList" class="tablewrap" hidden>
-      <table><thead><tr><th>Trade</th><th>Data</th><th id="trSideExporterHead" hidden>Exportador</th><th id="trSidePartyHead">Fornecedor / Exportador</th><th>Produto</th><th>Porto de origem</th><th>Porto de destino</th><th>Quantidade</th><th>Preço unitário</th><th id="trSideTotalHead">Total da compra</th><th>Adiantamento</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="trSideRows"></tbody></table>
+      <table><thead><tr><th>Trade</th><th>Data</th><th>Exportador</th><th id="trSideBuyerHead" hidden>Comprador / Importador</th><th>Produto</th><th>Porto de origem</th><th>Porto de destino</th><th>Quantidade</th><th>Preço unitário</th><th id="trSideTotalHead">Total da compra</th><th>Adiantamento</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="trSideRows"></tbody></table>
     </div>
     <style>
       #trShipmentsPane th, #trShipmentsPane td { padding: 3px 6px; vertical-align: middle; line-height: 1.2; }
@@ -12124,8 +12124,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   body.replaceChildren();
   const records=deals.filter(deal=>!isBroker(deal)),visible=records.filter(tradeMatchesFilters);
   const purchase=side==='purchase';
-  $('trSideExporterHead').hidden=purchase;
-  $('trSidePartyHead').textContent=purchase?'Fornecedor / Exportador':'Comprador / Importador';
+  $('trSideBuyerHead').hidden=purchase;
   $('trSideTotalHead').textContent=purchase?'Total da compra':'Total da venda';
   $('trFilterCount').textContent=visible.length+' de '+records.length+(purchase?' compras':' vendas');
   for(const deal of visible){
@@ -12197,7 +12196,7 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
   const side=activeTradeSide();
   const records=deals.filter(d=>isBroker(d)===(listMode==='broker')).filter(tradeMatchesFilters);
   if(!records.length)return alert('Nenhuma operação para exportar.');
-  const brokerList=listMode==='broker',headers=side?['Trade','Data',...(side==='purchase'?['Fornecedor / Exportador']:['Exportador','Comprador / Importador']),'Produto','Porto de origem','Porto de destino','Quantidade','Unidade','Moeda','Preço unitário','Total','Adiantamento (%)','Adiantamento','Situação']:brokerList?['Trade','Data','Exportador','Importador','Produto','Quantidade','Unidade','Moeda','Preço unitário','Venda','Status']:['Trade','Data','Fornecedor','Comprador','Produto compra','Quantidade compra','Unidade compra','Produto venda','Quantidade venda','Unidade venda','Moeda','Preço unitário compra','Preço unitário venda','Compra','Venda','Margem bruta','Status'],totals={};
+  const brokerList=listMode==='broker',headers=side?['Trade','Data','Exportador',...(side==='sale'?['Comprador / Importador']:[]),'Produto','Porto de origem','Porto de destino','Quantidade','Unidade','Moeda','Preço unitário','Total','Adiantamento (%)','Adiantamento','Situação']:brokerList?['Trade','Data','Exportador','Importador','Produto','Quantidade','Unidade','Moeda','Preço unitário','Venda','Status']:['Trade','Data','Fornecedor','Comprador','Produto compra','Quantidade compra','Unidade compra','Produto venda','Quantidade venda','Unidade venda','Moeda','Preço unitário compra','Preço unitário venda','Compra','Venda','Margem bruta','Status'],totals={};
   const rows=records.map(d=>{
    if(side){
     const data=tradeSideData(d,side);
