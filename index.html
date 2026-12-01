@@ -12131,10 +12131,17 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    const data=tradeSideData(deal,side),row=body.insertRow();
    const quantity=data.quantity===null?'—':[data.quantity.toLocaleString('pt-BR',{maximumFractionDigits:3}),data.unit].filter(Boolean).join(' ');
    const amount=value=>value===null?'—':money(value,data.currency);
-   const parties=purchase?[data.exporter]:[data.exporter,data.buyer];
+   for(const value of [data.number,data.date,data.exporter])row.insertCell().textContent=value||'—';
+   if(!purchase){
+    const importer=row.insertCell();
+    const name=data.buyer||'—';
+    const words=name.trim().split(/\s+/);
+    importer.className='trade-side-importer';
+    importer.textContent=[words.slice(0,3).join(' '),words.slice(3).join(' ')].filter(Boolean).join('\n');
+   }
    const percent=data.advancePercent===null?'':data.advancePercent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
    const advance=data.advance===null?(percent||'—'):amount(data.advance)+' ('+percent+')';
-   for(const value of [data.number,data.date,...parties,data.product,data.origin,data.destination,quantity,amount(data.unitPrice),amount(data.total),advance,data.status]){
+   for(const value of [data.product,data.origin,data.destination,quantity,amount(data.unitPrice),amount(data.total),advance,data.status]){
     row.insertCell().textContent=value||'—';
    }
    const button=document.createElement('button');
@@ -13142,11 +13149,16 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #aesTraderList #trExportToolbar{display:grid;grid-template-columns:repeat(3,max-content);align-items:end;margin:0!important;gap:3px 5px!important}
 #aesTraderList #trExportToolbar .btn{min-height:27px!important;padding:3px 7px!important;font-size:10px!important;margin:0!important;white-space:nowrap}
 #aesTraderList #trExportToolbar #trFilterCount{grid-column:1/-1;margin:0!important;font-size:11px;line-height:1.1!important}
-#trSideList th,#trSideList td{vertical-align:middle}
+#trSideList table{min-width:0}
+#aesTraderList #trSideList :is(th,td){padding:2px 3px!important;line-height:1.12!important;vertical-align:middle}
 #trSideList th[hidden]{display:none}
-#trSideList :is(th,td):nth-last-child(n+3):nth-last-child(-n+6){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#trSideList th:is(:nth-child(1),:nth-child(2),:nth-last-child(-n+6)){width:1%}
+#trSideList :is(th,td):nth-last-child(n+3):nth-last-child(-n+6){text-align:right;font-variant-numeric:tabular-nums}
+#trSideList td:is(:nth-child(1),:nth-child(2),:nth-last-child(n+3):nth-last-child(-n+6)){white-space:nowrap}
 #trSideList td:nth-last-child(3){font-weight:700;color:#78471d}
 #trSideList td{overflow-wrap:anywhere}
+#trSideList .trade-side-importer{white-space:pre}
+#trSideList td .btn{min-height:21px;margin:0;padding:2px 5px;line-height:1.1}
 @media(max-width:1100px){
   #aesTraderList #trOperationFilters{grid-template-columns:repeat(5,minmax(0,1fr))}
   #aesTraderList #trOperationFilters.aes-trade-side-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
