@@ -996,7 +996,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
     <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Trade</th><th>Data</th><th>Fornecedor → Comprador</th><th>Produto / Quantidade</th><th>Compra</th><th>Venda</th><th>Margem bruta</th><th>Status</th><th>Previsão de embarque</th><th class="trade-container-count" title="Quantidade de contêineres">Qtd. cont.</th><th>Ação</th></tr></thead><tbody id="aesTraderRows"><tr><td colspan="11">Carregando…</td></tr></tbody></table></div>
     <div id="trSideList" class="tablewrap" hidden>
-      <table><thead><tr><th>Trade</th><th>Data</th><th id="trSidePartyHead">Fornecedor</th><th>Produto</th><th>Quantidade</th><th>Preço unitário</th><th id="trSideTotalHead">Total da compra</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="trSideRows"></tbody></table>
+      <table><thead><tr><th>Trade</th><th>Data</th><th id="trSideExporterHead" hidden>Exportador</th><th id="trSidePartyHead">Fornecedor / Exportador</th><th>Produto</th><th>Porto de origem</th><th>Porto de destino</th><th>Quantidade</th><th>Preço unitário</th><th id="trSideTotalHead">Total da compra</th><th>Adiantamento</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="trSideRows"></tbody></table>
     </div>
     <style>
       #trShipmentsPane th, #trShipmentsPane td { padding: 3px 6px; vertical-align: middle; line-height: 1.2; }
@@ -11930,17 +11930,21 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   else if(reconciliation.matched>0)status='partial';
   return {status,balance:Math.max(0,total-received)/100,currency};
  }
+ function tradeAdvancePercent(model,...terms){
+  const stored=String(model.advance_percent??'').trim();
+  const value=stored||terms.map(term=>{
+   const text=String(term??'');
+   return text.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:in\s+|de\s+)?(?:advance|adv|adiantamento)\b/i)?.[1]||
+    text.match(/\b(?:advance(?:\s+payment)?|adv|adiantamento)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%/i)?.[1];
+  }).find(Boolean);
+  const percent=Number(value?.replace(',','.'));
+  return percent>0&&percent<=100?percent:null;
+ }
  function renderImportAdvance(cell,deal,reconciliation){
   if(['cancelled','finalized'].includes(operationStatus(deal)))return;
-  const sale=deal.sale_flow||{},commercial=sale.commercial||{},model=sale.model||{};
-  const terms=String(deal.sale_terms||'');
-  const storedPercent=String(model.advance_percent??'').trim();
-  const legacyPercent=storedPercent===''?(
-   terms.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:in\s+|de\s+)?(?:advance|adv|adiantamento)\b/i)?.[1]||
-   terms.match(/\b(?:advance(?:\s+payment)?|adv|adiantamento)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%/i)?.[1]
-  ):'';
-  const percent=Number((storedPercent||legacyPercent||'').replace(',','.'));
-  if(!(percent>0&&percent<=100))return;
+  const sale=deal.sale_flow||{},commercial=sale.commercial||{};
+  const percent=tradeAdvancePercent(sale.model||{},deal.sale_terms);
+  if(percent===null)return;
   const amounts=tradeAmounts(commercial.quantity??deal.quantity,commercial.unit_price??deal.sale_unit_price,{advance_percent:percent});
   const expected=Math.round(amounts.advance*100);
   if(!(expected>0))return;
@@ -12090,18 +12094,27 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   return listMode==='purchase'||listMode==='sale'?listMode:null;
  }
  function tradeSideData(deal,side){
-  const purchase=side==='purchase',commercial=deal[side+'_flow']?.commercial||{};
+  const purchase=side==='purchase',flow=deal[side+'_flow']||{},otherFlow=deal[purchase?'sale_flow':'purchase_flow']||{};
+  const commercial=flow.commercial||{},model=flow.model||{};
   const quantity=commercial.quantity??deal.quantity,unitPrice=commercial.unit_price??deal[side+'_unit_price'];
+  const advancePercent=tradeAdvancePercent(model,commercial.payment_terms,deal[side+'_terms']);
+  const amounts=tradeAmounts(quantity,unitPrice,{advance_percent:advancePercent});
+  const port=key=>model[key]||flow.si?.[key]||otherFlow.si?.[key]||otherFlow.model?.[key]||'';
   const status=operationStatus(deal);
   return {
    number:deal.trade_number||'',
    date:localDate(deal.trade_date),
-   party:name(purchase?tradeSupplierId(deal):tradeBuyerId(deal)),
+   exporter:name(purchase?tradeSupplierId(deal):(flow.parties?.exporter||deal.trader_company_id)),
+   buyer:purchase?'':name(tradeBuyerId(deal)),
    product:commercial.product||deal.product||'',
+   origin:port('pol'),
+   destination:port('pod'),
    quantity:quantity==null||quantity===''?null:Number(quantity),
    unit:commercial.unit||deal.unit||'',
    unitPrice:unitPrice==null||unitPrice===''?null:Number(unitPrice),
-   total:tradeAmounts(quantity,unitPrice,{}).total,
+   total:amounts.total,
+   advance:advancePercent===null?null:amounts.advance,
+   advancePercent,
    currency:deal.currency||'USD',
    status:{draft:'Minuta',confirmed:'Confirmado',cancelled:'Cancelado',finalized:'Finalizado'}[status]||status||''
   };
@@ -12111,6 +12124,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   body.replaceChildren();
   const records=deals.filter(deal=>!isBroker(deal)),visible=records.filter(tradeMatchesFilters);
   const purchase=side==='purchase';
+  $('trSideExporterHead').hidden=purchase;
   $('trSidePartyHead').textContent=purchase?'Fornecedor / Exportador':'Comprador / Importador';
   $('trSideTotalHead').textContent=purchase?'Total da compra':'Total da venda';
   $('trFilterCount').textContent=visible.length+' de '+records.length+(purchase?' compras':' vendas');
@@ -12118,7 +12132,10 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
    const data=tradeSideData(deal,side),row=body.insertRow();
    const quantity=data.quantity===null?'—':[data.quantity.toLocaleString('pt-BR',{maximumFractionDigits:3}),data.unit].filter(Boolean).join(' ');
    const amount=value=>value===null?'—':money(value,data.currency);
-   for(const value of [data.number,data.date,data.party,data.product,quantity,amount(data.unitPrice),amount(data.total),data.status]){
+   const parties=purchase?[data.exporter]:[data.exporter,data.buyer];
+   const percent=data.advancePercent===null?'':data.advancePercent.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+   const advance=data.advance===null?(percent||'—'):amount(data.advance)+' ('+percent+')';
+   for(const value of [data.number,data.date,...parties,data.product,data.origin,data.destination,quantity,amount(data.unitPrice),amount(data.total),advance,data.status]){
     row.insertCell().textContent=value||'—';
    }
    const button=document.createElement('button');
@@ -12130,7 +12147,7 @@ const partyKeys=[['exporter','Exportador'],['on_behalf','ON BEHALF OF / SELLER']
   }
   if(!visible.length){
    const cell=body.insertRow().insertCell();
-   cell.colSpan=9;
+   cell.colSpan=purchase?12:13;
    cell.textContent=purchase?'Nenhuma compra para os filtros selecionados.':'Nenhuma venda para os filtros selecionados.';
   }
  }
@@ -12180,17 +12197,23 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
   const side=activeTradeSide();
   const records=deals.filter(d=>isBroker(d)===(listMode==='broker')).filter(tradeMatchesFilters);
   if(!records.length)return alert('Nenhuma operação para exportar.');
-  const brokerList=listMode==='broker',headers=side?['Trade','Data',side==='purchase'?'Fornecedor':'Comprador','Produto','Quantidade','Unidade','Moeda','Preço unitário','Total','Situação']:brokerList?['Trade','Data','Exportador','Importador','Produto','Quantidade','Unidade','Moeda','Preço unitário','Venda','Status']:['Trade','Data','Fornecedor','Comprador','Produto compra','Quantidade compra','Unidade compra','Produto venda','Quantidade venda','Unidade venda','Moeda','Preço unitário compra','Preço unitário venda','Compra','Venda','Margem bruta','Status'],totals={};
+  const brokerList=listMode==='broker',headers=side?['Trade','Data',...(side==='purchase'?['Fornecedor / Exportador']:['Exportador','Comprador / Importador']),'Produto','Porto de origem','Porto de destino','Quantidade','Unidade','Moeda','Preço unitário','Total','Adiantamento (%)','Adiantamento','Situação']:brokerList?['Trade','Data','Exportador','Importador','Produto','Quantidade','Unidade','Moeda','Preço unitário','Venda','Status']:['Trade','Data','Fornecedor','Comprador','Produto compra','Quantidade compra','Unidade compra','Produto venda','Quantidade venda','Unidade venda','Moeda','Preço unitário compra','Preço unitário venda','Compra','Venda','Margem bruta','Status'],totals={};
   const rows=records.map(d=>{
    if(side){
     const data=tradeSideData(d,side);
-    if(data.total!==null)totals[data.currency]=(totals[data.currency]||0)+data.total;
-    return [data.number,data.date,data.party,data.product,data.quantity??'',data.unit,data.currency,data.unitPrice??'',data.total??'',data.status];
+    const currencyTotals=totals[data.currency]||={total:0,advance:0,hasAdvance:false};
+    if(data.total!==null)currencyTotals.total+=data.total;
+    if(data.advance!==null){
+     currencyTotals.advance+=Math.round(data.advance*100);
+     currencyTotals.hasAdvance=true;
+    }
+    const parties=side==='purchase'?[data.exporter]:[data.exporter,data.buyer];
+    return [data.number,data.date,...parties,data.product,data.origin,data.destination,data.quantity??'',data.unit,data.currency,data.unitPrice??'',data.total??'',data.advancePercent??'',data.advance??'',data.status];
    }
    const pc=d.purchase_flow?.commercial||{},sc=d.sale_flow?.commercial||{},pq=Number(pc.quantity??d.quantity)||0,sq=Number(sc.quantity??d.quantity)||0,pp=Number(pc.unit_price??d.purchase_unit_price)||0,sp=Number(sc.unit_price??d.sale_unit_price)||0,buy=pq*pp,sale=sq*sp,cur=d.currency||'USD',status={draft:'Draft',confirmed:'Confirmado',cancelled:'Cancelado',finalized:'Finalizado'}[operationStatus(d)]||operationStatus(d)||'',t=totals[cur]||(totals[cur]={buy:0,sale:0,margin:0});t.buy+=buy;t.sale+=sale;t.margin+=sale-buy;
    return brokerList?[d.trade_number,localDate(d.trade_date),name(d.sale_flow?.parties?.exporter||d.trader_company_id),name(d.sale_flow?.parties?.importer||d.buyer_id),sc.product||d.product,sq,sc.unit||d.unit,cur,sp,sale,status]:[d.trade_number,localDate(d.trade_date),name(tradeSupplierId(d)),name(tradeBuyerId(d)),pc.product||d.product,pq,pc.unit||d.unit,sc.product||d.product,sq,sc.unit||d.unit,cur,pp,sp,buy,sale,sale-buy,status];
   });
-  const totalRows=Object.entries(totals).map(([cur,t])=>{const row=Array(headers.length).fill('');row[0]='TOTAL';if(side){row[6]=cur;row[8]=t;}else{row[brokerList?7:10]=cur;if(brokerList)row[9]=t.sale;else{row[13]=t.buy;row[14]=t.sale;row[15]=t.margin}}return row}),title=side==='purchase'?'Compras':side==='sale'?'Vendas':brokerList?'Operações de Corretor':'Compra e revenda',data=[...rows,...totalRows];
+  const totalRows=Object.entries(totals).map(([cur,t])=>{const row=Array(headers.length).fill('');row[0]='TOTAL';if(side){row[headers.indexOf('Moeda')]=cur;row[headers.indexOf('Total')]=t.total;if(t.hasAdvance)row[headers.indexOf('Adiantamento')]=t.advance/100;}else{row[brokerList?7:10]=cur;if(brokerList)row[9]=t.sale;else{row[13]=t.buy;row[14]=t.sale;row[15]=t.margin}}return row}),title=side==='purchase'?'Compras':side==='sale'?'Vendas':brokerList?'Operações de Corretor':'Compra e revenda',data=[...rows,...totalRows];
   if(format==='excel'){
    const x=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c])),cell=(v,h=false)=>'<Cell ss:StyleID="'+(h?'Header':typeof v==='number'?'Number':'Text')+'"><Data ss:Type="'+(typeof v==='number'?'Number':'String')+'">'+x(v)+'</Data></Cell>';
    const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#203E58" ss:Pattern="Solid"/><Alignment ss:WrapText="1"/></Style><Style ss:ID="Text"><Alignment ss:WrapText="1"/></Style><Style ss:ID="Number"><NumberFormat ss:Format="#,##0.00"/></Style></Styles><Worksheet ss:Name="Operações"><Table>'+headers.map(()=>'<Column ss:Width="125"/>').join('')+'<Row>'+headers.map(v=>cell(v,true)).join('')+'</Row>'+data.map(r=>'<Row>'+r.map(v=>cell(v)).join('')+'</Row>').join('')+'</Table></Worksheet></Workbook>';
@@ -13097,10 +13120,21 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <style id="traderDenseListings">
 #trOperationFilters[hidden],#trExportToolbar[hidden],#trAllDocumentsPane[hidden],#trAllDocumentsPane [hidden]{display:none!important}
 #aesTraderList .aes-trade-tabs{flex-wrap:wrap}
-#aesTraderList .aes-commercial-subtabs{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 7px}
+#aesTraderList .aes-commercial-subtabs{
+  display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;margin:5px 0 6px;
+  border:1px solid #d8e4f0;border-radius:10px;background:#edf3fa
+}
 #aesTraderList .aes-commercial-subtabs[hidden]{display:none}
-#aesTraderList .aes-commercial-subtabs .btn{min-height:25px;padding:3px 10px;font-size:11px}
-#aesTraderList .aes-commercial-subtabs .btn[aria-pressed="true"]{background:#e4effb;border-color:#92b8e1;color:#174777;font-weight:750}
+#aesTraderList .aes-commercial-subtabs .btn{
+  min-width:76px;min-height:28px;margin:0;padding:4px 13px;
+  border:1px solid transparent;border-radius:7px;background:transparent;
+  color:#34546f;font-size:12px;font-weight:700
+}
+#aesTraderList .aes-commercial-subtabs .btn:hover{background:#dae9f8}
+#aesTraderList .aes-commercial-subtabs .btn[aria-pressed="true"]{
+  background:#185da5;border-color:#164d83;color:#fff
+}
+#aesTraderList .aes-commercial-subtabs .btn:focus-visible{outline:2px solid #1867b5;outline-offset:2px}
 #aesTraderList #trOperationFilters{gap:4px 6px!important;margin:5px 0 0!important;align-items:end;grid-template-columns:repeat(8,minmax(0,1fr)) max-content}
 #aesTraderList #trOperationFilters.aes-trade-side-filters{grid-template-columns:repeat(6,minmax(0,1fr)) max-content}
 #trOperationFilters > div{min-width:0}
@@ -13110,7 +13144,10 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #aesTraderList #trExportToolbar .btn{min-height:27px!important;padding:3px 7px!important;font-size:10px!important;margin:0!important;white-space:nowrap}
 #aesTraderList #trExportToolbar #trFilterCount{grid-column:1/-1;margin:0!important;font-size:11px;line-height:1.1!important}
 #trSideList th,#trSideList td{vertical-align:middle}
-#trSideList :is(th,td):is(:nth-child(5),:nth-child(6),:nth-child(7)){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#trSideList th[hidden]{display:none}
+#trSideList :is(th,td):nth-last-child(n+3):nth-last-child(-n+6){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#trSideList td:nth-last-child(3){font-weight:700;color:#78471d}
+#trSideList td{overflow-wrap:anywhere}
 @media(max-width:1100px){
   #aesTraderList #trOperationFilters{grid-template-columns:repeat(5,minmax(0,1fr))}
   #aesTraderList #trOperationFilters.aes-trade-side-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
