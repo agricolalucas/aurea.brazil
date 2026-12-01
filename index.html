@@ -316,7 +316,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;border-radius:14px;padding:24px 26px;background:linear-gradient(110deg,#103057,#174d80);color:#fff;margin-bottom:12px}
 #bookingrequest .br-hero h1{margin:4px 0;font-size:25px;color:#fff}#bookingrequest .br-hero p{margin:0;color:#dceafd;font-size:14px}
 #bookingrequest .br-kicker{font-size:11px;letter-spacing:.1em;font-weight:800;color:#4d94dd}#bookingrequest .br-hero .br-kicker{color:#8ac8ff}
-#bookingrequest .br-hero-actions,.br-catalogue-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bookingrequest .br-hero-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #bookingrequest .br-hero-actions .btn:not(.primary){background:#fff;color:#123b66}
 #bookingrequest .br-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:15px}
 #bookingrequest .br-flow>div{display:flex;gap:9px;align-items:center;padding:10px 12px;border:1px solid #d7e4f1;border-radius:9px;background:#f7fbff;color:#28445f;font-weight:700;font-size:12px}
@@ -324,10 +324,13 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-section-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}
 #bookingrequest .br-section-head h2,#bookingrequest .br-section-head h3{font-size:17px;margin:0;color:#173b63}
 #bookingrequest .br-section-head p{font-size:12px;color:#667c92;margin:3px 0 0}
-#bookingrequest .br-catalogue-actions,#bookingrequest #brRouteToggle{margin-left:auto}
+#bookingrequest #brRouteToggle{margin-left:auto}
+#bookingrequest .br-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#bookingrequest .br-tabs .btn[aria-selected="true"]{background:#185da5;border-color:#185da5;color:#fff}
+#bookingrequest [role="tabpanel"][hidden]{display:none!important}
 #bookingrequest .br-orders-card,#bookingrequest .br-catalogue,#bookingrequest .br-workspace>.card{border:1px solid #d7e4f1;border-radius:12px}
 #bookingrequest .br-catalogue{background:#fbfdff}
-#bookingrequest #brQuoteCatalogueBody[hidden],#bookingrequest #brRouteQuotesDetail[hidden]{display:none!important}
+#bookingrequest #brRouteQuotesDetail[hidden]{display:none!important}
 #bookingrequest .br-filters{background:#f7faff;padding:12px;border-radius:9px;border:1px solid #e0e9f3}
 #bookingrequest .aes-freight-row{background:#f7fbff;border:1px solid #e2ebf5;border-radius:10px;padding:12px}
 #bookingrequest.br-workspace-active .br-orders-card,#bookingrequest.br-workspace-active .br-catalogue{display:none}
@@ -336,7 +339,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-booking-overlay[hidden]{display:none!important}#bookingrequest .br-booking-dialog{width:min(1050px,96vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 24px 70px #071c3670}#bookingrequest .br-booking-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:7px 12px 14px;color:#173b63;border-bottom:1px solid #dce6f0}#bookingrequest .br-booking-dialog-head h2{margin:4px 0 0;font-size:20px}#bookingrequest .br-booking-dialog{width:min(940px,96vw);padding:14px 18px}#bookingrequest .br-modal-section{padding:15px 12px;border-bottom:1px solid #e3eaf2}#bookingrequest .br-modal-section h3{font-size:15px;color:#183f69;margin:0 0 11px}#bookingrequest .br-modal-section .sub{margin:-5px 0 10px}#bookingrequest .br-modal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}#bookingrequest .br-modal-grid label{display:block;margin-bottom:4px;font-size:12px;font-weight:700;color:#3a5470}#bookingrequest .br-modal-grid input{width:100%;box-sizing:border-box}#bookingrequest .br-span-all{grid-column:1/-1}#bookingrequest .br-agent-field{grid-column:span 2}#bookingrequest .br-text-add{border:0;background:none;color:#23649e;font-size:11px;font-weight:700;padding:3px 0;white-space:nowrap;cursor:pointer}#bookingrequest .br-manual-agent:not([hidden]){display:flex;gap:6px;margin-top:6px}#bookingrequest .br-manual-agent[hidden]{display:none}#bookingrequest .br-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 12px 4px}@media(max-width:760px){#bookingrequest .br-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#bookingrequest .br-agent-field{grid-column:1/-1}}@media(max-width:540px){#bookingrequest .br-modal-grid{grid-template-columns:1fr}#bookingrequest .br-agent-field{grid-column:auto}}
 #bookingrequest .br-inline-number{min-width:145px;width:155px}#bookingrequest .br-inline-status{width:17ch}#bookingrequest .br-inline-actions{display:flex;gap:3px}#bookingrequest .br-schedule-summary{padding:14px 16px;border:1px solid #c9dced;border-radius:10px;background:#f5faff;color:#234562;line-height:1.6}
 #bookingrequest .br-stage-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
-@media(max-width:900px){#bookingrequest .br-hero{align-items:flex-start;flex-direction:column}#bookingrequest .br-flow{grid-template-columns:repeat(2,1fr)}#bookingrequest .br-section-head{flex-wrap:wrap}.br-catalogue-actions{width:100%}}
+@media(max-width:900px){#bookingrequest .br-hero{align-items:flex-start;flex-direction:column}#bookingrequest .br-flow{grid-template-columns:repeat(2,1fr)}#bookingrequest .br-section-head{flex-wrap:wrap}}
 </style><style>
 #finance .fin-inline-card{padding:12px 14px;margin-bottom:12px}
 #finance .fin-inline-card h2{font-size:14px;margin:0 0 8px;font-weight:700}
@@ -1596,9 +1599,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 })();
 </script>
 <section id="bookingrequest" class="view">
-        <div class="br-hero"><div><span class="br-kicker">FRETE MARÍTIMO · BOOKING</span><h1>Solicitação de Booking</h1><p>Cote o frete, programe o navio, solicite a reserva e registre a confirmação recebida.</p></div><div class="br-hero-actions"><button class="btn primary" type="button" onclick="addCentralFreightQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes()">↻ Atualizar</button></div></div>
+        <div class="br-hero"><div><span class="br-kicker">FRETE MARÍTIMO · BOOKING</span><h1>Solicitação de Booking</h1><p>Cote o frete, programe o navio, solicite a reserva e registre a confirmação recebida.</p></div><div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesSelectBookingTab('brCatalogueTab');addCentralFreightQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes()">↻ Atualizar</button></div></div>
+        <div class="br-tabs" role="tablist" aria-label="Solicitação de Booking">
+          <button class="btn" type="button" id="brOrdersTab" role="tab" aria-controls="brOrdersPanel" aria-selected="true">Ordens e bookings</button>
+          <button class="btn" type="button" id="brCatalogueTab" role="tab" aria-controls="brCataloguePanel" aria-selected="false" tabindex="-1">Catálogo de propostas marítimas</button>
+        </div>
+        <div id="brOrdersPanel" role="tabpanel" aria-labelledby="brOrdersTab">
         <div class="br-flow" aria-label="Etapas da solicitação"><div><b>1</b><span>Cotar frete</span></div><div><b>2</b><span>Programar navio</span></div><div><b>3</b><span>Solicitar booking</span></div><div><b>4</b><span>Lançar booking</span></div></div>
-        <div class="card br-orders-card"><div class="br-section-head"><span class="br-step">01</span><div><h2>Orders e bookings</h2><p>Selecione uma proposta para a Order, atualize a situação e lance o booking confirmado diretamente desta lista.</p></div></div>
+        <div class="card br-orders-card"><div class="br-section-head"><div><h2>Orders e bookings</h2><p>Selecione uma proposta para a Order, atualize a situação e lance o booking confirmado diretamente desta lista.</p></div></div>
           <div class="grid4 br-filters" style="margin-bottom:12px">
             <div><label>Order / Contract</label><input id="brFilterOrder" placeholder="Ex.: EX-1026" oninput="filterBookingRequestOrders()"></div>
             <div><label>Importer / Buyer</label><input id="brFilterImporter" placeholder="Importador" oninput="filterBookingRequestOrders()"></div>
@@ -1608,9 +1616,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th scope="col" data-no-translate title="Quantidade em MT">Quant.</th><th scope="col" data-no-translate title="Contêineres">Cont.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th>Booking</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
 
-        <div class="card br-catalogue" id="brAcceptedAllOrdersCard">
-          <div class="br-section-head"><span class="br-step">02</span><div><h2>Catálogo de propostas marítimas</h2><p>Uma proposta pode atender várias Orders e vários portos. Abra o catálogo para comparar, vincular ou editar.</p></div><div class="br-catalogue-actions"><button class="btn" type="button" id="brToggleCatalogue" onclick="aesToggleBookingCatalogue()" aria-expanded="false">Ver propostas ▾</button><button class="btn primary" type="button" onclick="addCentralFreightQuote()">+ Adicionar</button></div></div>
-          <div id="brQuoteCatalogueBody" hidden>
+        </div>
+        <div id="brCataloguePanel" class="card br-catalogue" role="tabpanel" aria-labelledby="brCatalogueTab" hidden>
+          <div class="br-section-head"><div><h2>Catálogo de propostas marítimas</h2><p>Uma proposta pode atender várias ordens e vários portos.</p></div></div>
           <div class="grid4" style="margin:12px 0">
             <div><label>Proposal / Company</label><input id="brAcceptedFilterOrder" placeholder="Nº proposta ou empresa" oninput="renderAcceptedQuotes()"></div>
             <div><label>Shipping Line</label><input id="brAcceptedFilterCompany" placeholder="Armador" oninput="renderAcceptedQuotes()"></div>
@@ -1619,7 +1627,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           </div>
           <div class="tablewrap"><table id="brAcceptedQuotesTable"><thead><tr><th>Proposal No.</th><th>Proposal PDF / JPG</th><th>Company</th><th>Shipping Line</th><th>Port of Loading</th><th>Port of Discharge</th><th>Currency</th><th>Ocean Freight / Cntr</th><th>THC / Cntr</th><th>Seal / Cntr</th><th>Other / Cntr</th><th>BL Fee / BL</th><th>Doc Fee / BL</th><th>Other / BL</th><th>Free Time</th><th>Transit</th><th>Validity</th><th>Status</th><th>Action</th></tr></thead><tbody><tr><td colspan="19" class="sub">Nenhuma cotação cadastrada. Clique em “+ Adicionar Cotação”.</td></tr></tbody></table></div>
           <div id="centralCheapestComparison" style="margin-top:14px"></div>
-          </div>
         </div>
         <div id="bookingRequestWorkspace" class="br-workspace" style="display:none">
           <div class="card">
@@ -8263,6 +8270,7 @@ function bookingPortLines(value){
    const button=event.target.closest("[data-booking-forecast-order]");
    if(!button)return;
    go("bookingrequest");
+   window.aesSelectBookingTab?.("brOrdersTab");
    document.getElementById("brFilterOrder").value=button.dataset.bookingForecastOrder;
    for(const id of ["brFilterImporter","brFilterDestiny","brFilterStatus"])document.getElementById(id).value="";
    window.closeBookingRequestWorkspace();
@@ -12390,7 +12398,30 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- window.aesToggleBookingCatalogue=()=>{const body=$('brQuoteCatalogueBody'),open=body.hidden;body.hidden=!open;$('brToggleCatalogue').setAttribute('aria-expanded',String(open));$('brToggleCatalogue').textContent=open?'Ocultar propostas ▴':'Ver propostas ▾';if(open)window.renderAcceptedQuotes?.()};
+ const tabs=Array.from(document.querySelectorAll('#bookingrequest .br-tabs [role="tab"]'));
+ window.aesSelectBookingTab=id=>{
+   const selected=$(id);
+   const wasHidden=$(selected.getAttribute('aria-controls')).hidden;
+   for(const tab of tabs){
+     const active=tab===selected;
+     tab.setAttribute('aria-selected',String(active));
+     tab.tabIndex=active?0:-1;
+     $(tab.getAttribute('aria-controls')).hidden=!active;
+   }
+   if(id==='brCatalogueTab'&&wasHidden)window.renderAcceptedQuotes?.();
+ };
+ for(const [index,tab] of tabs.entries()){
+   tab.addEventListener('click',()=>window.aesSelectBookingTab(tab.id));
+   tab.addEventListener('keydown',event=>{
+     const positions={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1};
+     if(!Object.hasOwn(positions,event.key))return;
+     event.preventDefault();
+     const next=tabs[positions[event.key]];
+     window.aesSelectBookingTab(next.id);
+     next.focus();
+   });
+ }
+ document.querySelector('[data-view="bookingrequest"]')?.addEventListener('click',()=>window.aesSelectBookingTab('brOrdersTab'));
  window.aesToggleBookingRouteQuotes=()=>{const body=$('brRouteQuotesDetail'),open=body.hidden;body.hidden=!open;$('brRouteToggle').setAttribute('aria-expanded',String(open));$('brRouteToggle').textContent=open?'Ocultar valores ▴':'Ver valores ▾'};
  document.addEventListener('DOMContentLoaded',()=>{const work=$('bookingRequestWorkspace'),section=$('bookingrequest');const sync=()=>{section.classList.toggle('br-workspace-active',work.style.display==='block');if(work.style.display==='block'){$('brRouteQuotesDetail').hidden=true;$('brRouteToggle').setAttribute('aria-expanded','false');$('brRouteToggle').textContent='Ver valores ▾'}};new MutationObserver(sync).observe(work,{attributes:true,attributeFilter:['style']});sync()});
 })();
