@@ -4633,10 +4633,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 <dialog id="aesRemessaPreview" class="aes-export-dialog" aria-labelledby="aesRemessaPreviewTitle" data-no-translate>
   <div class="toolbar">
     <strong id="aesRemessaPreviewTitle">Minuta da nota de remessa</strong>
-    <a id="aesRemessaPreviewDownload" class="btn primary" download>Baixar PDF</a>
+    <a id="aesRemessaPreviewDownload" class="btn primary" download hidden>Baixar PDF</a>
     <form method="dialog"><button class="btn" autofocus>Fechar</button></form>
   </div>
-  <iframe id="aesRemessaPreviewFrame" title="PDF da minuta da nota de remessa"></iframe>
+  <p id="aesRemessaPreviewStatus" class="sub" role="status" hidden>Gerando PDF da minuta…</p>
+  <iframe id="aesRemessaPreviewFrame" title="PDF da minuta da nota de remessa" hidden></iframe>
 </dialog>
 
 <div id="aesCFOPModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aesCFOPTitle"><div class="modalbox">
@@ -11432,11 +11433,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   current={order,id};const m=unit(order),r=truck.remessa||{};
   $('aesRemessaTruckInfo').textContent=order+' · '+(truck.plate||'Sem placa')+' · '+(truck.driver||'Sem motorista');
   const schedule=(()=>{try{return (JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')||[]).find(p=>p.order===order)||{}}catch{return {}}})();
-  for(const [field,value] of Object.entries({Order:order,Booking:'',Date:r.date||new Date().toISOString().slice(0,10),Sender:r.sender||m.sender,Receiver:r.receiver||m.receiver,Pickup:r.pickup||truck.loadingPlace||schedule.loadingPlace||'',Delivery:r.delivery||schedule.containerStuffingPlace||schedule.stuffingPlace||'',Product:m.product,Weight:truck.weight||'',Price:m.price?fmt(m.price,m.currency)+'/MT':'Preço não cadastrado',Total:m.price?fmt(Number(truck.weight)/1000*m.price,m.currency):'Preço não cadastrado',Notes:r.notes||''}))$('aesRemessa'+field).value=value;
+  for(const [field,value] of Object.entries({Order:order,Booking:bookingByOrder.get(order)||r.booking||'',Date:r.date||new Date().toISOString().slice(0,10),Sender:r.sender||m.sender,Receiver:r.receiver||m.receiver,Pickup:r.pickup||truck.loadingPlace||schedule.loadingPlace||'',Delivery:r.delivery||schedule.containerStuffingPlace||schedule.stuffingPlace||'',Product:m.product,Weight:truck.weight||'',Price:m.price?fmt(m.price,m.currency)+'/MT':'Preço não cadastrado',Total:m.price?fmt(Number(truck.weight)/1000*m.price,m.currency):'Preço não cadastrado',Notes:r.notes||''}))$('aesRemessa'+field).value=value;
   current.lookupPending=true;
   $('aesRemessaBooking').placeholder='Buscando no Booking…';
   populateContractBooking(order,id,r).catch(e=>msg('Não foi possível carregar booking: '+e.message));
-  loadRemessaUsers().then(()=>showUserLocations()).catch(e=>msg('USER: '+e.message));
+  showUserLocations();
+  loadRemessaUsers().catch(e=>msg('USER: '+e.message));
+  loadRemessaPdfLibrary().catch(()=>{});
   $('aesRemessaPtaxDate').value=r.ptaxDate||$('aesRemessaDate').value;
   $('aesRemessaPtax').value=r.ptax||'';
   $('aesRemessaXML').value='';
@@ -11480,7 +11483,23 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  const decimal=v=>{const s=String(v||'').trim().replace(/\s/g,'');return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
  const normalizeUser=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  function findRemessaUser(name){return userLocations.find(u=>normalizeUser(u.name)===normalizeUser(name))||null}
- async function loadRemessaUsers(){const {data,error}=await client().from('companies').select('id,name,address,tax_id,country,email,phone,contact_name,contacts').order('name');if(error)throw error;userLocations=data||[];const list=$('aesRemessaUserLocations');list.replaceChildren(...userLocations.map(u=>{const o=document.createElement('option');o.value=u.name;o.label=[u.address,u.tax_id].filter(Boolean).join(' · ');return o}));showUserLocations()}
+ let remessaUsersRequest;
+ function loadRemessaUsers(){
+  if(remessaUsersRequest)return remessaUsersRequest;
+  remessaUsersRequest=(async()=>{
+   const {data,error}=await client().from('companies').select('id,name,address,tax_id,country,email,phone,contact_name,contacts').order('name');
+   if(error)throw error;
+   userLocations=data||[];
+   const options=userLocations.map(user=>{
+    const option=new Option('',user.name);
+    option.label=[user.address,user.tax_id].filter(Boolean).join(' · ');
+    return option;
+   });
+   $('aesRemessaUserLocations').replaceChildren(...options);
+   showUserLocations();
+  })().finally(()=>{remessaUsersRequest=undefined;});
+  return remessaUsersRequest;
+ }
  function showUserLocations(){for(const [id,label] of [['Sender','aesSenderUserInfo'],['Receiver','aesReceiverUserInfo'],['Pickup','aesPickupUserInfo'],['Delivery','aesDeliveryUserInfo']]){const u=findRemessaUser($('aesRemessa'+id).value);$(label).textContent=u?[u.address,u.country,u.tax_id?'Tax ID: '+u.tax_id:''].filter(Boolean).join(' · '):'Selecione uma empresa/local cadastrado em USER.'}}
  document.addEventListener('input',e=>{if(['aesRemessaSender','aesRemessaReceiver','aesRemessaPickup','aesRemessaDelivery'].includes(e.target.id))showUserLocations()});
  function selectedTruck(){if(!current)return null;return (window.truckRecordsByContract[current.order]||[]).find(t=>t.id===current.id)||null}
@@ -11494,16 +11513,19 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  function showDraft(title,r,t,m,w){if(!w)return msg('Permita a janela para visualizar o PDF.');const pickup=findRemessaUser(r.pickup),delivery=findRemessaUser(r.delivery),sender=findRemessaUser(r.sender),receiver=findRemessaUser(r.receiver),fx=m.currency==='BRL'?1:Number(r.ptax)||0,kg=Number(t.weight)||0,unitForeign=m.price/1000,unitBRL=unitForeign*fx,totalForeign=kg*unitForeign,totalBRL=kg*unitBRL;
   const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+pdfSafe(title+' - '+current.order+(t.plate?' - '+t.plate:''))+'</title><style>@page{size:A4;margin:13mm}*{box-sizing:border-box}body{margin:0;background:#e9eef5;color:#172d47;font:12px Arial,Helvetica,sans-serif}.sheet{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:17mm 16mm;box-shadow:0 12px 30px #0002}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #173b63;padding-bottom:18px}.brand{font-size:22px;font-weight:800;letter-spacing:3px;color:#15395d}.brand small{display:block;font-size:9px;letter-spacing:1.6px;font-weight:600;color:#60788e;margin-top:6px}.status{border:1px solid #7b96b1;color:#173b63;border-radius:6px;padding:8px 12px;font-size:10px;font-weight:700;letter-spacing:1px;text-align:center}.title{font-size:19px;margin:21px 0 4px}.subtitle{font-size:11px;color:#66788d;margin:0 0 20px}.section{margin-top:22px;break-inside:avoid}.section h2{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:#173b63;border-bottom:1px solid #bfd0df;padding-bottom:8px;margin:0 0 12px}.detail-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 14px}.detail small,.party-row span{display:block;color:#6d7d8d;font-size:9px;letter-spacing:.5px}.detail strong{display:block;font-size:11px;margin-top:5px;word-break:break-word}.parties{display:grid;grid-template-columns:1fr 1fr;gap:10px}.party{border:1px solid #dce5ef;border-radius:7px;padding:11px 13px;min-height:146px;break-inside:avoid}.party-title{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#57718d;font-weight:700}.party-name{font-size:13px;font-weight:700;margin:7px 0 9px;word-break:break-word}.party-row{margin:6px 0}.party-row strong{display:block;font-size:10px;font-weight:500;margin-top:2px;word-break:break-word}table{border-collapse:collapse;width:100%}th{background:#edf3f8;color:#45627e;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:left}td,th{padding:10px 8px;border-bottom:1px solid #dae4ee}td:last-child,th:last-child{text-align:right}.prices{display:grid;grid-template-columns:1fr;gap:8px}.price-box{border:1px solid #dce5ef;border-radius:7px;overflow:hidden}.price-box .price-line{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #e5ecf2}.price-box .price-line:last-child{border:0;background:#f0f5fa}.price-box small{color:#61778d}.price-box strong{white-space:nowrap}.notes{border:1px solid #dae4ee;background:#f8fafc;border-radius:7px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:52px}.footer{border-top:1px solid #cbd8e5;margin-top:24px;padding-top:10px;color:#718092;font-size:9px}.controls{max-width:210mm;margin:12px auto;display:flex;justify-content:flex-end}.controls button{background:#173b63;color:#fff;border:0;border-radius:6px;padding:11px 20px;cursor:pointer}@media print{body{background:#fff}.sheet{width:auto;min-height:0;box-shadow:none;margin:0;padding:0}.controls{display:none}.section{break-inside:avoid}}</style></head><body><div class="controls"><button onclick="print()">Imprimir / salvar PDF</button></div><main class="sheet"><header class="top"><div class="brand">AUREA<small>EXPORT OPERATIONS · DOCUMENT CONTROL</small></div><div class="status">DRAFT<br>CONFERÊNCIA INTERNA</div></header><h1 class="title">'+pdfSafe(title)+'</h1><p class="subtitle">Resumo operacional para conferência antes da emissão fiscal.</p><section class="section"><h2>01 · Identificação da operação</h2><div class="detail-grid">'+detail('ORDER NUMBER',current.order)+detail('BOOKING',r.booking||'Pendente')+detail('DATA DO DRAFT',r.date)+detail('PLACA / MOTORISTA',[t.plate,t.driver].filter(Boolean).join(' · '))+detail('CFOP',r.cfop)+detail('DATA PTAX',r.ptaxDate)+detail('PTAX INFORMADA',r.ptax)+detail('NF-E REMESSA (XML)',r.xml?.number||'Aguardando XML')+'</div></section><section class="section"><h2>02 · Partes da operação</h2><div class="parties">'+partyCard('Remetente',sender)+partyCard('Destinatário',receiver)+'</div></section><section class="section"><h2>03 · Trajeto da carga</h2><div class="parties">'+partyCard('Local de retirada',pickup)+partyCard('Local de entrega',delivery)+'</div></section><section class="section"><h2>04 · Produto e peso</h2><table><thead><tr><th>Produto</th><th>Sacaria</th><th>Quantidade de sacos</th><th>Peso líquido</th></tr></thead><tbody><tr><td>'+pdfSafe(m.product)+'</td><td>'+pdfSafe(t.bagWeight)+' kg</td><td>'+pdfSafe(t.bagTotal)+'</td><td>'+pdfSafe(kg.toLocaleString('pt-BR'))+' kg</td></tr></tbody></table></section><section class="section"><h2>05 · Valores unitários e totais</h2><div class="prices"><div class="price-box"><div class="price-line"><small>PREÇO UNITÁRIO · R$/KG</small><strong>'+pdfSafe(fmtUnit(unitBRL,'BRL'))+'/kg</strong></div><div class="price-line"><small>VALOR DA CARGA · BRL</small><strong>'+pdfSafe(fmt(totalBRL,'BRL'))+'</strong></div></div><div class="price-box"><div class="price-line"><small>PREÇO UNITÁRIO · '+pdfSafe(m.currency)+'/KG</small><strong>'+pdfSafe(fmtUnit(unitForeign,m.currency))+'/kg</strong></div><div class="price-line"><small>VALOR DA CARGA · '+pdfSafe(m.currency)+'</small><strong>'+pdfSafe(fmt(totalForeign,m.currency))+'</strong></div></div></div></section><section class="section"><h2>06 · Observações</h2><div class="notes">'+pdfSafe(r.notes||'Sem observações registradas.')+'</div></section><footer class="footer">Draft de conferência · Não substitui NF-e ou documento fiscal. Chave da NF-e: '+pdfSafe(r.xml?.key||'Aguardando XML')+'</footer></main></body></html>';w.document.open();aesWriteOrderPdf(w.document,html);w.document.close()
  }
+ let remessaPdfRequest;
  function loadRemessaPdfLibrary(){
   if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
-  return new Promise((resolve,reject)=>{
+  if(remessaPdfRequest)return remessaPdfRequest;
+  remessaPdfRequest=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
    script.src='js/jspdf-4.2.1.umd.min.js';
    const fail=()=>{script.remove();reject(Error('Não foi possível carregar o gerador de PDF.'))};
    script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):fail();
    script.onerror=fail;
    document.head.append(script);
-  });
+  }).finally(()=>{remessaPdfRequest=undefined;});
+  return remessaPdfRequest;
  }
  function createRemessaPdf(Pdf,order,r,t,m){
   const doc=new Pdf({format:'a4',compress:true,putOnlyUsedFonts:true});
@@ -11635,8 +11657,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       return lines.splice(0,count);
      });
      const rowHeight=Math.max(...linesByCell.map(height))+verticalPadding;
-     for(const [i,{x,w}] of cells.entries()){
-      doc.setLineWidth(0.2).setDrawColor(colors.border).setFillColor(highlight?colors.total:colors.paper).rect(x,y,w,rowHeight,'FD');
+     doc.setLineWidth(0.2).setDrawColor(colors.border).setFillColor(highlight?colors.total:colors.paper);
+     doc.rect(left,y,width,rowHeight,'F');
+     doc.line(left,y+rowHeight,right,y+rowHeight);
+     doc.line(right,y,right,y+rowHeight);
+     for(const [i,{x}] of cells.entries()){
+      doc.line(x,y,x,y+rowHeight);
       let cursor=y+verticalPadding/2;
       for(const line of linesByCell[i]){
        if(line.value)text(line.value,x+2.7,cursor+line.height*0.72,line);
@@ -11670,15 +11696,17 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   sections.push(['Transporte',[
    {blocks:[[field('Placa',t.plate)],[field('Motorista',t.driver)]],weights:[1,3]}
   ]]);
+  const [productWidth,bagWidth,quantityWidth,netWidth,grossWidth]=[1.7,0.9,1.55,1.15,1.15];
   sections.push(['Produto e quantidades',[
    {
     blocks:[
      [field('Produto',m.product)],
      [field('Sacaria',weight(t.bagWeight))],
      [field('Quantidade de sacos',t.bagTotal)],
-     [field('Peso líquido',weight(t.weight))]
+     [field('Peso líquido',weight(t.weight))],
+     [field('Peso bruto',weight(t.grossWeight))]
     ],
-    weights:[2,1,1,1]
+    weights:[productWidth,bagWidth,quantityWidth,netWidth,grossWidth]
    },
    ...currencies.map(([currency,unitPrice],index)=>({
     highlight:currency==='BRL',
@@ -11687,14 +11715,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      [field(index===0?'Valor unitário por kg':'',unitPrice>0?fmtUnit(unitPrice,currency):'')],
      [field(index===0?'Valor total da carga':'',unitPrice>0&&kg>0?fmt(unitPrice*kg,currency):'')]
     ],
-    weights:[1,1.8,2]
+    weights:[productWidth,bagWidth+quantityWidth,netWidth+grossWidth]
    })),
    {
     blocks:[
      [field('Data da PTAX',date(r.ptaxDate))],
      [field('Taxa PTAX',r.ptax>0?r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}):'')]
     ],
-    weights:[1,3]
+    weights:[productWidth,bagWidth+quantityWidth+netWidth+grossWidth]
    }
   ]]);
   sections.push(['Dados adicionais',[{blocks:[[field('Observações',r.notes)]]}]]);
@@ -11722,35 +11750,53 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   return doc.output('blob');
  }
  const remessaPreview=$('aesRemessaPreview');
- let remessaPreviewUrl;
+ const remessaStatus=$('aesRemessaPreviewStatus');
+ const remessaFrame=$('aesRemessaPreviewFrame');
+ const remessaDownload=$('aesRemessaPreviewDownload');
+ let remessaPreviewUrl,remessaPreviewVersion=0;
  function clearRemessaPreview(){
-  $('aesRemessaPreviewFrame').removeAttribute('src');
-  $('aesRemessaPreviewDownload').removeAttribute('href');
+  remessaFrame.hidden=true;
+  remessaFrame.removeAttribute('src');
+  remessaDownload.hidden=true;
+  remessaDownload.removeAttribute('href');
   if(remessaPreviewUrl)URL.revokeObjectURL(remessaPreviewUrl);
   remessaPreviewUrl=undefined;
  }
- remessaPreview.addEventListener('close',()=>{if(!remessaPreview.open)clearRemessaPreview();});
+ remessaPreview.addEventListener('close',()=>{
+  if(remessaPreview.open)return;
+  remessaPreviewVersion++;
+  clearRemessaPreview();
+ });
  window.aesPreviewRemessa=async()=>{
-  const truck=selectedTruck(),note=current,button=$('aesRemessaPreviewButton');
+  const truck=selectedTruck(),note=current;
   if(!truck)return msg('Caminhão não encontrado.');
-  if(button.disabled||remessaPreview.open)return;
-  button.disabled=true;
+  if(remessaPreview.open)return;
+
+  const version=++remessaPreviewVersion;
+  const fields=formData(),product=unit(note.order);
+  const waitingForAddresses=[fields.sender,fields.receiver,fields.pickup,fields.delivery]
+   .some(name=>name&&!findRemessaUser(name));
+  const addresses=waitingForAddresses?remessaUsersRequest:undefined;
+
+  clearRemessaPreview();
+  remessaStatus.textContent='Gerando PDF da minuta…';
+  remessaStatus.hidden=false;
+  remessaPreview.showModal();
   try{
-   const [Pdf]=await Promise.all([loadRemessaPdfLibrary(),loadRemessaUsers().catch(()=>{})]);
-   if(current!==note)return;
-   const pdf=createRemessaPdf(Pdf,note.order,formData(),truck,unit(note.order));
-   const download=$('aesRemessaPreviewDownload');
-   clearRemessaPreview();
+   const [Pdf]=await Promise.all([loadRemessaPdfLibrary(),addresses?.catch(()=>{})]);
+   if(!remessaPreview.open||version!==remessaPreviewVersion||current!==note)return;
+   const pdf=createRemessaPdf(Pdf,note.order,fields,truck,product);
    remessaPreviewUrl=URL.createObjectURL(pdf);
-   download.href=remessaPreviewUrl;
-   download.download='minuta-remessa-'+[note.order,truck.plate].filter(Boolean).join('-').replace(/[^\w.-]/g,'-')+'.pdf';
-   $('aesRemessaPreviewFrame').src=remessaPreviewUrl;
-   remessaPreview.showModal();
+   remessaDownload.href=remessaPreviewUrl;
+   remessaDownload.download='minuta-remessa-'+[note.order,truck.plate].filter(Boolean).join('-').replace(/[^\w.-]/g,'-')+'.pdf';
+   remessaFrame.src=remessaPreviewUrl;
+   remessaFrame.hidden=false;
+   remessaDownload.hidden=false;
+   remessaStatus.hidden=true;
   }catch(e){
+   if(!remessaPreview.open||version!==remessaPreviewVersion)return;
    clearRemessaPreview();
-   msg('Minuta não gerada: '+e.message);
-  }finally{
-   button.disabled=false;
+   remessaStatus.textContent='Não foi possível gerar a minuta. '+e.message;
   }
  };
  window.aesPrepareExportInvoice=async()=>{const t=selectedTruck();if(!t)return;const w=window.open('','_blank');if(!w)return msg('Permita a janela para visualizar o PDF.');try{await loadRemessaUsers();const r=formData(),problem=validate(r);if(problem){w.close();return msg(problem)}showDraft('Dados para nota de exportação',r,t,unit(current.order),w)}catch(e){w.close();msg('PDF não gerado: '+e.message)}};
@@ -12061,7 +12107,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #aesRemessaPreview{width:min(1000px,96vw);max-width:96vw;box-sizing:border-box}
 #aesRemessaPreview .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 #aesRemessaPreviewTitle{margin-right:auto}
-#aesRemessaPreviewFrame{display:block;width:100%;height:76vh;border:1px solid #dce5ef}
+#aesRemessaPreview [hidden]{display:none}
+#aesRemessaPreviewFrame:not([hidden]){display:block;width:100%;height:76vh;border:1px solid #dce5ef}
 #aesRemessaModal .aes-remessa-dialog{width:min(1080px,98vw);height:min(94vh,980px);max-height:94vh;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:16px;box-shadow:0 24px 80px #091e3c45}
 .aes-remessa-header{padding:22px 28px 18px;display:flex;align-items:start;justify-content:space-between;gap:18px;background:#f8fbff;border-bottom:1px solid #dce6f1;flex:none}
 .aes-remessa-eyebrow{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#557495;margin-bottom:6px}
