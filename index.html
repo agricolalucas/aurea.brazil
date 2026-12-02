@@ -8564,13 +8564,28 @@ function bookingPortLines(value){
 
 <style>
 #freightQuoteEditorV99{display:none;position:fixed;inset:0;z-index:80;background:#f3f6fa;overflow:auto}
-#freightQuoteEditorV99.open{display:block}.fq-page{max-width:1180px;margin:0 auto;padding:22px}.fq-history{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#fafbfd}
+#freightQuoteEditorV99.open{display:block}
+.fq-forwarder-search{position:relative;display:flex;gap:4px}
+.fq-forwarder-search input{min-width:0;flex:1}
+#fqForwarderToggle{padding-inline:9px;margin:0}
+#fqForwarderMenu{position:absolute;inset:calc(100% + 3px) 0 auto;z-index:2;max-height:224px;overflow:auto;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 6px 18px #16324d26}
+#fqForwarderMenu button{display:block;width:100%;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 7px}
+#fqForwarderMenu button+button{margin-top:3px}
+#fqForwarderMenu small{display:block;color:#536778}
+.fq-page{max-width:1180px;margin:0 auto;padding:22px}.fq-history{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#fafbfd}
 </style>
 <div id="freightQuoteEditorV99">
  <div class="fq-page">
   <div class="pagehead"><div><h1 id="fqTitleV99">Adicionar Cotação</h1><div class="sub">Cadastro em tela separada. Valores e serviços podem ter moeda e base de cálculo próprias.</div></div><button class="btn" type="button" onclick="closeFreightQuoteV99()">← Voltar</button></div>
   <div class="card"><div class="grid4">
-   <div><label>Proposal No.</label><input id="fqProposalV99"></div><div><label>Company</label><input id="fqCompanyV99"></div><div><label>Shipping Line</label><input id="fqLineV99"></div>
+   <div><label>Proposal No.</label><input id="fqProposalV99"></div><div id="fqForwarderField" data-no-translate>
+    <label for="fqCompanyV99">Forwarder</label>
+    <div class="fq-forwarder-search">
+     <input id="fqCompanyV99" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqForwarderMenu">
+     <button id="fqForwarderToggle" class="btn" type="button" aria-label="Mostrar forwarders cadastrados" aria-controls="fqForwarderMenu" aria-expanded="false">▾</button>
+     <div id="fqForwarderMenu" hidden></div>
+    </div>
+   </div><div><label>Shipping Line</label><input id="fqLineV99"></div>
    <div><label>Port of Loading</label><input id="fqPolV99" list="aesPortNames" autocomplete="off"></div><div><label>Port of Discharge</label><input id="fqPodV99" list="aesPortNames" autocomplete="off"></div><div><label>Free Time</label><input id="fqFreeV99"></div><div><label>Transit</label><input id="fqTransitV99"></div><div><label>Validity</label><input id="fqValidityV99" type="date"></div>
    <div><label>Status</label><select id="fqStatusV99"><option>Received</option><option>Negotiating</option><option>Revised</option><option>Accepted</option><option>Rejected</option><option>Archived</option></select></div><div class="wide"><label>Proposal PDF / JPG</label><input id="fqFileV99" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg"><div class="sub" id="fqFileInfoV99"></div></div>
   </div></div>
@@ -8584,6 +8599,66 @@ function bookingPortLines(value){
 <script>
 (function(){
  const KEY='aes_market_freight_central_v91'; let editing=null;
+ const editor=document.getElementById('freightQuoteEditorV99');
+ const forwarderField=document.getElementById('fqForwarderField');
+ const forwarder=document.getElementById('fqCompanyV99');
+ const forwarderMenu=document.getElementById('fqForwarderMenu');
+ const forwarderToggle=document.getElementById('fqForwarderToggle');
+ const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const isForwarder=row=>/agente de carga|forwarder/.test(normalize(row.profile_type));
+ const registry=()=>(window.aesContractUserRecords||[]).filter(row=>row.name&&normalize(row.status)!=='inactive');
+ function closeForwarderMenu(){
+  forwarderMenu.hidden=true;
+  forwarderToggle.setAttribute('aria-expanded','false');
+ }
+ function chooseForwarder(row){
+  forwarder.value=row.name;
+  forwarder.dataset.companyId=String(row.id);
+  forwarder.focus();
+  closeForwarderMenu();
+ }
+ function showForwarderMenu(value=forwarder.value){
+  const query=normalize(value);
+  const rows=registry().filter(row=>[row.name,row.tax_id].some(field=>normalize(field).includes(query)));
+  const exact=row=>query&&normalize(row.name)===query;
+  rows.sort((a,b)=>Number(Boolean(exact(b)))-Number(Boolean(exact(a)))||Number(isForwarder(b))-Number(isForwarder(a))||a.name.localeCompare(b.name,'pt-BR'));
+  forwarderMenu.replaceChildren();
+  for(const row of rows.slice(0,12)){
+   const button=document.createElement('button');
+   button.type='button';
+   button.className='btn';
+   button.textContent=row.name;
+   const detail=[row.tax_id,row.country].filter(Boolean).join(' · ');
+   if(detail){const note=document.createElement('small');note.textContent=detail;button.append(note);}
+   button.onclick=()=>chooseForwarder(row);
+   forwarderMenu.append(button);
+  }
+  if(!query||!rows.some(exact)){
+   const add=document.createElement('button');
+   add.type='button';
+   add.className='btn';
+   add.textContent='+ Cadastrar forwarder';
+   add.onclick=()=>{
+    closeForwarderMenu();
+    window.aesBeginInlineUserCreate(forwarder,{overlay:editor,profile:'Agente de Carga',onReturn:chooseForwarder});
+   };
+   forwarderMenu.append(add);
+  }
+  forwarderMenu.hidden=false;
+  forwarderToggle.setAttribute('aria-expanded','true');
+ }
+ forwarder.addEventListener('focus',()=>showForwarderMenu());
+ forwarder.addEventListener('input',()=>{delete forwarder.dataset.companyId;showForwarderMenu();});
+ forwarderToggle.onclick=()=>{if(forwarderMenu.hidden)showForwarderMenu('');else closeForwarderMenu();};
+ forwarderField.addEventListener('focusout',event=>{if(!forwarderField.contains(event.relatedTarget))closeForwarderMenu();});
+ forwarderField.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){forwarder.focus();closeForwarderMenu();}
+  if(event.key==='ArrowDown'&&event.target===forwarder){
+   event.preventDefault();
+   if(forwarderMenu.hidden)showForwarderMenu();
+   forwarderMenu.querySelector('button')?.focus();
+  }
+ });
  const ids={proposalNo:'fqProposalV99',company:'fqCompanyV99',line:'fqLineV99',pol:'fqPolV99',pod:'fqPodV99',freeTime:'fqFreeV99',transit:'fqTransitV99',validity:'fqValidityV99',status:'fqStatusV99'};
  const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}; const save=a=>localStorage.setItem(KEY,JSON.stringify(a));
  const esc=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -8592,17 +8667,30 @@ function bookingPortLines(value){
  function renumber(){document.querySelectorAll('#fqServicesBodyV101 tr').forEach((r,i)=>r.querySelector('.fq-seq').textContent=i+1)}
  window.addFreightServiceV101=()=>serviceRow({});
  function readServices(){return [...document.querySelectorAll('#fqServicesBodyV101 tr')].map((r,i)=>({sequence:i+1,type:r.querySelector('.fq-s-type').value.trim(),description:r.querySelector('.fq-s-desc').value.trim(),currency:r.querySelector('.fq-s-cur').value,value:r.querySelector('.fq-s-val').value,base:r.querySelector('.fq-s-base').value})).filter(x=>x.type||x.value)}
- function reset(){Object.entries(ids).forEach(([k,id])=>{let e=document.getElementById(id);if(e)e.value=k==='status'?'Received':''});document.getElementById('fqFileV99').value='';document.getElementById('fqFileInfoV99').textContent='';document.getElementById('fqServicesBodyV101').innerHTML='';['Ocean Freight','THC','Seal','BL Fee','Documentation Fee'].forEach((x,i)=>serviceRow({type:x,currency:'USD',base:i<3?'Por Container':'Por BL'}));}
+ function reset(){delete forwarder.dataset.companyId;closeForwarderMenu();Object.entries(ids).forEach(([k,id])=>{let e=document.getElementById(id);if(e)e.value=k==='status'?'Received':''});document.getElementById('fqFileV99').value='';document.getElementById('fqFileInfoV99').textContent='';document.getElementById('fqServicesBodyV101').innerHTML='';['Ocean Freight','THC','Seal','BL Fee','Documentation Fee'].forEach((x,i)=>serviceRow({type:x,currency:'USD',base:i<3?'Por Container':'Por BL'}));}
  window.addCentralFreightQuote=function(){editing=null;reset();document.getElementById('fqTitleV99').textContent='Adicionar Cotação';document.getElementById('freightQuoteEditorV99').classList.add('open')};
- window.closeFreightQuoteV99=()=>document.getElementById('freightQuoteEditorV99').classList.remove('open');
- window.editCentralFreightQuoteV99=function(i){let q=load()[i];if(!q)return;editing=i;reset();Object.entries(ids).forEach(([k,id])=>document.getElementById(id).value=q[k]??'');document.getElementById('fqServicesBodyV101').innerHTML='';(q.services?.length?q.services:legacy(q)).forEach(serviceRow);document.getElementById('fqFileInfoV99').textContent=q.proposalName?'Arquivo atual: '+q.proposalName:'';document.getElementById('fqTitleV99').textContent='Editar Cotação — '+(q.proposalNo||'sem número');document.getElementById('freightQuoteEditorV99').classList.add('open')};
+ window.closeFreightQuoteV99=()=>{closeForwarderMenu();editor.classList.remove('open');};
+ window.editCentralFreightQuoteV99=function(i){let q=load()[i];if(!q)return;editing=i;reset();if(q.forwarderId!=null)forwarder.dataset.companyId=String(q.forwarderId);Object.entries(ids).forEach(([k,id])=>document.getElementById(id).value=q[k]??'');document.getElementById('fqServicesBodyV101').innerHTML='';(q.services?.length?q.services:legacy(q)).forEach(serviceRow);document.getElementById('fqFileInfoV99').textContent=q.proposalName?'Arquivo atual: '+q.proposalName:'';document.getElementById('fqTitleV99').textContent='Editar Cotação — '+(q.proposalNo||'sem número');document.getElementById('freightQuoteEditorV99').classList.add('open')};
  function finish(q){let a=load();if(editing===null)a.unshift(q);else a[editing]=q;save(a);closeFreightQuoteV99();editing=null;renderV101();if(typeof refreshBookingRequestOrders==='function')refreshBookingRequestOrders();if(typeof notify==='function')notify('Cotação salva com sucesso.')}
- window.saveFreightQuoteV99=function(){let a=load(),old=editing===null?null:a[editing],q=old?JSON.parse(JSON.stringify(old)):{id:'Q'+Date.now(),linkedOrders:[],history:[]};if(old){q.history=Array.isArray(q.history)?q.history:[];let snap=JSON.parse(JSON.stringify(old));delete snap.history;delete snap.proposalData;q.history.push({changedAt:new Date().toISOString(),previous:snap})}Object.entries(ids).forEach(([k,id])=>q[k]=document.getElementById(id).value);q.services=readServices();let f=document.getElementById('fqFileV99').files[0];if(f){if(f.size>3000000){alert('Arquivo máximo: 3 MB neste protótipo.');return}let r=new FileReader();r.onload=()=>{q.proposalName=f.name;q.proposalData=r.result;finish(q)};r.readAsDataURL(f)}else finish(q)};
+ window.saveFreightQuoteV99=function(){let a=load(),old=editing===null?null:a[editing];
+  const name=forwarder.value.trim(),matches=registry().filter(row=>normalize(row.name)===normalize(name)&&name);
+  const selected=matches.find(row=>String(row.id)===forwarder.dataset.companyId)||(matches.length===1?matches[0]:null);
+  const unchanged=old&&name===String(old.company??'').trim();
+  if(name&&!unchanged&&!selected){
+   forwarder.focus();
+   showForwarderMenu();
+   return window.notify?.(matches.length?'Selecione o forwarder na lista.':'Selecione ou cadastre o forwarder.');
+  }
+  let q=old?JSON.parse(JSON.stringify(old)):{id:'Q'+Date.now(),linkedOrders:[],history:[]};if(old){q.history=Array.isArray(q.history)?q.history:[];let snap=JSON.parse(JSON.stringify(old));delete snap.history;delete snap.proposalData;q.history.push({changedAt:new Date().toISOString(),previous:snap})}Object.entries(ids).forEach(([k,id])=>q[k]=document.getElementById(id).value);
+  q.company=selected?.name||name;
+  if(selected)q.forwarderId=selected.id;
+  else if(!unchanged)delete q.forwarderId;
+  q.services=readServices();let f=document.getElementById('fqFileV99').files[0];if(f){if(f.size>3000000){alert('Arquivo máximo: 3 MB neste protótipo.');return}let r=new FileReader();r.onload=()=>{q.proposalName=f.name;q.proposalData=r.result;finish(q)};r.readAsDataURL(f)}else finish(q)};
  window.showCentralQuoteHistoryV99=function(i){let q=load()[i];if(!q)return;document.getElementById('fqHistSubV99').textContent=(q.proposalNo||'Sem número')+' · '+(q.company||'');let h=q.history||[];document.getElementById('fqHistBodyV99').innerHTML=h.length?h.slice().reverse().map((x,n)=>{let p=x.previous||{},sv=p.services?.length?p.services:legacy(p);return `<div class="fq-history"><b>Versão anterior ${h.length-n}</b> · ${new Date(x.changedAt).toLocaleString('pt-BR')}<div class="sub" style="margin-top:6px">Status: ${esc(p.status||'—')} · Shipping Line: ${esc(p.line||'—')} · ${esc(p.pol||'—')} → ${esc(p.pod||'—')}</div><div class="sub">Serviços: ${sv.map(z=>esc(z.type)+' '+esc(z.currency)+' '+esc(z.value)+' / '+esc(z.base)).join(' | ')||'—'}</div></div>`}).join(''):'<div class="sub">Nenhuma edição registrada. Esta é a versão original.</div>';document.getElementById('fqHistoryModalV99').classList.add('open')};
  function renderV101(){
   const tb=document.querySelector('#brAcceptedQuotesTable tbody');if(!tb)return;
   const all=load(),head=document.querySelector('#brAcceptedQuotesTable thead tr');
-  if(head)head.innerHTML='<th>Proposal No.</th><th>Proposal PDF / JPG</th><th>Company</th><th>Shipping Line</th><th>Port of Loading</th><th>Port of Discharge</th><th>Valores / Serviços</th><th>Free Time</th><th>Transit</th><th>Validity</th><th>Status</th><th>Action</th>';
+  if(head)head.innerHTML='<th>Proposal No.</th><th>Proposal PDF / JPG</th><th>Forwarder</th><th>Shipping Line</th><th>Port of Loading</th><th>Port of Discharge</th><th>Valores / Serviços</th><th>Free Time</th><th>Transit</th><th>Validity</th><th>Status</th><th>Action</th>';
   const orders=[...document.querySelectorAll('#contractsTable tbody tr')].map(r=>({order:(r.cells[0]?.textContent||'').trim(),importer:(r.cells[2]?.textContent||'').trim(),containers:Number((r.cells[6]?.textContent||'1').replace(/[^0-9.]/g,''))||1})).filter(x=>x.order);
   const opts='<option value="">Selecionar Order</option>'+orders.map(o=>`<option value="${esc(o.order)}">${esc(o.order)} — ${esc(o.importer)}</option>`).join('');
   const f1=(document.getElementById('brAcceptedFilterOrder')?.value||'').toLowerCase(),f2=(document.getElementById('brAcceptedFilterCompany')?.value||'').toLowerCase(),fs=document.getElementById('brAcceptedFilterRoute')?.value||'',fc=document.getElementById('brAcceptedFilterCurrency')?.value||'';
@@ -13893,6 +13981,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
  function returnToOrigin(user){
   const saved=origin;if(!saved)return;origin=null;$('aesUserReturnBar')?.remove();
   window.go(saved.view);
+  saved.overlay?.classList.add('open');
   const isContractParty=saved.field.matches(contractParties);
   if(user&&saved.field.isConnected&&!isContractParty){
    const field=saved.field;
@@ -13909,6 +13998,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   window.scrollTo(0,saved.scroll);
   const focus=saved.field.closest('.aes-search-select')?.querySelector('.aes-search-select-input')||saved.field;focus.focus({preventScroll:true});
   if(user&&isContractParty&&saved.field.isConnected)window.aesSelectContractCompany(saved.field,user);
+  if(user)saved.onReturn?.(user);
  }
  window.aesReturnFromUserCreate=async user=>{
   if(!origin)return;
@@ -13917,17 +14007,18 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   }
   returnToOrigin(user);
  };
- function begin(field){
-  const view=field.closest('.view');if(!view)return;
+ function begin(field,{overlay,profile,onReturn}={}){
+  const view=field.closest('.view')||(overlay&&$('bookingrequest'));if(!view)return;
   const input=field.closest('.aes-search-select')?.querySelector('.aes-search-select-input')||field;
   const query=input===field&&field.tagName==='SELECT'?'':input.value.trim();
   const contractName=field.id==='contractImporterSearch'?$('cImporter').value:field.id==='contractExporterSearch'?$('cExporter').value:'';
   const selected=field.tagName==='SELECT'?field.selectedOptions[0]?.textContent.trim():contractName;
-  origin={field,view:view.id,scroll:window.scrollY,useName:field.tagName==='SELECT'&&Array.from(field.options).some(o=>o.value&&o.value===o.textContent.trim())};
+  origin={field,view:view.id,overlay,onReturn,scroll:window.scrollY,useName:field.tagName==='SELECT'&&Array.from(field.options).some(o=>o.value&&o.value===o.textContent.trim())};
   document.querySelectorAll('.aes-search-select-menu').forEach(menu=>menu.hidden=true);
+  overlay?.classList.remove('open');
   window.clearUser();window.go('user');document.querySelector('#user .tab[data-tab="userform"]')?.click();
   const hint=[field.id,field.dataset.key,field.dataset.party,field.getAttribute?.('aria-label'),field.parentElement?.querySelector('label')?.textContent].filter(Boolean).join(' ');
-  const profile=/export|supplier/i.test(hint)?'Exportador':/import|buyer/i.test(hint)?'Importador':/notify/i.test(hint)?'Notify':/consign/i.test(hint)?'Consignee':null;
+  profile=profile||(/export|supplier/i.test(hint)?'Exportador':/import|buyer/i.test(hint)?'Importador':/notify/i.test(hint)?'Notify':/consign/i.test(hint)?'Consignee':null);
   if(profile&&$('uProfile'))$('uProfile').value=profile;
   if(query&&query!==selected)$('uCompany').value=query;
   const bar=document.createElement('div');bar.id='aesUserReturnBar';bar.className='card';
