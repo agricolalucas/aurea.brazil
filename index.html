@@ -8620,9 +8620,8 @@ function bookingPortLines(value){
 <style>
 #freightQuoteEditorV99{display:none;position:fixed;inset:0;z-index:80;background:#f3f6fa;overflow:auto}
 #freightQuoteEditorV99.open{display:block}
-.fq-forwarder-search{position:relative;display:flex;gap:4px}
-.fq-forwarder-search input{min-width:0;flex:1}
-#fqForwarderToggle{padding-inline:9px;margin:0}
+.fq-forwarder-search{position:relative}
+.fq-forwarder-search input{width:100%;min-width:0}
 #fqForwarderMenu{position:absolute;inset:calc(100% + 3px) 0 auto;z-index:2;max-height:224px;overflow:auto;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 6px 18px #16324d26}
 #fqForwarderMenu button{display:block;width:100%;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 7px}
 #fqForwarderMenu button+button{margin-top:3px}
@@ -8637,7 +8636,6 @@ function bookingPortLines(value){
     <label for="fqCompanyV99">Forwarder</label>
     <div class="fq-forwarder-search">
      <input id="fqCompanyV99" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqForwarderMenu">
-     <button id="fqForwarderToggle" class="btn" type="button" aria-label="Mostrar forwarders cadastrados" aria-controls="fqForwarderMenu" aria-expanded="false">▾</button>
      <div id="fqForwarderMenu" hidden></div>
     </div>
    </div><div><label>Shipping Line</label><input id="fqLineV99"></div>
@@ -8658,13 +8656,11 @@ function bookingPortLines(value){
  const forwarderField=document.getElementById('fqForwarderField');
  const forwarder=document.getElementById('fqCompanyV99');
  const forwarderMenu=document.getElementById('fqForwarderMenu');
- const forwarderToggle=document.getElementById('fqForwarderToggle');
  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  const isForwarder=row=>/agente de carga|forwarder/.test(normalize(row.profile_type));
  const registry=()=>(window.aesContractUserRecords||[]).filter(row=>row.name&&normalize(row.status)!=='inactive');
  function closeForwarderMenu(){
   forwarderMenu.hidden=true;
-  forwarderToggle.setAttribute('aria-expanded','false');
  }
  function chooseForwarder(row){
   forwarder.value=row.name;
@@ -8672,8 +8668,8 @@ function bookingPortLines(value){
   forwarder.focus();
   closeForwarderMenu();
  }
- function showForwarderMenu(value=forwarder.value){
-  const query=normalize(value);
+ function showForwarderMenu(){
+  const query=normalize(forwarder.value);
   const rows=registry().filter(row=>[row.name,row.tax_id].some(field=>normalize(field).includes(query)));
   const exact=row=>query&&normalize(row.name)===query;
   rows.sort((a,b)=>Number(Boolean(exact(b)))-Number(Boolean(exact(a)))||Number(isForwarder(b))-Number(isForwarder(a))||a.name.localeCompare(b.name,'pt-BR'));
@@ -8688,7 +8684,7 @@ function bookingPortLines(value){
    button.onclick=()=>chooseForwarder(row);
    forwarderMenu.append(button);
   }
-  if(!query||!rows.some(exact)){
+  if(query&&!rows.some(exact)){
    const add=document.createElement('button');
    add.type='button';
    add.className='btn';
@@ -8699,12 +8695,11 @@ function bookingPortLines(value){
    };
    forwarderMenu.append(add);
   }
-  forwarderMenu.hidden=false;
-  forwarderToggle.setAttribute('aria-expanded','true');
+  forwarderMenu.hidden=!forwarderMenu.childElementCount;
  }
  forwarder.addEventListener('focus',()=>showForwarderMenu());
  forwarder.addEventListener('input',()=>{delete forwarder.dataset.companyId;showForwarderMenu();});
- forwarderToggle.onclick=()=>{if(forwarderMenu.hidden)showForwarderMenu('');else closeForwarderMenu();};
+ forwarder.addEventListener('click',()=>{if(forwarderMenu.hidden)showForwarderMenu();});
  forwarderField.addEventListener('focusout',event=>{if(!forwarderField.contains(event.relatedTarget))closeForwarderMenu();});
  forwarderField.addEventListener('keydown',event=>{
   if(event.key==='Escape'){forwarder.focus();closeForwarderMenu();}
