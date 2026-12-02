@@ -399,6 +399,16 @@ input::placeholder,textarea::placeholder{color:#76869a}
 @media(max-width:650px){#contract .contract-pagehead>.btn{width:auto}}
 </style><style>
 #booking .booking-pendency-tall{height:clamp(380px,55vh,700px);overflow:auto}
+#booking .card:has(> .booking-pendency-filters){container-type:inline-size;padding:6px 8px}
+.booking-pendency-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:5px 7px;align-items:end;margin:0 0 5px}
+.booking-pendency-filters > div{min-width:0}
+.booking-pendency-filters label{display:block;line-height:1.15;margin:0 0 3px}
+.booking-pendency-filters :is(input,select){width:100%;min-width:0;height:31px;padding-block:3px;box-sizing:border-box}
+.booking-pendency-filter-actions{display:flex;gap:4px;flex-wrap:wrap}
+.booking-pendency-filter-actions .btn{min-height:31px;padding:3px 6px;margin:0;white-space:nowrap}
+@container (min-width:1180px){
+ .booking-pendency-filters{grid-template-columns:repeat(7,minmax(0,1fr)) minmax(121px,.9fr) minmax(132px,1fr) max-content}
+}
 #bookingPendencyTable thead{position:sticky;top:0;z-index:2}
 #bookingPendencyTable thead th{background:#eaf0f7}
 #bookingPendencyTable .booking-cell-line{
@@ -1636,7 +1646,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div><label>Order / Contract</label><input id="brFilterOrder" placeholder="Ex.: EX-1026" oninput="filterBookingRequestOrders()"></div>
             <div><label>Importer / Buyer</label><input id="brFilterImporter" placeholder="Importador" oninput="filterBookingRequestOrders()"></div>
             <div><label>Destination</label><input id="brFilterDestiny" list="aesPortNames" autocomplete="off" placeholder="Destino" oninput="filterBookingRequestOrders()"></div>
-            <div><label>Status</label><select id="brFilterStatus" onchange="filterBookingRequestOrders()"><option value="released" selected data-no-translate>Liberada</option><option value="">Todos</option><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
+            <div><label for="brFilterStatus">Status</label><select id="brFilterStatus" data-aes-no-search onchange="filterBookingRequestOrders()"><option value="released" selected data-no-translate>Liberada</option><option value="">Todos</option><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
           </div>
           <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th scope="col" data-no-translate title="Quantidade em MT">Quant.</th><th scope="col" data-no-translate title="Contêineres">Cont.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th>Booking</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
@@ -1708,7 +1718,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <section id="booking" class="view">
         <div class="pagehead"><div><h1>Booking Pendency</h1><div class="sub">Pendências simultâneas por processo antes da reserva.</div></div></div>
         <div class="card">
-          <div class="grid4" style="margin-bottom:12px">
+          <div class="booking-pendency-filters">
             <div><label>Order / Number</label><input id="bookingFilterNumber" placeholder="Ex.: EX-1026"></div>
             <div><label>Importer</label><input id="bookingFilterImporter" placeholder="Nome do importador"></div>
             <div><label>Exporter</label><input id="bookingFilterExporter" placeholder="Nome do exportador"></div>
@@ -1717,17 +1727,17 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div><label>Port of Loading</label><input id="bookingFilterOrigin" list="aesPortNames" autocomplete="off" placeholder="Porto de origem"></div>
             <div><label>Port of Discharge</label><input id="bookingFilterDestiny" list="aesPortNames" autocomplete="off" placeholder="Porto de destino"></div>
             <div><label>Shipment Date</label><input id="bookingFilterShipment" type="date"></div>
-          </div>
-          <div class="toolbar" style="margin-bottom:12px">
             <div data-no-translate><label for="bookingFilterPendency">Situação</label>
-              <select id="bookingFilterPendency" onchange="applyBookingFilters()">
+              <select id="bookingFilterPendency" data-aes-no-search onchange="applyBookingFilters()">
                 <option value="pending" selected>Com pendências</option>
                 <option value="">Todas</option>
                 <option value="clear">Sem pendências</option>
               </select>
             </div>
-            <button class="btn primary" onclick="applyBookingFilters()">Aplicar Filtros</button>
-            <button class="btn" onclick="clearBookingFilters()">Limpar</button>
+            <div class="booking-pendency-filter-actions">
+              <button class="btn primary" onclick="applyBookingFilters()">Aplicar Filtros</button>
+              <button class="btn" onclick="clearBookingFilters()">Limpar</button>
+            </div>
           </div>
 <div class="tablewrap booking-pendency-tall"><table id="bookingPendencyTable"><thead><tr><th>Number Contact</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Products</th><th>Origin</th><th>Destiny</th><th>Shipment</th><th>Pendências</th><th>Detalhes / Documentos</th><th>Note</th><th>Task</th></tr></thead><tbody></tbody></table></div>
           <div class="toolbar" style="justify-content:flex-end;margin-top:12px">
@@ -5066,6 +5076,16 @@ function go(id){
 
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+
+  if(id==='booking'){
+    document.getElementById('bookingFilterPendency').value='pending';
+    applyBookingFilters();
+  }
+  if(id==='bookingrequest'){
+    document.getElementById('brFilterStatus').value='released';
+    window.filterBookingRequestOrders?.();
+  }
+
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b===exportMenu?inExportFlow:b.dataset.view===id));
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -5545,11 +5565,6 @@ function clearBookingFilters(){
   if(pendency)pendency.value='pending';
   applyBookingFilters();
 }
-document.addEventListener('click',event=>{
-  if(!event.target.closest('[data-view="booking"]'))return;
-  const pendency=document.getElementById('bookingFilterPendency');
-  if(pendency){pendency.value='pending';applyBookingFilters();}
-});
 function exportBookingExcel(){
   const table=document.getElementById('bookingPendencyTable');
   if(!table) return;
@@ -8559,8 +8574,6 @@ function bookingPortLines(value){
  window.renderAcceptedQuotes=function(){const tb=document.querySelector('#brAcceptedQuotesTable tbody');if(!tb)return;populateAcceptedOverviewOrders();const all=loadAll(),today=new Date();today.setHours(0,0,0,0);const fo=(document.getElementById('brAcceptedFilterOrder')?.value||'').toLowerCase(),fc=(document.getElementById('brAcceptedFilterCompany')?.value||'').toLowerCase(),fr=(document.getElementById('brAcceptedFilterRoute')?.value||'').toLowerCase(),fcur=document.getElementById('brAcceptedFilterCurrency')?.value||'';const rows=[];Object.entries(all).forEach(([order,d])=>(d.quotes||[]).forEach((q,i)=>{if(q.status!=='Accepted'||!q.validity)return;const vd=new Date(q.validity+'T00:00:00');if(vd<today)return;const c=contractRows().find(x=>x.order===order)||{},calc=calcQuote(q,order),days=Math.ceil((vd-today)/86400000),route=`${d.brPOL||'—'} → ${d.brPOD||c.destination||'—'}`;if(fo&&!`${order} ${q.proposalNo||''}`.toLowerCase().includes(fo))return;if(fc&&!`${q.company||''} ${q.line||''}`.toLowerCase().includes(fc))return;if(fr&&!route.toLowerCase().includes(fr))return;if(fcur&&(q.currency||'USD')!==fcur)return;rows.push({order,d,q,i,c,calc,days,route})}));tb.innerHTML=rows.length?rows.sort((a,b)=>a.q.validity.localeCompare(b.q.validity)).map(x=>`<tr><td><b>${esc(x.order)}</b></td><td>${esc(x.q.proposalNo||'—')}</td><td>${x.q.proposalName?`<button class="btn" onclick="openFreightProposal(${x.i},'${esc(x.order)}')">📎 ${esc(x.q.proposalName)}</button>`:'—'}</td><td>${esc(x.q.company||'—')}</td><td>${esc(x.q.line||'—')}</td><td>${esc(x.route)}</td><td>${esc(x.q.currency||'USD')}</td><td>${esc(x.q.ocean||'0')}</td><td>${esc(x.q.thc||'0')}</td><td>${esc(x.q.seal||'0')}</td><td>${esc(x.q.otherCntr||'0')}</td><td>${esc(x.q.blFee||'0')}</td><td>${esc(x.q.docFee||'0')}</td><td>${esc(x.q.otherBL||'0')}</td><td><b>${esc(x.q.currency||'USD')} ${x.calc.totalCntr.toFixed(2)}</b><div class="sub">${x.calc.n} container(s)</div></td><td><b>${esc(x.q.currency||'USD')} ${x.calc.totalBL.toFixed(2)}</b></td><td><b>${esc(x.q.currency||'USD')} ${x.calc.grand.toFixed(2)}</b></td><td>${esc(x.q.freeTime||'—')}</td><td>${esc(x.q.transit||'—')}</td><td>${esc(x.q.validity)}</td><td><span class="badge ${x.days<=3?'warn':'ok'}">${x.days} dia${x.days===1?'':'s'}</span></td><td><span class="badge ok">Accepted</span></td><td><button class="btn primary" onclick="openBookingRequest('${esc(x.order)}')">Abrir / Editar</button></td></tr>`).join(''):'<tr><td colspan="23" class="sub">Nenhuma cotação Accepted com validade vigente para os filtros selecionados.</td></tr>'}
  document.addEventListener('click',e=>{
    if(!e.target.closest('[data-view="bookingrequest"]'))return;
-   document.getElementById('brFilterStatus').value='released';
-   filterBookingRequestOrders();
    setTimeout(refreshBookingRequestOrders,0);
  });
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',refreshBookingRequestOrders);else refreshBookingRequestOrders();
@@ -10733,6 +10746,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   oldOpen(order);
   const row=[...$('bookingPendencyTable').tBodies[0].rows].find(r=>r.dataset.order===order);
   if(!row)return;
+  window.applyBookingFilters?.();
   const hasSaved=row.dataset.savedPendency==='1';
   if(!hasSaved){
    const country=row.dataset.destination||'';
