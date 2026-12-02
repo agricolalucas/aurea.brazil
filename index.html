@@ -1912,6 +1912,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="tabs"><button class="tab active" type="button" id="aesTruckTab" onclick="aesLoadingTab('trucks')">Caminhões</button><button class="tab" type="button" id="aesRemessaTab" onclick="aesLoadingTab('remessas')">Notas de remessa com fim específico</button><button class="tab" type="button" id="aesExportTab" onclick="aesLoadingTab('export')">Nota de exportação</button></div>
   <div id="aesLoadingTrucks">
   <div class="card">
+    <div class="aes-loading-booking-filter">
+      <label for="aesLoadingBookingFilter">Booking</label>
+      <select id="aesLoadingBookingFilter" data-aes-no-search onchange="applyLoadingBookingFilter()">
+        <option value="booked" selected>With booking</option>
+        <option value="all">All orders</option>
+      </select>
+    </div>
     <div class="tablewrap">
       <table>
         <thead>
@@ -5078,6 +5085,18 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </script>
 <script>
 let lookupTarget=null;
+function applyLoadingBookingFilter(){
+  const filter=document.getElementById('aesLoadingBookingFilter');
+  const empty=document.getElementById('aesLoadingBookingEmpty');
+  let hasVisibleOrders=false;
+  for(const row of document.querySelectorAll('#aesLoadingTrucks .tablewrap tbody tr[data-order]')){
+    const number=row.dataset.booking;
+    row.hidden=filter.value==='booked'&&(!number||number==='—'||number==='-');
+    hasVisibleOrders ||= !row.hidden;
+  }
+  if(empty)empty.hidden=hasVisibleOrders;
+}
+
 function go(id){
   if(id==='allOrdersExport')id='contract';
   const exportTabs=document.getElementById('exportFlowTabs');
@@ -5096,6 +5115,11 @@ function go(id){
   if(id==='bookingrequest'){
     document.getElementById('brFilterStatus').value='released';
     window.filterBookingRequestOrders?.();
+  }
+
+  if(id==='loading'){
+    document.getElementById('aesLoadingBookingFilter').value='booked';
+    applyLoadingBookingFilter();
   }
 
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b===exportMenu?inExportFlow:b.dataset.view===id));
@@ -9566,6 +9590,9 @@ Booking Confirmation Date|Data de confirmação do booking
 Order Containers|Contêineres da ordem
 After Shipping|Após o embarque
 In Processing Loading|Carregamento em andamento
+With booking|Com booking
+All orders|Todas as ordens
+No orders with booking.|Nenhuma ordem com booking.
 In Processing Releasing|Liberação em andamento
 Loading|Carregamento
 Releasing|Liberação
@@ -11137,9 +11164,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  function renderLoading(){
    const body=$('loading')?.querySelector('.card table tbody');if(!body)return;body.replaceChildren();
    for(const c of active()){
-     const order=c.order_number,d=c.details||{},p=schedule(order),tr=body.insertRow(),qtyKg=Math.round(num(c.quantity_mt)*1000);
+     const order=c.order_number,d=c.details||{},b=booking(order,c),p=schedule(order),tr=body.insertRow(),qtyKg=Math.round(num(c.quantity_mt)*1000);
      tr.dataset.order=order;
-     cell(tr,order);cell(tr,c.product||'—');cell(tr,d.contractContainerType||booking(order,c).brCntrType||'—');
+     tr.dataset.booking=b.number;
+     cell(tr,order);cell(tr,c.product||'—');cell(tr,d.contractContainerType||b.brCntrType||'—');
      const total=cell(tr,qtyKg.toLocaleString('en-US')+' kg');total.id='loadingTotal-'+order;total.dataset.totalKg=str(qtyKg);
      const shipped=cell(tr,'0 kg');shipped.id='loadingShipped-'+order;
      const balance=cell(tr,qtyKg.toLocaleString('en-US')+' kg');balance.id='loadingBalance-'+order;
@@ -11151,7 +11179,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      const summary=document.createElement('div');summary.id='truckSummary-'+order;summary.className='sub';summary.style.marginTop='6px';actions.append(summary);
      window.refreshTruckControl?.(order);
    }
-   empty(body,11,'Nenhum contrato cadastrado em Contracts.');
+   if(body.rows.length){
+     const row=body.insertRow(),message=row.insertCell();
+     row.id='aesLoadingBookingEmpty';
+     message.colSpan=11;
+     message.className='sub';
+     message.textContent='No orders with booking.';
+   }else empty(body,11,'Nenhum contrato cadastrado em Contracts.');
+   applyLoadingBookingFilter();
  }
  function renderReleasing(){
    const body=$('releasing')?.querySelector('.card .tablewrap table tbody');if(!body)return;body.replaceChildren();
@@ -14464,6 +14499,14 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #loading > .tabs .tab {
   padding:4px 7px;
 }
+#aesLoadingTrucks .aes-loading-booking-filter {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:0 0 5px;
+}
+#aesLoadingBookingFilter { width:auto; min-height:28px; padding:3px 7px; }
+#aesLoadingTrucks tr[hidden] { display:none; }
 #schedule :is(.aes-plan-overview,.aes-plan-flow,.aes-plan-order-chooser) {
   margin-bottom:5px;
 }
