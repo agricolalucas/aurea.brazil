@@ -334,9 +334,22 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-filters{background:#f7faff;padding:12px;border-radius:9px;border:1px solid #e0e9f3}
 #bookingrequest .aes-freight-row{background:#f7fbff;border:1px solid #e2ebf5;border-radius:10px;padding:12px}
 #bookingrequest.br-workspace-active .br-orders-card,#bookingrequest.br-workspace-active .br-catalogue{display:none}
-#bookingrequest #bookingRequestWorkspace{display:none!important}#bookingrequest .br-inline-responsible{display:block;margin-top:6px;width:100%}#bookingrequest .br-agent-row{display:flex;gap:6px}#bookingrequest .br-agent-row input{flex:1;min-width:180px}#bookingrequest .br-agent-row button{white-space:nowrap}#bookingrequest .br-agent-field{grid-column:span 2}#bookingrequest .br-inline-proposal{width:20ch}#bookingrequest .br-quote-hint{display:block;color:#647c95;margin-top:4px}#bookingrequest .br-inline-actions .btn{white-space:nowrap}#bookingrequest .br-inline-actions{flex-wrap:wrap}
-#bookingrequest .br-booking-overlay:not([hidden]){position:fixed;inset:0;z-index:1000;background:#102a43a8;display:grid;place-items:center;padding:16px}
-#bookingrequest .br-booking-overlay[hidden]{display:none!important}#bookingrequest .br-booking-dialog{width:min(1050px,96vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 24px 70px #071c3670}#bookingrequest .br-booking-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:7px 12px 14px;color:#173b63;border-bottom:1px solid #dce6f0}#bookingrequest .br-booking-dialog-head h2{margin:4px 0 0;font-size:20px}#bookingrequest .br-booking-dialog{width:min(940px,96vw);padding:14px 18px}#bookingrequest .br-modal-section{padding:15px 12px;border-bottom:1px solid #e3eaf2}#bookingrequest .br-modal-section h3{font-size:15px;color:#183f69;margin:0 0 11px}#bookingrequest .br-modal-section .sub{margin:-5px 0 10px}#bookingrequest .br-modal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}#bookingrequest .br-modal-grid label{display:block;margin-bottom:4px;font-size:12px;font-weight:700;color:#3a5470}#bookingrequest .br-modal-grid input{width:100%;box-sizing:border-box}#bookingrequest .br-span-all{grid-column:1/-1}#bookingrequest .br-agent-field{grid-column:span 2}#bookingrequest .br-text-add{border:0;background:none;color:#23649e;font-size:11px;font-weight:700;padding:3px 0;white-space:nowrap;cursor:pointer}#bookingrequest .br-manual-agent:not([hidden]){display:flex;gap:6px;margin-top:6px}#bookingrequest .br-manual-agent[hidden]{display:none}#bookingrequest .br-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 12px 4px}@media(max-width:760px){#bookingrequest .br-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#bookingrequest .br-agent-field{grid-column:1/-1}}@media(max-width:540px){#bookingrequest .br-modal-grid{grid-template-columns:1fr}#bookingrequest .br-agent-field{grid-column:auto}}
+#bookingrequest #bookingRequestWorkspace{display:none!important}#bookingrequest .br-inline-responsible{display:block;margin-top:6px;width:100%}#bookingrequest .br-inline-proposal{width:20ch}#bookingrequest .br-quote-hint{display:block;color:#647c95;margin-top:4px}#bookingrequest .br-inline-actions .btn{white-space:nowrap}#bookingrequest .br-inline-actions{flex-wrap:wrap}
+#bookingrequest .br-booking-overlay:not([hidden]){position:fixed;inset:0;z-index:1000;background:#102a43a8;display:grid;place-items:center;padding:10px}
+#bookingrequest .br-booking-overlay[hidden]{display:none!important}
+#bookingrequest .br-booking-dialog{width:min(760px,100%);max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;background:#fff;border:1px solid #cbd9e7;border-radius:9px;padding:8px;box-shadow:0 18px 46px #071c3654}
+#bookingrequest .br-booking-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px 6px;color:#173b63}
+#bookingrequest .br-booking-dialog-head h2{margin:0;font-size:17px;line-height:1.2}
+#bookingrequest .br-modal-section{border:1px solid #d5e1ed;border-radius:5px;margin:0 0 6px}
+#bookingrequest .br-modal-section h3{margin:0;padding:4px 6px;background:#e8f0f8;border-radius:4px 4px 0 0;font-size:12px;color:#183f69}
+#bookingrequest .br-modal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#e3ebf3}
+#bookingrequest .br-modal-grid > div{min-width:0;background:#fff;padding:3px 5px}
+#bookingrequest .br-modal-grid label{display:block;margin:0 0 2px;font-size:10px;line-height:1.2;font-weight:700;color:#3a5470}
+#bookingrequest .br-modal-grid input{width:100%;min-width:0;height:28px;min-height:28px;padding:2px 5px;box-sizing:border-box;border-radius:4px;font-size:12px}
+#bookingrequest .br-modal-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:5px;padding:0 2px}
+#bookingrequest .br-booking-dialog .btn{margin:0;padding:3px 7px;min-height:28px;font-size:11px}
+@media(max-width:620px){#bookingrequest .br-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){#bookingrequest .br-modal-grid{grid-template-columns:1fr}}
 #bookingrequest .br-inline-number{min-width:145px;width:155px}#bookingrequest .br-inline-status{width:17ch}#bookingrequest .br-inline-actions{display:flex;gap:3px}#bookingrequest .br-schedule-summary{padding:14px 16px;border:1px solid #c9dced;border-radius:10px;background:#f5faff;color:#234562;line-height:1.6}
 #bookingrequest .br-stage-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @media(max-width:900px){#bookingrequest .br-hero{align-items:flex-start;flex-direction:column}#bookingrequest .br-flow{grid-template-columns:repeat(2,1fr)}#bookingrequest .br-section-head{flex-wrap:wrap}}
@@ -555,7 +568,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 #contractsTable>tbody>tr>td:nth-child(2){display:none!important}
 </style>
 </head>
-<body><datalist id="aesCarrierList"></datalist><datalist id="aesBookingAgentList"></datalist><datalist id="aesBookingResponsibleList"></datalist>
+<body><datalist id="aesCarrierList"></datalist><datalist id="aesBookingResponsibleList"></datalist>
 <div class="app">
   <aside class="sidebar" id="aesMainSidebar">
     <div class="logo">AUREA <span>EXPORT SYSTEM</span><small>AES · Export Management ERP</small></div>
@@ -1701,7 +1714,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <div><label for="brETA">ETA</label><input id="brETA" type="date"></div>
               <div><label for="brConfirmedFreeTime">Prazo livre origem (dias)</label><input id="brConfirmedFreeTime" type="number" min="0"></div>
               <div><label for="brDestinationFreeTime">Prazo livre destino (dias)</label><input id="brDestinationFreeTime" type="number" min="0"></div>
-              <div class="br-agent-field"><label for="brFreightAgent">Agente de carga</label><div class="br-agent-row"><input id="brFreightAgent" list="aesBookingAgentList" placeholder="Selecionar do USER"><button class="br-text-add" type="button" onclick="aesBookingRegisterAgent()">+ Cadastrar Não Usuário</button></div><div id="brManualAgentBox" class="br-manual-agent" hidden><input id="brManualAgentName" placeholder="Nome do agente externo"><button class="btn" type="button" onclick="aesBookingApplyManualAgent()">Usar</button></div></div>
             </div></div>
             <input type="hidden" id="brCarrierLegalName"><input type="hidden" id="brCarrierTaxId"><input type="hidden" id="brCarrierCountry"><input type="hidden" id="brCarrierEmail"><input type="hidden" id="brCarrierPhone"><input type="hidden" id="brCarrierAddress">
             <div class="br-modal-section"><h3>Deadlines confirmados</h3><div class="br-modal-grid">
@@ -8524,7 +8536,7 @@ function bookingPortLines(value){
    const proposalId=row.querySelector('.br-inline-proposal')?.value;
    if(!proposalId){notify('Selecione uma proposta para esta Order.');row.querySelector('.br-inline-proposal')?.focus();return}
    if(!await aesSaveBookingFromList(button))return;
-   for(const id of ['brBookingNo','brFreightAgent','brDestinationFreeTime','brCarrierLegalName','brCarrierTaxId','brCarrierCountry','brCarrierEmail','brCarrierPhone','brCarrierAddress','brLine','brVessel','brVoyage','brConfirmDate','brEmptyRelease','brReceiving','brCyCutoff','brSiCutoff','brVgmCutoff','brDraftDeadline','brDocsCutoff','brETD','brETA','brTransshipment','brConfirmedFreeTime','brNotes']){const field=document.getElementById(id);if(field)field.value=''}
+   for(const id of ['brBookingNo','brDestinationFreeTime','brCarrierLegalName','brCarrierTaxId','brCarrierCountry','brCarrierEmail','brCarrierPhone','brCarrierAddress','brLine','brVessel','brVoyage','brConfirmDate','brEmptyRelease','brReceiving','brCyCutoff','brSiCutoff','brVgmCutoff','brDraftDeadline','brDocsCutoff','brETD','brETA','brTransshipment','brConfirmedFreeTime','brNotes']){const field=document.getElementById(id);if(field)field.value=''}
    openBookingRequest(order);
    const older=loadAll()[order]?.brConfirmedFreeTime||'';if(older&&!document.getElementById('brConfirmedFreeTime').value){const match=String(older).match(/\d+(?:[.,]\d+)?/);if(match)document.getElementById('brConfirmedFreeTime').value=match[0].replace(',','.')}
    document.getElementById('bookingRequestWorkspace').style.display='none';
@@ -8554,7 +8566,7 @@ function bookingPortLines(value){
      empty.cells[0].textContent=status==='released'?'Nenhuma ordem liberada encontrada.':'Nenhuma ordem encontrada.';
    }
  }
- const ids=['brCntrType','brCntrAmount','brPOL','brPOD','brStatus','brRequestDate','brRequestedLine','brRequestedVessel','brRequestedVoyage','brRequestInstructions','brBookingNo','brFreightAgent','brDestinationFreeTime','brCarrierLegalName','brCarrierTaxId','brCarrierCountry','brCarrierEmail','brCarrierPhone','brCarrierAddress','brLine','brVessel','brVoyage','brConfirmDate','brEmptyRelease','brReceiving','brCyCutoff','brSiCutoff','brVgmCutoff','brDraftDeadline','brDocsCutoff','brETD','brETA','brTransshipment','brConfirmedFreeTime','brNotes'];
+ const ids=['brCntrType','brCntrAmount','brPOL','brPOD','brStatus','brRequestDate','brRequestedLine','brRequestedVessel','brRequestedVoyage','brRequestInstructions','brBookingNo','brDestinationFreeTime','brCarrierLegalName','brCarrierTaxId','brCarrierCountry','brCarrierEmail','brCarrierPhone','brCarrierAddress','brLine','brVessel','brVoyage','brConfirmDate','brEmptyRelease','brReceiving','brCyCutoff','brSiCutoff','brVgmCutoff','brDraftDeadline','brDocsCutoff','brETD','brETA','brTransshipment','brConfirmedFreeTime','brNotes'];
  let current='';
  window.openBookingRequest=function(order){const c=contractRows().find(x=>x.order===order);if(!c)return;current=order;document.getElementById('bookingRequestWorkspace').style.display='block';document.getElementById('bookingRequestOrdersTable').closest('.card').style.display='none';document.getElementById('brOrderTitle').textContent=order;document.getElementById('brContractSummary').textContent=`${c.contract} · ${c.importer} · ${c.product} · ${c.qty} MT · ${c.cntrAmount} × ${c.cntrType}`;[['brOrder',c.order],['brContract',c.contract],['brCntrType',c.cntrType],['brCntrAmount',c.cntrAmount],['brPOL',c.pol],['brPOD',c.pod]].forEach(([id,v])=>document.getElementById(id).value=v||'');const d=loadAll()[order]||{};ids.forEach(id=>{const e=document.getElementById(id);if(e&&d[id]!==undefined&&d[id]!==''&&(!['brPOL','brPOD'].includes(id)||firstBookingPort(d[id])))e.value=d[id]});['brCntrType','brCntrAmount','brPOL','brPOD'].forEach(id=>{const e=document.getElementById(id);if(e)e.readOnly=true});document.querySelectorAll('#bookingRequestWorkspace button[onclick^="toggleBookingFieldEdit"]').forEach(b=>b.textContent='✎');if(!document.getElementById('brStatus').value)document.getElementById('brStatus').value='Pending Quotation';renderQuotes();document.getElementById('bookingRequestWorkspace').scrollIntoView({behavior:'smooth',block:'start'})}
  window.toggleBookingFieldEdit=function(id,button){const input=document.getElementById(id);if(!input)return;input.readOnly=!input.readOnly;button.textContent=input.readOnly?'✎':'✓';if(!input.readOnly){input.focus();input.select()}else saveBookingRequest(true)}
@@ -10103,7 +10115,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     try {
       const request=editId===null ? client.from('companies').insert(record) : client.from('companies').update(record).eq('id',editId);
       const {data:savedUser,error}=await request.select('id').single(); if(error) throw error;
-      await loadUsers(); editId=null; window.clearUser(); window.aesBookingAgentCreated?.(name);
+      await loadUsers(); editId=null; window.clearUser();
       window.notify('USER salvo no Supabase.');
       document.dispatchEvent(new CustomEvent('aes-user-saved',{detail:{...record,id:savedUser.id}}));
       await window.aesReturnFromUserCreate?.({...record,id:savedUser.id});
@@ -13516,7 +13528,7 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
  const $=id=>document.getElementById(id);
  const carrierNames={MSC:'Mediterranean Shipping Company (MSC)',Maersk:'A.P. Moller - Maersk', 'CMA CGM':'CMA CGM Group',COSCO:'COSCO Shipping Lines','Hapag-Lloyd':'Hapag-Lloyd AG',ONE:'Ocean Network Express (ONE)',Evergreen:'Evergreen Marine Corporation',HMM:'HMM Co., Ltd.','Yang Ming':'Yang Ming Marine Transport Corporation',ZIM:'ZIM Integrated Shipping Services',PIL:'Pacific International Lines (PIL)','Wan Hai':'Wan Hai Lines',OOCL:'Orient Overseas Container Line (OOCL)',RCL:'Regional Container Lines (RCL)',SITC:'SITC International Holdings'};
  const carriers=[...Object.values(carrierNames),'X-Press Feeders','Unifeeder','Sinokor Merchant Marine','SeaLead Shipping','Matson Navigation Company','Grimaldi Lines','Swire Shipping','FESCO Transportation Group','Samskip','Emirates Shipping Line','NCL','Turkon Line','Arkas Line','Global Feeder Shipping','Mercosul Line'];
- let people=[],returnToBooking=false;
+ let people=[];
  const clean=x=>String(x||'').trim();
  function fillList(id,values){const list=$(id);if(!list)return;list.replaceChildren();for(const value of [...new Set(values.map(clean).filter(Boolean))])list.append(new Option(value,value))}
  function applyCarrierLists(){
@@ -13530,15 +13542,12 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
  async function loadPeople(){
    const client=window.aesSharedClient;if(!client)return;
    const {data,error}=await client.from('companies').select('id,name,profile_type,contacts,address,country,tax_id,email,phone,contact_name').order('name').limit(2000);
-   if(error){window.notify?.('USER indisponível para agente de carga: '+error.message);return}
+   if(error){window.notify?.('Cadastro indisponível para armadores e responsáveis: '+error.message);return}
    people=data||[];
-   fillList('aesBookingAgentList',people.map(x=>x.name));
    fillList('aesBookingResponsibleList',people.flatMap(x=>[x.name,...(Array.isArray(x.contacts)?x.contacts.map(c=>c.name):[])]));
    fillList('aesCarrierList',[...carriers,...people.filter(x=>/armador|shipping line/i.test(x.profile_type||'')).map(x=>x.name)]);
    applyCarrierLists();if(!$('brBookingModal')?.hidden&&$('brLine')?.value)window.aesBookingCarrierChanged?.(true);
  }
- window.aesBookingRegisterAgent=function(){const panel=$('brManualAgentBox');panel.hidden=!panel.hidden;if(!panel.hidden)$('brManualAgentName').focus()};
- window.aesBookingApplyManualAgent=function(){const value=$('brManualAgentName').value.trim();if(!value)return window.notify?.('Informe o nome do agente de carga.');$('brFreightAgent').value=value;$('brManualAgentBox').hidden=true};
  window.aesBookingCarrierChanged=function(preserve=false){
    const raw=$('brLine').value.trim(),alias=Object.keys(carrierNames).find(x=>x.toLowerCase()===raw.toLowerCase());
    const full=alias?carrierNames[alias]:raw; if(alias)$('brLine').value=full;
@@ -13546,11 +13555,6 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
    const fields={brCarrierLegalName:registered?.name||full,brCarrierTaxId:registered?.tax_id||'',brCarrierCountry:registered?.country||'',brCarrierEmail:registered?.email||'',brCarrierPhone:registered?.phone||'',brCarrierAddress:registered?.address||''};
    for(const [id,value] of Object.entries(fields))if(!preserve||!$(id).value)$(id).value=value;
 
- };
- window.aesBookingAgentCreated=async function(name){
-   if(!returnToBooking)return;returnToBooking=false;await loadPeople();go('bookingrequest');
-   $('brFreightAgent').value=name;$('brBookingModal').hidden=false;
-   window.notify?.('Agente de carga cadastrado em USER e selecionado no booking.');
  };
  document.addEventListener('DOMContentLoaded',()=>{
    fillList('aesCarrierList',carriers);applyCarrierLists();
