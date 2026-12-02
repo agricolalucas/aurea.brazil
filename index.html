@@ -1719,6 +1719,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div><label>Shipment Date</label><input id="bookingFilterShipment" type="date"></div>
           </div>
           <div class="toolbar" style="margin-bottom:12px">
+            <div data-no-translate><label for="bookingFilterPendency">Situação</label>
+              <select id="bookingFilterPendency" onchange="applyBookingFilters()">
+                <option value="pending" selected>Com pendências</option>
+                <option value="">Todas</option>
+                <option value="clear">Sem pendências</option>
+              </select>
+            </div>
             <button class="btn primary" onclick="applyBookingFilters()">Aplicar Filtros</button>
             <button class="btn" onclick="clearBookingFilters()">Limpar</button>
           </div>
@@ -5492,6 +5499,7 @@ function applyBookingFilters(){
   const origin=q('bookingFilterOrigin');
   const destiny=q('bookingFilterDestiny');
   const shipment=q('bookingFilterShipment');
+  const pendency=q('bookingFilterPendency');
 
   const headers=[...table.tHead.rows[0].cells].map(c=>c.innerText.toLowerCase().trim());
   const idx=(...names)=>headers.findIndex(h=>names.some(n=>h.includes(n)));
@@ -5502,9 +5510,10 @@ function applyBookingFilters(){
   const iProduct=idx('products','product');
   const iOrigin=idx('origin','origem','port of loading','porto de embarque');
   const iDestiny=idx('destiny','destino','port of discharge','porto de descarga');
-  const iShipment=idx('shipment');
+  const iShipment=headers.findIndex(h=>/^(shipment|embarque|data de embarque)$/.test(h));
 
   [...table.tBodies[0].rows].forEach(row=>{
+    if(!row.dataset.order)return;
     const cells=[...row.cells].map(c=>(c.dataset.bookingValue??c.innerText).toLowerCase().trim());
     const match=(filter,index)=>!filter || index<0 || (cells[index]||'').includes(filter);
     let shipmentOk=true;
@@ -5523,7 +5532,8 @@ function applyBookingFilters(){
       match(container,iContainer) &&
       (iOrigin<0 || matchesPortFilter(cells[iOrigin],origin)) &&
       (iDestiny<0 || matchesPortFilter(cells[iDestiny],destiny)) &&
-      shipmentOk;
+      shipmentOk &&
+      (!pendency || row.dataset.pendency===pendency);
     row.style.display=ok?'':'none';
   });
 }
@@ -5531,9 +5541,15 @@ function clearBookingFilters(){
   ['bookingFilterNumber','bookingFilterImporter','bookingFilterExporter','bookingFilterProduct','bookingFilterContainer','bookingFilterOrigin','bookingFilterDestiny','bookingFilterShipment'].forEach(id=>{
     const e=document.getElementById(id); if(e) e.value='';
   });
-  const table=document.getElementById('bookingPendencyTable');
-  if(table) [...table.tBodies[0].rows].forEach(r=>r.style.display='');
+  const pendency=document.getElementById('bookingFilterPendency');
+  if(pendency)pendency.value='pending';
+  applyBookingFilters();
 }
+document.addEventListener('click',event=>{
+  if(!event.target.closest('[data-view="booking"]'))return;
+  const pendency=document.getElementById('bookingFilterPendency');
+  if(pendency){pendency.value='pending';applyBookingFilters();}
+});
 function exportBookingExcel(){
   const table=document.getElementById('bookingPendencyTable');
   if(!table) return;
@@ -8829,6 +8845,7 @@ function bookingPortLines(value){
     const rows=[...document.querySelectorAll('#bookingPendencyTable tbody tr')];
     const row=rows.find(r=>(r.cells?.[0]?.textContent||'').trim()===order);if(!row)return;
     const p=pendingList(d), cell=row.cells[9], note=row.cells[11];
+    row.dataset.pendency=p.length?'pending':'clear';
     if(!p.length){
       cell.innerHTML='<span class="badge ok">Sem pendências</span>';
       note.innerHTML='<span class="badge ok">Liberado</span>';
@@ -8851,6 +8868,7 @@ function bookingPortLines(value){
       if(writeError)throw writeError;
       if(!updated?.length)throw Error('Não foi possível atualizar o contrato no Supabase.');
       const all=loadAll();all[order]=d;saveAll(all);serverData.set(order,d);updateTable(order,d);
+      window.applyBookingFilters?.();
       await window.aesReloadContracts?.();
       window.notify?.(released?'Pendências concluídas. Contrato liberado para Programação no Supabase.':'Pendências salvas. Contrato aguardando liberação.');
     }catch(error){window.notify?.('Falha ao salvar liberação no Supabase: '+error.message);return}
@@ -10666,12 +10684,25 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const port=firstBookingPort(value)||'—';
    bookingCellLines(cell,port,bookingPortLines(port));
  }
+ function bookingShipmentSortKey(value){
+  const text=String(value??'').trim();
+  const date=/^(\d{4})-(0[1-9]|1[0-2])(?:-(\d{2}))?$/.exec(text);
+  if(date)return date[1]+'-'+date[2]+'-'+(date[3]||'01');
+  const dateBR=/^(?:(\d{2})\/)?(0[1-9]|1[0-2])\/(\d{4})$/.exec(text);
+  return dateBR?dateBR[3]+'-'+dateBR[2]+'-'+(dateBR[1]||'01'):'';
+ }
  window.renderBookingPendencyOrders=function(contracts,names,companies){
   const body=$('bookingPendencyTable')?.tBodies[0];if(!body)return;
   body.replaceChildren();
   const countries=new Map((companies||[]).map(c=>[Number(c.id),c.country||'']));
   if(!contracts.length){const row=body.insertRow(),cell=row.insertCell();cell.colSpan=13;cell.className='sub';cell.textContent='Nenhuma Order cadastrada em Contracts.';$('bookingPendencyDetail').style.display='none';return}
-  for(const contract of contracts){
+  const month=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit'}).slice(0,7);
+  const sorted=contracts.map(contract=>{
+   const details=contract.details||{};
+   const key=bookingShipmentSortKey(details.shippingForecastStart)||bookingShipmentSortKey(details.shippingForecastEnd);
+   return {contract,key,priority:!key?2:key.slice(0,7)<month?1:0};
+  }).sort((a,b)=>a.priority-b.priority||(a.priority===1?b.key.localeCompare(a.key):a.key.localeCompare(b.key)));
+  for(const {contract} of sorted){
    const d=contract.details||{},row=body.insertRow(),order=contract.order_number;
    const importer=names.get(Number(contract.importer_id))||'—',exporter=names.get(Number(contract.exporter_id))||'—';
    const destination=countries.get(Number(contract.importer_id))||d.contractPortDestiny||contract.port_of_discharge||'—';
