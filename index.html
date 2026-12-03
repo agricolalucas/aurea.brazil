@@ -756,6 +756,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 <div id="contractListView">
   <div class="card contract-filters">
     <div class="contract-filter-grid" role="group" aria-label="Filtros de contratos">
+      <div><label for="contractOrderFilter">Nº da ordem</label><input id="contractOrderFilter" type="search" placeholder="Buscar ordem" oninput="filterContracts()"></div>
       <div><label for="contractDateFrom">Data Inicial</label><input id="contractDateFrom" type="date"></div>
       <div><label for="contractDateTo">Data Final</label><input id="contractDateTo" type="date"></div>
       <div><label for="contractExporterFilter">Exportador</label><input id="contractExporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
@@ -5332,6 +5333,7 @@ function showContractList(){
   document.getElementById('contractListView').style.display='block';
 }
 function filterContracts(){
+  const orderQuery=exportOrderKey(document.getElementById('contractOrderFilter').value);
   const from=document.getElementById('contractDateFrom').value;
   const to=document.getElementById('contractDateTo').value;
   const exp=document.getElementById('contractExporterFilter').value;
@@ -5343,7 +5345,8 @@ function filterContracts(){
     const d=tr.dataset.date||'';
     const isCancelled=tr.dataset.cancelled==='yes';
     const cancellationVisible=cancelled==='all'||(cancelled==='yes'&&isCancelled)||(cancelled==='no'&&!isCancelled);
-    const visible=cancellationVisible&&(!from||d>=from)&&(!to||d<=to)&&(!exp||(tr.dataset.exporter||'').toLowerCase().includes(exp.toLowerCase()))&&(!imp||(tr.dataset.importer||'').toLowerCase().includes(imp.toLowerCase()))&&(!prod||tr.dataset.product===prod);
+    const orderMatches=!orderQuery||exportOrderKey(tr.cells[0]?.textContent).includes(orderQuery);
+    const visible=cancellationVisible&&orderMatches&&(!from||d>=from)&&(!to||d<=to)&&(!exp||(tr.dataset.exporter||'').toLowerCase().includes(exp.toLowerCase()))&&(!imp||(tr.dataset.importer||'').toLowerCase().includes(imp.toLowerCase()))&&(!prod||tr.dataset.product===prod);
     tr.style.display=visible?'':'none';
     if(visible) count++;
   });
@@ -5351,6 +5354,7 @@ function filterContracts(){
   window.refreshContractListTotals?.();
 }
 function clearContractFilters(){
+  document.getElementById('contractOrderFilter').value='';
   document.getElementById('contractDateFrom').value='';
   document.getElementById('contractDateTo').value='';
   document.getElementById('contractExporterFilter').value='';
