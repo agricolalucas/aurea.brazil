@@ -9409,6 +9409,7 @@ Salvar|Save
 Excluir|Delete
 Editar|Edit
 Abrir|Open
+Copiar|Copy
 Fechar|Close
 Limpar|Clear
 Pesquisar|Search
@@ -10356,6 +10357,36 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     fields().forEach((el,index)=>{if(el.closest('#contractDocumentsBody')||el.classList.contains('aes-search-select-input'))return;const key=el.id||'field_'+index;if(key==='contractIncoterm'){el.value=resolveContractIncoterm(data,data['field_'+index]);return}if(Object.hasOwn(data,key)){if(el.type==='checkbox')el.checked=Boolean(data[key]);else el.value=el.type==='month'?String(data[key]||'').slice(0,7):data[key]}});
     window.calculateContractValues?.();window.toggleContractBroker?.();
   }
+  function populateContract(c){
+    $('consigneeSameAsImporter').checked=false;
+    restore(c.details);
+    $('contractOrderNumber').value=c.order_number;
+    for(const [id,searchId,hiddenId] of companyFields){
+      const companyId=id==='contractImporterId'?c.importer_id:c.exporter_id;
+      $(id).value=String(companyId||'');
+      $(searchId).value=names.get(Number(companyId))||'';
+      $(hiddenId).value=$(searchId).value;
+    }
+    $('contractProduct').value=c.product||'';
+    $('contractQuantityTon').value=c.quantity_mt??'';
+    $('contractUnitPrice').value=c.unit_price??'';
+    $('contractPortOrigin').value=c.port_of_loading||'';
+    $('contractPortDestiny').value=c.port_of_discharge||'';
+  }
+  function copyContract(c){
+    window.showContractForm();
+    const order=$('contractOrderNumber').value;
+    const details={...c.details,contractOrderNumber:order,cNotify:'',siNotify1:'',siNotify2:''};
+    for(const id of ['cNotify','siNotify1','siNotify2'])delete $(id).dataset.companyId;
+    for(const id of ['siNotify1Details','siNotify2Details'])$(id).textContent='Nenhum USER selecionado.';
+    $('contractIssueDate').value=c.details?.contractIssueDate||contractIssueDateInCuiaba(c.created_at);
+    for(const el of fields())if(!el.id)el.value='';
+    populateContract({...c,order_number:order,importer_id:null,details});
+    syncConsignee();
+    window.calculateContractValues?.();
+    document.querySelector('#contractFormView [data-tab="c1"]').click();
+    $('contractImporterSearch').focus();
+  }
   function contractListIncoterm(details){return resolveContractIncoterm(details)||'—'}
   async function load(){
     if(!client)throw new Error('Supabase indisponível.');
@@ -10432,6 +10463,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const action=row.insertCell(),button=document.createElement('button');
       button.className='btn contract-open-action';button.type='button';button.textContent='Abrir';
       button.addEventListener('click',()=>window.showContractForm(c.order_number));action.append(button);
+      const copy=document.createElement('button');
+      copy.className='btn contract-secondary-action';copy.type='button';copy.textContent='Copiar';
+      copy.addEventListener('click',()=>copyContract(c));action.append(copy);
       if(row.dataset.cancelled==='yes'){
         const badge=document.createElement('span');badge.className='badge bad';badge.textContent='Cancelado';action.append(badge);
         const why=document.createElement('button');why.type='button';why.className='btn';why.textContent='Motivo';why.onclick=()=>window.showCancelledContractReason(why);action.append(why);
@@ -10528,7 +10562,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   document.addEventListener('DOMContentLoaded',()=>{
     const original=window.showContractForm;
-    window.showContractForm=function(order){original(order);closeCompanyMenus();const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c){$('consigneeSameAsImporter').checked=false;restore(c.details);$('contractOrderNumber').value=c.order_number;for(const [id,searchId,hiddenId] of companyFields){const companyId=id==='contractImporterId'?c.importer_id:c.exporter_id;$(id).value=String(companyId||'');$(searchId).value=names.get(Number(companyId))||'';$(hiddenId).value=$(searchId).value}$('contractProduct').value=c.product||'';$('contractQuantityTon').value=c.quantity_mt??'';$('contractUnitPrice').value=c.unit_price??'';$('contractPortOrigin').value=c.port_of_loading||'';$('contractPortDestiny').value=c.port_of_discharge||'';}}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=''}$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncConsignee();window.calculateContractValues?.()};
+    window.showContractForm=function(order){original(order);closeCompanyMenus();const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=''}$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncConsignee();window.calculateContractValues?.()};
     for(const [id,searchId,hiddenId] of companyFields){const input=$(searchId),menu=$(searchId+'Results');input.addEventListener('input',()=>{$(id).value='';$(hiddenId).value='';if(id==='contractImporterId')syncConsignee();showCompanySuggestions(id,searchId,hiddenId)});input.addEventListener('focus',()=>showCompanySuggestions(id,searchId,hiddenId,true));input.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')];const current=options.indexOf(document.activeElement);if(event.key==='Escape'){closeCompanyMenus();input.blur()}else if(event.key==='ArrowDown' && !menu.hidden){event.preventDefault();options[0]?.focus()}else if(event.key==='Enter' && !menu.hidden && options.length){event.preventDefault();options[0].click()}});menu.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')],i=options.indexOf(document.activeElement);if(event.key==='ArrowDown'){event.preventDefault();options[(i+1)%options.length]?.focus()}else if(event.key==='ArrowUp'){event.preventDefault();if(i===0)input.focus();else options[i-1]?.focus()}else if(event.key==='Escape'){event.preventDefault();closeCompanyMenus();input.focus()}})}
     document.addEventListener('click',event=>{if(!event.target.closest('.company-combobox'))closeCompanyMenus()});
     $('consigneeSameAsImporter').addEventListener('change',syncConsignee);
