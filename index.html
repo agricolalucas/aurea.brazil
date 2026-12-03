@@ -11928,8 +11928,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
 
   function field(label,value){return {label,value};}
-  function party(label,name){
-   const company=findRemessaUser(name),contact=company?.contacts?.[0];
+  function party(label,name,companyId){
+   const registered=companyId&&userLocations.find(user=>String(user.id)===String(companyId));
+   const company=registered||findRemessaUser(name),contact=company?.contacts?.[0];
    return [
     field(label,company?.name||name),
     field('Endereço',company?.address),
@@ -12035,11 +12036,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const currencies=m.currency==='BRL'?[['BRL',price]]:[[m.currency,price],['BRL',fx>0?price*fx:0]];
   const sections=[];
   sections.push(['Identificação da nota',[
-   {blocks:[[field('Ordem',order)],[field('Contrato',r.contract)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))]]},
-   {blocks:[[field('CFOP',r.cfop)],[field('NF-e de remessa',r.xml?.number)],[field('Chave de acesso da NF-e',r.xml?.key)]],weights:[0.7,1.2,3.1]}
+   {blocks:[[field('Ordem',order)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))],[field('CFOP',r.cfop)]]}
   ]]);
-  sections.push(['Remetente e destinatário',[
-   {blocks:[party('Remetente',r.sender),party('Destinatário',r.receiver)]}
+  sections.push(['Remetente e transportadora',[
+   {blocks:[party('Remetente',r.sender),party('Transportadora',t.carrier,t.carrierId)]}
   ]]);
   sections.push(['Locais de retirada e entrega',[
    {blocks:[party('Local de retirada',r.pickup),party('Local de entrega',r.delivery)]}
@@ -12125,7 +12125,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 
   const version=++remessaPreviewVersion;
   const fields=formData(),product=unit(note.order);
-  const waitingForAddresses=[fields.sender,fields.receiver,fields.pickup,fields.delivery]
+  const waitingForAddresses=[fields.sender,truck.carrier,fields.pickup,fields.delivery]
    .some(name=>name&&!findRemessaUser(name));
   const addresses=waitingForAddresses?remessaUsersRequest:undefined;
 
