@@ -4705,11 +4705,18 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label>Peso Total Carregado (KG)</label><input id="truckWeight" type="number" min="0" step="0.01" placeholder="Peso total da carga no caminhão" oninput="calculateTruckBags()"></div>
       <div><label>Total de Sacos</label><input id="truckBagTotal" readonly placeholder="Calculado automaticamente"><div class="sub">Peso Total ÷ Peso da Sacaria</div></div>
 
-      <div><label>Motorista</label><input id="truckDriver" placeholder="Nome do motorista"></div>
+      <div id="truckDriverSearch" class="aes-user-combobox" data-no-translate>
+        <label for="truckDriver">Motorista</label>
+        <input id="truckDriver" placeholder="Buscar por nome, CPF ou telefone" autocomplete="off" aria-controls="truckDriverResults">
+        <div id="truckDriverResults" class="aes-user-suggestions" role="group" aria-label="Motoristas cadastrados" hidden></div>
+      </div>
+      <input id="truckDriverCpf" type="hidden">
+      <input id="truckDriverPhone" type="hidden">
       <div><label>Placa</label><input id="truckPlate" placeholder="Placa"></div>
       <div><label for="truckUnloadingPlace">Local de Descarga</label><input id="truckUnloadingPlace" placeholder="Buscar local no Cadastro" autocomplete="off"></div>
       <div><label for="truckCarrier">Transportadora</label><input id="truckCarrier" placeholder="Buscar transportadora no Cadastro" autocomplete="off"></div>
       <div><label for="truckGrossWeight">Peso Bruto (KG)</label><input id="truckGrossWeight" type="number" min="0.01" step="0.01" placeholder="Peso bruto em kg"></div>
+      <div><label for="truckBagTare">Tara da sacaria (kg)</label><input id="truckBagTare" type="number" min="0" step="any" placeholder="Tara total das embalagens"></div>
     </div>
     <div class="toolbar" style="margin-top:12px;justify-content:flex-end">
       <button class="btn" onclick="generateLoadingOrderPDF()">Gerar Ordem de Carregamento PDF</button>
@@ -5661,11 +5668,12 @@ function formatKg(n){
   return (Number(n)||0).toLocaleString('en-US',{maximumFractionDigits:2})+' kg';
 }
 function openTruckModal(contractNumber, editIndex=null){
+  window.aesCloseTruckDriverSearch?.();
   window.currentTruckContract=contractNumber||'';
   window.currentTruckEditIndex=(editIndex===null||editIndex===undefined)?null:Number(editIndex);
   const title=document.getElementById('truckContractTitle');
   if(title) title.textContent=window.currentTruckContract;
-  ['truckUnloadDate','truckUnloadTime','truckLoadingPlace','truckBagWeight','truckWeight','truckBagTotal','truckDriver','truckPlate','truckUnloadingPlace','truckCarrier','truckGrossWeight'].forEach(id=>{
+  ['truckUnloadDate','truckUnloadTime','truckLoadingPlace','truckBagWeight','truckWeight','truckBagTotal','truckDriver','truckPlate','truckUnloadingPlace','truckCarrier','truckGrossWeight','truckBagTare','truckDriverCpf','truckDriverPhone'].forEach(id=>{
     const el=document.getElementById(id); if(el){el.value='';delete el.dataset.companyId;}
   });
 
@@ -5679,11 +5687,14 @@ function openTruckModal(contractNumber, editIndex=null){
       document.getElementById('truckWeight').value=r.weight||'';
       document.getElementById('truckBagTotal').value=r.bagTotal||'';
       document.getElementById('truckDriver').value=r.driver||'';
+      document.getElementById('truckDriverCpf').value=r.driverCpf||'';
+      document.getElementById('truckDriverPhone').value=r.driverPhone||'';
       document.getElementById('truckPlate').value=r.plate||'';
       document.getElementById('truckUnloadingPlace').value=r.unloadingPlace||'';
       document.getElementById('truckCarrier').value=r.carrier||'';
       document.getElementById('truckGrossWeight').value=r.grossWeight??'';
-      for(const [field,key] of [['truckLoadingPlace','loadingPlaceId'],['truckUnloadingPlace','unloadingPlaceId'],['truckCarrier','carrierId']]){
+      document.getElementById('truckBagTare').value=r.bagTare??'';
+      for(const [field,key] of [['truckLoadingPlace','loadingPlaceId'],['truckUnloadingPlace','unloadingPlaceId'],['truckCarrier','carrierId'],['truckDriver','driverId']]){
         if(r[key])document.getElementById(field).dataset.companyId=r[key];
       }
     }
@@ -5697,6 +5708,7 @@ function openTruckModal(contractNumber, editIndex=null){
   document.getElementById('truckModal').classList.add('open');
 }
 function closeTruckModal(){
+  window.aesCloseTruckDriverSearch?.();
   document.getElementById('truckModal').classList.remove('open');
   window.currentTruckEditIndex=null;
 }
@@ -5724,8 +5736,12 @@ function currentTruckRecord(){
     bagWeight:getVal('truckBagWeight'),
     weight:getVal('truckWeight'),
     grossWeight:getVal('truckGrossWeight'),
+    bagTare:getVal('truckBagTare'),
     bagTotal:getVal('truckBagTotal'),
     driver:getVal('truckDriver'),
+    driverId:document.getElementById('truckDriver').dataset.companyId||null,
+    driverCpf:getVal('truckDriverCpf'),
+    driverPhone:getVal('truckDriverPhone'),
     carrier:getVal('truckCarrier'),
     carrierId:document.getElementById('truckCarrier').dataset.companyId||null,
     unloadingPlace:getVal('truckUnloadingPlace'),
@@ -5771,6 +5787,7 @@ async function saveTruck(){
   if(!record.loadingPlace){notify('Selecione o Local de Embarque no Cadastro.');return;}
   if(!(Number(record.bagWeight)>0) || !(Number(record.weight)>0)){notify('Informe pesos positivos da sacaria e do caminhão.');return;}
   if(record.grossWeight&&!(Number(record.grossWeight)>0)){notify('Informe um peso bruto positivo.');return;}
+  if(record.bagTare!==''&&(!Number.isFinite(Number(record.bagTare))||Number(record.bagTare)<0)){notify('Informe uma tara da sacaria igual ou maior que zero.');return;}
   const button=document.getElementById('truckSaveBtn');button.disabled=true;
   try{
     await window.aesPersistTruck(contract,record);
@@ -5797,7 +5814,7 @@ async function loadTruckAddressRegistry(){
   try{
     const rows=[],pageSize=500;
     for(let offset=0;;offset+=pageSize){
-      const {data,error}=await db.from('companies').select('id,name,address,country')
+      const {data,error}=await db.from('companies').select('id,name,address,country,profile_type,tax_id,phone,status')
         .order('name').order('id').range(offset,offset+pageSize-1);
       if(error)throw error;
       rows.push(...(data||[]));
@@ -5829,6 +5846,7 @@ async function generateLoadingOrderPDF(){
   if(!contract){notify('Contrato não identificado.');return;}
   if(!r.loadingPlace || !r.bagWeight || !r.weight){notify('Informe Local de Embarque, Sacaria e Peso Total antes de gerar a ordem.');return;}
   if(r.grossWeight&&!(Number(r.grossWeight)>0)){notify('Informe um peso bruto positivo.');return;}
+  if(r.bagTare!==''&&(!Number.isFinite(Number(r.bagTare))||Number(r.bagTare)<0)){notify('Informe uma tara da sacaria igual ou maior que zero.');return;}
   const w=window.open('','_blank','width=900,height=900');
   if(!w){notify('Permita pop-ups no navegador para gerar a Ordem de Carregamento.');return;}
   w.document.body.textContent='Consultando os endereços no Cadastro…';
@@ -5853,11 +5871,11 @@ async function generateLoadingOrderPDF(){
   const kg=value=>value?value+' KG':'';
   const copy=number=>`<section class="copy">
     <header>${logo?'<img src="'+safe(logo)+'" alt="Logo do exportador">':''}<div><h1>AUREA EXPORT SYSTEM</h1><div>ORDEM DE CARREGAMENTO</div></div><span>${number}ª via</span></header>
-    <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}${cell('Hora',r.time)}</div>
+    <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}</div>
     <div class="grid parties">${parties.map(party).join('')}</div>
     <div class="grid driver">${cell('Motorista',r.driver)}${cell('Placa',r.plate)}</div>
-    <div class="grid weights">${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Total Carregado',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}</div>
-    <div class="sign"><div>Responsável pelo Carregamento</div><div>Motorista</div></div>
+    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Total Carregado',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
+    <div class="sign"><div>Responsável pela Ordem</div></div>
   </section>`;
   w.document.open();
   w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${safe(title)}</title>
@@ -5872,14 +5890,16 @@ async function generateLoadingOrderPDF(){
     header span{margin-left:auto;white-space:nowrap;font-weight:700}
     h1{font-size:13pt;margin:0 0 1mm}
     .grid{display:grid;border-top:1px solid #dfe5ec;border-left:1px solid #dfe5ec}
-    .meta,.parties{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .parties{grid-template-columns:repeat(3,minmax(0,1fr))}
     .driver{grid-template-columns:repeat(2,minmax(0,1fr))}
     .weights{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .weights.with-tare{grid-template-columns:repeat(5,minmax(0,1fr))}
     .grid+.grid{border-top:0}
     .cell{padding:1.7mm 2mm;border-right:1px solid #dfe5ec;border-bottom:1px solid #dfe5ec;overflow-wrap:anywhere}
     .label{display:block;color:#526276;font-size:7pt;font-weight:700;text-transform:uppercase;margin-bottom:.7mm}
     .address{margin-top:1mm;white-space:pre-line}
-    .sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:10mm;text-align:center}
+    .sign{width:46%;margin:10mm auto 0;text-align:center}
     .sign div{border-top:1px solid #172033;padding-top:1.5mm;font-size:8pt}
     hr{border:0;border-top:1px dashed #8995a5;margin:4mm 0}
     .print{margin:3mm 0;text-align:right}
@@ -10582,6 +10602,69 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   });
 })();
 </script>
+<script id="aesTruckDriverSearch">
+(()=>{
+ const input=document.getElementById('truckDriver'),menu=document.getElementById('truckDriverResults');
+ const cpf=document.getElementById('truckDriverCpf'),phone=document.getElementById('truckDriverPhone');
+ const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const digits=value=>String(value||'').replace(/\D/g,'');
+ let drivers=[],request;
+ const loadDrivers=()=>{
+   if(request)return request;
+   request=loadTruckAddressRegistry()
+     .then(rows=>{drivers=(rows||[]).filter(row=>/motorista|driver/.test(normalize(row.profile_type))&&!/^(inactive|inativo)$/.test(normalize(row.status)));if(!menu.hidden)render();})
+     .finally(()=>{request=null;});
+   return request;
+ };
+ function choose(row){
+   input.value=row.name;
+   input.dataset.companyId=row.id;
+   cpf.value=row.tax_id||'';
+   phone.value=row.phone||'';
+   close();
+ }
+ function close(){menu.hidden=true;}
+ function render(){
+   const query=normalize(input.value),number=/^[\d\s().+-]+$/.test(query)?digits(query):'';
+   const results=drivers.filter(row=>!query||normalize(row.name).includes(query)||
+     (number&&(digits(row.tax_id).includes(number)||digits(row.phone).includes(number)))).slice(0,15);
+   menu.replaceChildren();
+   for(const row of results){
+     const button=document.createElement('button');
+     button.type='button';button.className='aes-user-option';
+     button.textContent=row.name;
+     const tail=digits(row.tax_id).slice(-4);
+     if(tail){const small=document.createElement('small');small.textContent='CPF final '+tail;button.append(' ',small);}
+     button.addEventListener('click',()=>{choose(row);input.focus();close();});
+     menu.append(button);
+   }
+   if(!results.length){
+     const empty=document.createElement('div');empty.className='aes-user-empty';
+     empty.textContent=request?'Buscando motoristas…':'Nenhum motorista encontrado.';
+     menu.append(empty);
+   }
+   const add=document.createElement('button');
+   add.type='button';add.className='btn';add.textContent='+ Cadastrar motorista';
+   add.style.cssText='width:100%;text-align:left;position:sticky;bottom:0;background:#edf5ff;color:#15467b';
+   add.onclick=()=>{close();window.aesTruckQuickAdd('driver');};
+   menu.append(add);
+ }
+ input.addEventListener('focus',()=>{menu.hidden=false;loadDrivers();render();});
+ input.addEventListener('click',()=>{if(menu.hidden){menu.hidden=false;loadDrivers();render();}});
+ input.addEventListener('input',()=>{delete input.dataset.companyId;cpf.value='';phone.value='';menu.hidden=false;render();});
+ input.addEventListener('keydown',event=>{
+   if(event.key==='ArrowDown'&&!menu.hidden){event.preventDefault();menu.querySelector('button')?.focus();}
+ });
+ document.getElementById('truckDriverSearch').addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&!menu.hidden){input.focus();close();event.stopPropagation();}
+ });
+ document.getElementById('truckDriverSearch').addEventListener('focusout',event=>{
+   if(!event.currentTarget.contains(event.relatedTarget))close();
+ });
+ window.aesCloseTruckDriverSearch=close;
+})();
+</script>
+
 <style>.bank-lookup-item{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px;background:#fff;border:0;border-bottom:1px solid #e9eef6;text-align:left;cursor:pointer;color:#142b48;font:inherit}.bank-lookup-item:hover,.bank-lookup-item:focus{background:#eaf2ff}.bank-lookup-item small{color:#687990}</style>
 <script>/* Bank Data compartilhado no Supabase. */
 (() => {
@@ -14091,6 +14174,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 (()=>{
  const $=id=>document.getElementById(id);
  const types={
+   driver:{field:'truckDriver',title:'Cadastrar motorista',profile:'Motorista'},
    loading:{field:'truckLoadingPlace',title:'Cadastrar local de embarque',profile:'Porto / Terminal / Local'},
    carrier:{field:'truckCarrier',title:'Cadastrar transportadora',profile:'Transportadora'}
  };
@@ -14101,8 +14185,11 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    selection=types[type];if(!selection)return;
    form.reset();
    $('truckQuickTitle').textContent=selection.title;
-   $('truckQuickTaxLabel').textContent='CNPJ (opcional)';
+   $('truckQuickTaxLabel').textContent=type==='driver'?'CPF':'CNPJ (opcional)';
    $('truckQuickTaxWrap').hidden=type==='loading';
+   $('truckQuickAddressWrap').hidden=type==='driver';
+   $('truckQuickTax').required=type==='driver';
+   $('truckQuickPhone').required=type==='driver';
    $('truckQuickName').value=$(selection.field).value.trim();
    $('truckQuickStatus').textContent='';
    dialog.showModal();
@@ -14114,22 +14201,27 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    const target=$(selection.field),profile=selection.profile,db=window.aesSharedClient;
    const name=$('truckQuickName').value.trim(),tax=$('truckQuickTax').value.trim();
    const phone=$('truckQuickPhone').value.trim(),address=$('truckQuickAddress').value.trim(),status=$('truckQuickStatus');
-   if(!name||!db){status.textContent=name?'Entre no sistema para salvar.':'Informe o nome.';return;}
+   const isDriver=profile==='Motorista',cpf=tax.replace(/\D/g,'');
+   if(!name||(isDriver&&(!phone||cpf.length!==11))){status.textContent=isDriver?'Preencha nome, CPF com 11 dígitos e telefone.':'Informe o nome.';return;}
+   if(!db){status.textContent='Entre no sistema para salvar.';return;}
    save.disabled=true;
    try{
      const rows=await loadTruckAddressRegistry();
-     const matches=rows.filter(row=>normalize(row.name)===normalize(name));
+     const matches=rows.filter(row=>isDriver
+       ? /motorista|driver/.test(normalize(row.profile_type))&&String(row.tax_id||'').replace(/\D/g,'')===cpf&& !/^(inactive|inativo)$/.test(normalize(row.status))
+       : normalize(row.name)===normalize(name));
      if(matches.length>1)throw Error('Há mais de um cadastro com este nome. Escolha o registro na busca.');
      let row=matches[0];
      if(!row){
        const record={name,profile_type:profile,tax_id:tax||null,phone:phone||null,address:address||null,country:'Brazil',status:'Active',
          contacts:phone?[{name,phone,email:''}]:[]};
-       const {data,error}=await db.from('companies').insert(record).select('id,name,address,country').single();
+       const {data,error}=await db.from('companies').insert(record).select('id,name,address,country,profile_type,tax_id,phone,status').single();
        if(error)throw error;
        row=data;
      }
      target.value=row.name;
      target.dataset.companyId=row.id;
+     if(isDriver){$('truckDriverCpf').value=row.tax_id||'';$('truckDriverPhone').value=row.phone||'';}
      dialog.close();
      try{await window.aesReloadCadastro?.();}catch(error){notify('Cadastro salvo. Não foi possível atualizar a lista agora.');return;}
      document.dispatchEvent(new CustomEvent('aes-user-saved',{detail:row}));
