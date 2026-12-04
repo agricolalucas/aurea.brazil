@@ -11087,7 +11087,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  }
  function portCell(cell, value){
    const port=firstBookingPort(value)||'—';
-   bookingCellLines(cell,port,bookingPortLines(port));
+   const [name,...details]=bookingPortLines(port);
+   bookingCellLines(cell,port,details.length?[name,details.join(' ')]:[name]);
  }
 
  window.renderBookingPendencyOrders=function(contracts,names,companies){
@@ -12104,7 +12105,12 @@ async function aesExportInvoiceParty(id){
     const xmlLabel=document.createElement('label');xmlLabel.className='aes-xml-list-upload';xmlLabel.textContent='Anexar XML';const xmlInput=document.createElement('input');xmlInput.type='file';xmlInput.accept='.xml,application/xml,text/xml';xmlInput.setAttribute('aria-label','Selecionar XML da NF-e para '+(truck.plate||order));xmlInput.onchange=async()=>{if(!xmlInput.files?.length)return;xmlInput.disabled=true;try{await window.aesUploadRemessaXML(order,truck.id,xmlInput.files[0])}finally{xmlInput.disabled=false;xmlInput.value=''}};xmlLabel.append(xmlInput);xmlActions.append(xmlLabel);
     if(xmlDetails.firstChild)xmlActions.append(xmlDetails);
     td.append(xmlActions);
-    td=cell(row);const b=document.createElement('button');b.type='button';b.className='btn primary';b.textContent=state==='pending'?'Criar draft':'Abrir / Editar';b.onclick=()=>open(order,truck.id);td.append(b);
+    td=cell(row);td.className='aes-remessa-row-actions';const b=document.createElement('button');b.type='button';b.className='btn primary';b.textContent=state==='pending'?'Criar draft':'Abrir / Editar';b.onclick=()=>open(order,truck.id);td.append(b);
+    if(r.date){
+     const pdfButton=document.createElement('button');pdfButton.type='button';pdfButton.className='btn';
+     pdfButton.textContent='PDF';pdfButton.setAttribute('aria-label','PDF da minuta '+order+' · '+(truck.plate||'Caminhão '+(index+1)));
+     pdfButton.onclick=()=>previewSavedRemessa(order,truck,locations);td.append(pdfButton);
+    }
   }
  }
  window.aesSelectVisibleRemessaOrders=()=>{for(const order of visibleOrders)selectedOrders.add(order);render()};
@@ -12615,6 +12621,16 @@ async function aesExportInvoiceParty(id){
    return createRemessaPdf(Pdf,order,data,null,product,null,prepared,fonts);
   });
  };
+ function previewSavedRemessa(order,truck,locations){
+  const r=truck.remessa,product=unit(order);
+  const fields={...r,...locations,sender:r.sender||product.sender,
+   booking:r.booking||bookingByOrder.get(order)||'',ptax:decimal(r.ptax)};
+  return showMinutaPdf('Minuta da nota de remessa',['minuta-remessa',order,truck.plate],async Pdf=>{
+   const parties=[fields.sender,truck.carrier,fields.pickup,fields.delivery];
+   if(parties.some(name=>name&&!findRemessaUser(name)))await loadRemessaUsers();
+   return createRemessaPdf(Pdf,order,fields,truck,product);
+  });
+ }
  function previewMinuta(exporting){
   const truck=selectedTruck(),note=current;
   if(!truck)return msg('Caminhão não encontrado.');
@@ -13012,6 +13028,8 @@ async function aesExportInvoiceParty(id){
 #aesLoadingRemessas .aes-remessa-table .btn,
 #aesLoadingRemessas .aes-remessa-table .aes-xml-list-upload{margin:0;padding:1px 5px;min-height:16px;font-size:10px;line-height:1.1;white-space:nowrap}
 #aesLoadingRemessas .aes-remessa-table .btn{box-shadow:none}
+#aesLoadingRemessas .aes-remessa-row-actions .btn{display:block}
+#aesLoadingRemessas .aes-remessa-row-actions .btn + .btn{margin-top:2px}
 #aesRemessaModal .aes-remessa-dialog{height:auto;border-radius:8px}
 #aesRemessaModal .aes-remessa-header,#aesRemessaModal .aes-remessa-footer{padding:7px 10px;gap:6px}
 #aesRemessaModal .aes-remessa-header h2{font-size:16px}
@@ -15100,8 +15118,32 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #contractsTable td:nth-child(3),#contractsTable td:nth-child(4),#releasedContractsTable td:nth-child(2),#releasedContractsTable td:nth-child(3) {
   max-width:24ch;
 }
-#bookingPendencyTable td:nth-child(10) {
-  max-width:24ch;
+#booking #bookingPendencyTable :is(th,td) {
+  padding:1px 4px;
+  line-height:1.08;
+}
+#booking #bookingPendencyTable td:nth-child(10) {
+  min-width:210px;
+  max-width:235px;
+}
+#booking #bookingPendencyTable td:nth-child(10)>div {
+  display:inline;
+}
+#booking #bookingPendencyTable tbody .badge {
+  padding:0 3px;
+  margin:1px 3px 0 0;
+  line-height:1.08;
+  white-space:nowrap;
+}
+#booking #bookingPendencyTable tbody .btn {
+  min-height:18px;
+  padding:1px 4px;
+  font-size:10px;
+  white-space:nowrap;
+}
+#booking #bookingPendencyTable tbody .aes-booking-task {
+  min-height:20px;
+  padding:1px 4px;
 }
 #bookingPendencyTable td[data-booking-value] {
   max-width:none;
