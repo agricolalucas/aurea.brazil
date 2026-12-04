@@ -12012,7 +12012,9 @@ async function aesExportInvoiceParty(id){
  let contracts=new Map(),current=null,revision=0,cfopCodes=[],bookingByOrder=new Map(),userLocations=[];
  const selectedOrders=new Set();let visibleOrders=[];
  const fmt=(n,c='USD')=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:c,maximumFractionDigits:2}).format(Number(n)||0);
- const fmtUnit=(n,c)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:c,minimumFractionDigits:4,maximumFractionDigits:4}).format(Number(n)||0);
+ const remessaUnitDecimals=4;
+ const fmtUnit=(n,c)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:c,minimumFractionDigits:remessaUnitDecimals,maximumFractionDigits:remessaUnitDecimals}).format(Number(n)||0);
+ const roundRemessaUnit=value=>Number(value.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:remessaUnitDecimals}));
  const msg=t=>window.notify?.(t);
  function contractFor(order){return contracts.get(order)||null}
  function unit(order){const c=contractFor(order);return {price:Number(c?.unit_price)||0,currency:c?.currency||'USD',product:c?.product||'',sender:c?.exporter||'',receiver:c?.importer||'',contract:c?.contract_number||''}}
@@ -12200,7 +12202,16 @@ async function aesExportInvoiceParty(id){
  function showUserLocations(){for(const [id,label] of [['Sender','aesSenderUserInfo'],['Receiver','aesReceiverUserInfo'],['Pickup','aesPickupUserInfo'],['Delivery','aesDeliveryUserInfo']]){const u=findRemessaUser($('aesRemessa'+id).value);$(label).textContent=u?[u.address,u.country,u.tax_id?'Tax ID: '+u.tax_id:''].filter(Boolean).join(' · '):'Selecione uma empresa/local cadastrado em USER.'}}
  document.addEventListener('input',e=>{if(['aesRemessaSender','aesRemessaReceiver','aesRemessaPickup','aesRemessaDelivery'].includes(e.target.id))showUserLocations()});
  function selectedTruck(){if(!current)return null;return (window.truckRecordsByContract[current.order]||[]).find(t=>t.id===current.id)||null}
- window.aesRecalculateRemessa=()=>{if(!current)return;const t=selectedTruck(),m=unit(current.order),rate=decimal($('aesRemessaPtax').value);$('aesRemessaUnitBRL').value=Number.isFinite(rate)&&rate>0&&m.price?fmtUnit(m.price*rate/1000,'BRL'):'';$('aesRemessaTotalBRL').value=Number.isFinite(rate)&&rate>0&&m.price&&t?fmt(Number(t.weight)/1000*m.price*rate,'BRL'):''};
+ window.aesRecalculateRemessa=()=>{
+  if(!current)return;
+  const truck=selectedTruck(),m=unit(current.order);
+  const rate=m.currency==='BRL'?1:decimal($('aesRemessaPtax').value);
+  const kg=Number(truck?.weight);
+  const hasPrice=Number.isFinite(rate)&&rate>0&&m.price>0;
+  const unitBRL=hasPrice?roundRemessaUnit(m.price/1000*rate):0;
+  $('aesRemessaUnitBRL').value=hasPrice?fmtUnit(unitBRL,'BRL'):'';
+  $('aesRemessaTotalBRL').value=hasPrice&&kg>0?fmt(unitBRL*kg,'BRL'):'';
+ };
  function formData(){const t=selectedTruck();if(!t)return null;const r=t.remessa||{};return {...r,number:r.xml?.number||'',series:r.xml?.series||'',booking:$('aesRemessaBooking').value.trim(),contract:current.contractNumber||unit(current.order).contract||r.contract||'',date:$('aesRemessaDate').value,sender:$('aesRemessaSender').value.trim(),receiver:$('aesRemessaReceiver').value.trim(),senderUserId:findRemessaUser($('aesRemessaSender').value)?.id||null,receiverUserId:findRemessaUser($('aesRemessaReceiver').value)?.id||null,pickup:$('aesRemessaPickup').value.trim(),delivery:$('aesRemessaDelivery').value.trim(),pickupUserId:findRemessaUser($('aesRemessaPickup').value)?.id||null,deliveryUserId:findRemessaUser($('aesRemessaDelivery').value)?.id||null,notes:$('aesRemessaNotes').value.trim(),ptaxDate:$('aesRemessaPtaxDate').value,ptax:decimal($('aesRemessaPtax').value),cfop:$('aesRemessaCFOP').value}};
  function validate(r){if(!r?.date||!r.sender||!r.receiver||!r.pickup||!r.delivery)return 'Preencha data, remetente, destinatário e locais de retirada e entrega.';if(!r.senderUserId||!r.receiverUserId||!r.pickupUserId||!r.deliveryUserId)return 'Selecione remetente, destinatário, retirada e entrega no USER.';if(!unit(current.order).price)return 'Cadastre o preço unitário no contrato.';if(unit(current.order).currency!=='BRL'&&(!r.ptaxDate||!Number.isFinite(r.ptax)||r.ptax<=0))return 'Preencha data e valor positivo da PTAX.';if(!r.cfop||!cfopCodes.some(c=>c.code===r.cfop))return 'Selecione um CFOP cadastrado.';return ''}
  window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const updated={...truck,remessa:r};await persist(current.order,updated);Object.assign(truck,updated);render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
@@ -12530,7 +12541,7 @@ async function aesExportInvoiceParty(id){
      weights:[productWidth,bagWidth,quantityWidth,netWidth,grossWidth]
     },
     ...currencies.map(([currency,unitPrice],index)=>{
-     const roundedUnitPrice=Number(unitPrice.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:4}));
+     const roundedUnitPrice=roundRemessaUnit(unitPrice);
      return {
       highlight:currency==='BRL',
       blocks:[
