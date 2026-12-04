@@ -11928,6 +11928,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 
 <script>
 /* V31: shared truck register and purpose-specific remittance notes. */
+async function aesExportInvoiceParty(id){
+  if(!id)return {};
+  const cached=(window.aesContractUserRecords||[]).find(company=>String(company.id)===String(id));
+  if(cached?.name&&Object.hasOwn(cached,'address'))return cached;
+  const {data}=await window.aesSharedClient.from('companies').select('name,address,country,tax_id').eq('id',id).maybeSingle();
+  return data||cached||{};
+ }
+
 (()=>{
  const $=id=>document.getElementById(id),client=()=>window.aesSharedClient;
  let contracts=new Map(),current=null,revision=0,cfopCodes=[],bookingByOrder=new Map(),userLocations=[];
@@ -12021,7 +12029,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  async function populateContractBooking(order,id,record){
   let contract=contractFor(order),contractId=contract?.id||null,booking='';
   try{
-    const result=await client().from('contracts').select('id,contract_number').eq('order_number',order).maybeSingle();
+    const result=await client().from('contracts').select('id,contract_number,exporter_id,importer_id,unit_price,currency,product').eq('order_number',order).maybeSingle();
     if(result.error)throw result.error;
     if(result.data){contractId=result.data.id;contract={...contract,...result.data};contracts.set(order,contract)}
     const a=await client().from('aes_booking_requests').select('booking_number,payload').eq('order_number',order).order('updated_at',{ascending:false}).limit(1);
@@ -12115,10 +12123,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    }
   }
   const title=exporting?'Minuta da nota de exportação':'Minuta de nota de remessa';
-  const subtitle=prepared?'Resumo dos contêineres e valores da nota':exporting?'Resumo comercial da ordem de exportação':'Remessa com fim específico de exportação';
+  const subtitle=exporting?'Operação de exportação':'Remessa com fim específico de exportação';
   const brand='AUREA';
   const colors={ink:'#172b40',navy:'#183750',muted:'#4b6074',border:'#9dabb8',band:'#e7edf3',paper:'#ffffff',total:'#f0f4f8'};
-  const left=13, right=197, width=right-left, top=44.5, bottom=278;
+  const left=13, right=197, width=right-left, top=exporting?36:44.5, bottom=278;
+  const sectionGap=exporting?3.6:1.8;
   let density=1;
   let headingHeight,verticalPadding,labelHeight,lineHeight;
   let y=top;
@@ -12148,12 +12157,18 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     }catch{}
    }
    if(!branded)text(brand,left,17,{size:11,bold:true,color:colors.navy});
-   doc.setDrawColor(colors.navy).setLineWidth(0.35).rect(right-33,10,33,12);
-   text('DRAFT · MINUTA',right-16.5,15.2,{size:9,bold:true,color:colors.navy,align:'center'});
-   text('PARA CONFERÊNCIA',right-16.5,19.2,{size:6.5,color:colors.muted,align:'center'});
-   text(title,left,30.5,{size:18,bold:true,color:colors.navy});
-   text(subtitle,left,36.3,{size:9.5,color:colors.muted});
-   doc.setDrawColor(colors.navy).setLineWidth(0.45).line(left,41,right,41);
+   if(exporting){
+    text('PARA CONFERÊNCIA',right,16.5,{size:7.5,bold:true,color:colors.muted,align:'right'});
+    text(title,left,29,{size:19,bold:true,color:colors.navy});
+    doc.setDrawColor(colors.navy).setLineWidth(0.55).line(left,33,right,33);
+   }else{
+    doc.setDrawColor(colors.navy).setLineWidth(0.35).rect(right-33,10,33,12);
+    text('DRAFT · MINUTA',right-16.5,15.2,{size:9,bold:true,color:colors.navy,align:'center'});
+    text('PARA CONFERÊNCIA',right-16.5,19.2,{size:6.5,color:colors.muted,align:'center'});
+    text(title,left,30.5,{size:18,bold:true,color:colors.navy});
+    text(subtitle,left,36.3,{size:9.5,color:colors.muted});
+    doc.setDrawColor(colors.navy).setLineWidth(0.45).line(left,41,right,41);
+   }
   }
   function nextPage(){
    doc.addPage();
@@ -12179,7 +12194,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const w=width*weights[index]/total;
     const lines=[];
     for(const [i,item] of fields.entries()){
-     if(i)lines.push({height:0.3});
+     if(i)lines.push({height:exporting?1.1*density:0.3});
      if(item.label)lines.push({value:item.label.toLocaleUpperCase('pt-BR'),size:7*density,bold:true,color:colors.muted,height:labelHeight,keepWithNext:true});
      const bold=i===0&&Boolean(item.label);
      const size=(item.size||9.3)*density;
@@ -12194,7 +12209,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    });
   }
   function heading(name){
-   doc.setLineWidth(0.2).setDrawColor(colors.border).setFillColor(colors.band).rect(left,y,width,headingHeight,'FD');
+   if(!name)return;
+   if(exporting){
+    doc.setFillColor(colors.band).rect(left,y,width,headingHeight,'F');
+    doc.setFillColor(colors.navy).rect(left,y,0.9,headingHeight,'F');
+   }else{
+    doc.setLineWidth(0.2).setDrawColor(colors.border).setFillColor(colors.band).rect(left,y,width,headingHeight,'FD');
+   }
    text(name.toLocaleUpperCase('pt-BR'),left+2.7,y+3.55*density,{size:8*density,bold:true,color:colors.navy});
    y+=headingHeight;
   }
@@ -12205,22 +12226,22 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   function layout(sections,scale){
    density=scale;
    headingHeight=5*scale;
-   verticalPadding=3*scale;
-   labelHeight=2.7*scale;
-   lineHeight=3.4*scale;
+   verticalPadding=(exporting?4:3)*scale;
+   labelHeight=(exporting?3:2.7)*scale;
+   lineHeight=(exporting?3.9:3.4)*scale;
    return sections.map(([name,rows])=>({
     name,
-    rows:rows.map(({blocks,weights,highlight})=>({cells:columns(blocks,weights),highlight}))
+    rows:rows.map(({blocks,weights,highlight,partyColumns})=>({cells:columns(blocks,weights),highlight,partyColumns}))
    }));
   }
-  function sectionHeight({rows}){
-   return headingHeight+rows.reduce((sum,row)=>sum+rowHeight(row.cells),0);
+  function sectionHeight({name,rows}){
+   return (name?headingHeight:0)+rows.reduce((sum,row)=>sum+rowHeight(row.cells),0);
   }
   function section(name,rows){
-   const continued=name+' (continuação)';
-   for(const [index,{cells,highlight}] of rows.entries()){
+   const continued=name?name+' (continuação)':'';
+   for(const [index,{cells,highlight,partyColumns}] of rows.entries()){
     const needed=rowHeight(cells);
-    const titleSpace=index===0?headingHeight:0;
+    const titleSpace=index===0&&name?headingHeight:0;
     const required=needed+titleSpace;
     const minimum=titleSpace+Math.min(needed,verticalPadding+labelHeight+lineHeight);
     if((required<=bottom-top&&y+required>bottom)||y+minimum>bottom){
@@ -12243,12 +12264,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       return lines.splice(0,count);
      });
      const rowHeight=Math.max(...linesByCell.map(height))+verticalPadding;
-     doc.setLineWidth(0.2).setDrawColor(colors.border).setFillColor(highlight?colors.total:colors.paper);
+     doc.setLineWidth(0.2).setDrawColor(exporting?'#d4dde5':colors.border).setFillColor(highlight?colors.total:colors.paper);
      doc.rect(left,y,width,rowHeight,'F');
      doc.line(left,y+rowHeight,right,y+rowHeight);
-     doc.line(right,y,right,y+rowHeight);
+     if(!exporting)doc.line(right,y,right,y+rowHeight);
      for(const [i,{x}] of cells.entries()){
-      doc.line(x,y,x,y+rowHeight);
+      if(!exporting||(partyColumns&&i>0))doc.line(x,y,x,y+rowHeight);
       let cursor=y+verticalPadding/2;
       for(const line of linesByCell[i]){
        if(line.value)text(line.value,x+2.7,cursor+line.height*0.72,line);
@@ -12262,7 +12283,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      }
     }
    }
-   y+=1.8*density;
+   y+=sectionGap*density;
   }
 
   const sections=[];
@@ -12282,60 +12303,47 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const exportValues=[[m.currency,hasPrice?m.price:null]];
    if(m.currency!=='BRL')exportValues.push(['BRL',m.priceBrlKg?m.priceBrlKg*1000:hasRate&&hasPrice?m.price*r.ptax:null]);
 
-   sections.push(['Identificação da exportação',[
-    {blocks:[[field('Ordem',order)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))]]},
-    prepared?{blocks:[[field('Exportador',m.sender||'Pendente')]]}:
-     {blocks:[[field('Exportador',m.sender||'Pendente')],[field('Importador',m.receiver||'Pendente')]]}
+   const companyDetails=(label,company,name)=>[
+    field(label,company?.name||name||'Pendente'),
+    field('Endereço',company?.address||'Pendente'),
+    ...(company?.country?[field('País',company.country)]:[]),
+    ...(company?.tax_id?[field('Tax ID / Registro',company.tax_id)]:[])
+   ];
+   sections.push(['',[
+    {highlight:true,blocks:[
+     [field('Ordem',order)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))]
+    ]}
+   ]]);
+   sections.push(['Partes da operação',[
+    {partyColumns:true,blocks:[
+     companyDetails('Exportador',m.exporter,m.sender),
+     companyDetails('Importador',m.importer,m.receiver)
+    ]}
    ]]);
    if(prepared){
-    const importer=prepared.importer;
-    sections.push(['Importador',[
-     {blocks:[[
-      field('Empresa',m.receiver||'Pendente'),
-      field('Endereço completo',importer.address||'Pendente')
-     ]]},
-     ...(importer.country||importer.tax_id?
-      [{blocks:[[field('País',importer.country)],[field('Tax ID',importer.tax_id)]]}]:[])
-    ]]);
     sections.push(['Embarque',[
-     {blocks:[[field('Modalidade',prepared.mode)],[field('Porto de embarque',prepared.pol)],[field('Porto de destino',prepared.pod)]]}
-    ]]);
-    if(prepared.containers.length){
-     sections.push(['Contêineres vinculados',prepared.containers.map(({number,seal,tareKg},index)=>({
+     {blocks:[
+      [field('Porto de embarque',prepared.pol)],
+      [field('Porto de destino',prepared.pod)],
+      [field('Modalidade',prepared.mode)]
+     ],weights:[1.4,1.4,0.8]},
+     ...prepared.containers.map(({number,seal,tareKg},index)=>({
       blocks:[
        [field(index===0?'Contêiner':'',number)],
        [field(index===0?'Lacre':'',seal||'Pendente')],
-       [field(index===0?'Tara do contêiner':'',tareKg==null?'Pendente':weight(tareKg))]
-      ]
-     }))]);
-    }
-    sections.push(['NF-e de exportação',[
-     {blocks:[[field('Situação',prepared.status)],[field('Número',prepared.invoiceNumber)],[field('Chave de acesso',prepared.invoiceKey,7)]],weights:[1.4,0.8,2.5]}
+       [field(index===0?'Tara':'',tareKg==null?'Pendente':weight(tareKg))]
+      ],weights:[1.4,1.4,0.8]
+     }))
     ]]);
-    if(prepared.allocations.length){
-     sections.push(['NF-e de remessa vinculadas',prepared.allocations.map(({number,plate,quantity,bags,key,cfop},index)=>({
-      blocks:[
-       [field(index===0?'Número':'',number)],
-       [field(index===0?'Peso alocado':'',quantity)],
-       [field(index===0?'Sacas':'',bags==null?'Pendente':bags.toLocaleString('pt-BR'))],
-       [field(index===0?'Chave de acesso':'',key||'Pendente',7)],
-       [field(index===0?'Caminhão':'',plate)],
-       [field(index===0?'CFOP':'',cfop)]
-      ],
-      weights:[1,1.25,0.91,4.55,1.4,0.85]
-     }))]);
-    }
    }
-   sections.push([prepared?'Produto e totais da nota':'Produto e totais dos carregamentos da ordem',[
+   sections.push(['Mercadoria e valores',[
     {blocks:[
      [field('Produto',m.product)],
-     [field('Total de embalagens',bags==null?'Pendente':bags.toLocaleString('pt-BR')+' '+(prepared?.packageUnit||'sacos'))],
-     [field('Peso líquido total',net==null?'Pendente':weight(net))],
-     [field('Peso bruto total',gross==null?'Pendente':weight(gross))]
+     [field('Embalagens',bags==null?'Pendente':bags.toLocaleString('pt-BR')+' '+(prepared?.packageUnit||'sacos'))],
+     [field('Peso líquido',net==null?'Pendente':weight(net))],
+     [field('Peso bruto',gross==null?'Pendente':weight(gross))]
     ],weights:[1.4,1,1,1]},
-    ...(prepared?[]:[{blocks:[[field('Carregamentos cadastrados',exportTrucks.length)]]}])
-   ]]);
-   sections.push(['Valores da nota de exportação',[
+    ...(prepared?[]:[{blocks:[[field('Carregamentos cadastrados',exportTrucks.length)]]}]),
     ...exportValues.map(([currency,perTonne],index)=>({
      highlight:index===0,
      blocks:[
@@ -12347,10 +12355,29 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      weights:[0.7,1.15,1.15,1.6]
     })),
     ...(m.currency==='BRL'?[]:[{blocks:[
-     [field('Data da PTAX',hasRate?date(r.ptaxDate):'Pendente')],
-     [field('Taxa PTAX',hasRate?r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}):'Pendente')]
+     [field('PTAX',hasRate?joined(r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}),date(r.ptaxDate)):'Pendente')]
     ]}])
    ]]);
+   if(prepared){
+    sections.push(['Documentos fiscais',[
+     {highlight:true,blocks:[
+      [field('NF-e de exportação',prepared.invoiceNumber)],
+      [field('Situação',prepared.status)],
+      [field('Chave de acesso',prepared.invoiceKey,7.5)]
+     ],weights:[1.15,1.55,2.65]},
+     ...prepared.allocations.map(({number,plate,quantity,bags,key,cfop},index)=>({
+      blocks:[
+       [field(index===0?'Remessa':'',number)],
+       [field(index===0?'Peso (kg)':'',quantity)],
+       [field(index===0?'Sacas':'',bags==null?'Pendente':bags.toLocaleString('pt-BR'))],
+       [field(index===0?'Chave de acesso':'',key||'Pendente',7)],
+       [field(index===0?'Caminhão':'',plate)],
+       [field(index===0?'CFOP':'',cfop)]
+      ],
+      weights:[1.1,1.25,0.91,4.55,1.4,0.85]
+     }))
+    ]]);
+   }
   }else{
    const kg=Number(t.weight)||0, price=m.price/1000;
    const fx=m.currency==='BRL'?1:r.ptax;
@@ -12400,7 +12427,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
 
   let documentLayout=layout(sections,1);
-  const totalHeight=blocks=>blocks.reduce((sum,block)=>sum+sectionHeight(block),0)+(blocks.length-1)*1.8*density;
+  const totalHeight=blocks=>blocks.reduce((sum,block)=>sum+sectionHeight(block),0)+(blocks.length-1)*sectionGap*density;
   if(totalHeight(documentLayout)>bottom-top){
    for(const scale of [0.96,0.92,0.88,0.84,0.80,1]){
     documentLayout=layout(sections,scale);
@@ -12486,8 +12513,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   return showMinutaPdf(title,parts,async Pdf=>{
    await Promise.all([addresses?.catch(()=>{}),exporting?note.bookingRequest:undefined]);
    if(current!==note)return;
-   if(exporting)fields.booking=$('aesRemessaBooking').value.trim()||bookingByOrder.get(note.order)||fields.booking;
-   return createRemessaPdf(Pdf,note.order,fields,truck,unit(note.order),exportTrucks);
+   const product=unit(note.order);
+   if(!exporting)return createRemessaPdf(Pdf,note.order,fields,truck,product,exportTrucks);
+   fields.booking=$('aesRemessaBooking').value.trim()||bookingByOrder.get(note.order)||fields.booking;
+   const contract=contractFor(note.order);
+   const [exporter,importer,fonts]=await Promise.all([
+    aesExportInvoiceParty(contract?.exporter_id),aesExportInvoiceParty(contract?.importer_id),loadExportInvoiceFonts()
+   ]);
+   if(current!==note)return;
+   return createRemessaPdf(Pdf,note.order,fields,truck,{...product,exporter,importer},exportTrucks,null,fonts);
   });
  }
  window.aesPreviewRemessa=()=>previewMinuta(false);
@@ -12948,7 +12982,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     Number.isFinite(allocatedTare)&&allocatedTare>=0?quantity+allocatedTare:null;
    return {
     net:quantity,bags,gross,number:remessa.xml?.number||remessa.invoiceNumber||remessa.number,
-    key:remessa.xml?.key||remessa.accessKey,plate:load.plate,quantity:fmt(quantity)+' kg',cfop:remessa.cfop
+    key:remessa.xml?.key||remessa.accessKey,plate:load.plate,quantity:fmt(quantity),cfop:remessa.cfop
    };
   });
  }
@@ -12978,13 +13012,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
  }
 
- async function invoiceParty(id){
-  if(!id)return {};
-  const cached=(window.aesContractUserRecords||[]).find(company=>String(company.id)===String(id));
-  if(cached?.name&&Object.hasOwn(cached,'address'))return cached;
-  const {data}=await db().from('companies').select('name,address,country,tax_id').eq('id',id).maybeSingle();
-  return data||cached||{};
- }
 
  function printInvoice(invoice){
   const orderNumber=invoice.order_number;
@@ -12994,7 +13021,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const totals=allocatedTotals(remittances);
    const containerNumbers=invoice.container_numbers||[];
    const [importer,exporter,booking,volume,registered]=await Promise.all([
-    invoiceParty(c.importer_id),invoiceParty(c.exporter_id),
+    aesExportInvoiceParty(c.importer_id),aesExportInvoiceParty(c.exporter_id),
     db().from('aes_booking_requests').select('booking_number,payload').eq('order_number',orderNumber).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
     readExportVolumes(invoice),
     containerNumbers.length?db().from('aes_export_containers').select('number,payload').eq('order_number',orderNumber):{}
@@ -13006,7 +13033,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      date:invoice.created_at?.slice(0,10),ptaxDate:invoice.ptax_date,ptax:Number(invoice.ptax)
     },
     product:{
-     product:c.product,sender:exporter.name,receiver:importer.name,currency,
+     product:c.product,exporter,importer,currency,
      price:Number(invoice.unit_price_contract_mt??c.unit_price),priceBrlKg:positive(invoice.unit_price_brl_kg)
     },
     prepared:{
@@ -13014,7 +13041,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      invoiceNumber:invoice.invoice_number,invoiceKey:invoice.invoice_key,
      status:invoice.status==='issued'?'XML autorizado vinculado':invoice.invoice_number?'XML sem protocolo':'Draft para emissão',
      mode:invoice.mode==='single'?'Nota única':'Por contêiner',
-     importer,pol:c.port_of_loading,pod:c.port_of_discharge,
+     pol:c.port_of_loading,pod:c.port_of_discharge,
      containers:containerNumbers.map(number=>{
       const record=registered.data?.find(item=>item.number===number)||
        containers.find(item=>item.order_number===orderNumber&&item.number===number);
