@@ -1917,12 +1917,29 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="tabs"><button class="tab active" type="button" id="aesTruckTab" onclick="aesLoadingTab('trucks')">Caminhões</button><button class="tab" type="button" id="aesRemessaTab" onclick="aesLoadingTab('remessas')">Notas de remessa com fim específico</button><button class="tab" type="button" id="aesExportTab" onclick="aesLoadingTab('export')">Nota de exportação</button></div>
   <div id="aesLoadingTrucks">
   <div class="card">
-    <div class="aes-loading-booking-filter">
-      <label for="aesLoadingBookingFilter">Booking</label>
-      <select id="aesLoadingBookingFilter" data-aes-no-search onchange="applyLoadingBookingFilter()">
-        <option value="booked" selected>With booking</option>
-        <option value="all">All orders</option>
-      </select>
+    <div class="aes-loading-filters">
+      <div>
+        <label for="aesLoadingBookingFilter">Booking</label>
+        <select id="aesLoadingBookingFilter" data-aes-no-search onchange="applyLoadingFilters()">
+          <option value="all" selected>All orders</option>
+          <option value="booked">With booking</option>
+        </select>
+      </div>
+      <div>
+        <label for="aesLoadingShipmentFilter">Shipped total</label>
+        <select id="aesLoadingShipmentFilter" data-aes-no-search onchange="applyLoadingFilters()">
+          <option value="balance" selected>With loading balance</option>
+          <option value="not-shipped">Without shipment</option>
+          <option value="shipped">With shipment</option>
+          <option value="partial">Partially shipped</option>
+          <option value="complete">Fully shipped</option>
+          <option value="all">All shipment statuses</option>
+        </select>
+      </div>
+      <div>
+        <label for="aesLoadingSearch">Product or PO</label>
+        <input id="aesLoadingSearch" type="search" autocomplete="off" oninput="applyLoadingFilters()">
+      </div>
     </div>
     <div class="tablewrap">
       <table>
@@ -5111,13 +5128,30 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </script>
 <script>
 let lookupTarget=null;
-function applyLoadingBookingFilter(){
-  const filter=document.getElementById('aesLoadingBookingFilter');
-  const empty=document.getElementById('aesLoadingBookingEmpty');
+function applyLoadingFilters(){
+  const bookingFilter=document.getElementById('aesLoadingBookingFilter').value;
+  const shipmentFilter=document.getElementById('aesLoadingShipmentFilter').value;
+  const search=document.getElementById('aesLoadingSearch').value;
+  const empty=document.getElementById('aesLoadingFilterEmpty');
+  const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const terms=normalize(search.trim()).split(/\s+/).filter(Boolean);
   let hasVisibleOrders=false;
   for(const row of document.querySelectorAll('#aesLoadingTrucks .tablewrap tbody tr[data-order]')){
-    const number=row.dataset.booking;
-    row.hidden=filter.value==='booked'&&(!number||number==='—'||number==='-');
+    const {booking,order,product,shippedKg,balanceKg,totalKg}=row.dataset;
+    const hasBooking=Boolean(booking)&&booking!=='—'&&booking!=='-';
+    const hasShipment=Number(shippedKg)>0;
+    const hasBalance=Number(balanceKg)>0;
+    const shipmentMatches={
+      balance:hasBalance,
+      'not-shipped':!hasShipment,
+      shipped:hasShipment,
+      partial:hasShipment&&hasBalance,
+      complete:Number(totalKg)>0&&hasShipment&&!hasBalance,
+      all:true
+    };
+    const searchable=normalize(order+' '+(product||''));
+    row.hidden=(bookingFilter==='booked'&&!hasBooking)||!shipmentMatches[shipmentFilter]
+      ||!terms.every(term=>searchable.includes(term));
     hasVisibleOrders ||= !row.hidden;
   }
   if(empty)empty.hidden=hasVisibleOrders;
@@ -5148,8 +5182,11 @@ function go(id){
   }
 
   if(id==='loading'){
-    document.getElementById('aesLoadingBookingFilter').value='booked';
-    applyLoadingBookingFilter();
+    document.getElementById('aesLoadingBookingFilter').value='all';
+    document.getElementById('aesLoadingShipmentFilter').value='balance';
+    document.getElementById('aesLoadingSearch').value='';
+    window.aesLoadingTab?.('trucks');
+    applyLoadingFilters();
   }
 
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active',b===exportMenu?inExportFlow:b.dataset.view===id));
@@ -5769,7 +5806,7 @@ function currentTruckRecord(){
   };
 }
 
-function refreshTruckControl(contract){
+function refreshTruckControl(contract,refreshViews=true){
   const list=window.truckRecordsByContract[contract]||[];
   const summary=document.getElementById('truckSummary-'+contract);
   if(summary){
@@ -5796,7 +5833,16 @@ function refreshTruckControl(contract){
   const balanceEl=document.getElementById('loadingBalance-'+contract);
   if(shippedEl) shippedEl.innerHTML='<b>'+formatKg(shipped)+'</b>';
   if(balanceEl) balanceEl.textContent=formatKg(balance);
-  window.aesRenderRemessas?.();
+  const row=totalEl?.closest('tr');
+  if(row){
+    row.dataset.totalKg=String(total);
+    row.dataset.shippedKg=shipped.toFixed(2);
+    row.dataset.balanceKg=balance.toFixed(2);
+  }
+  if(refreshViews){
+    applyLoadingFilters();
+    window.aesRenderRemessas?.();
+  }
 }
 
 async function saveTruck(){
@@ -9771,7 +9817,14 @@ After Shipping|Após o embarque
 In Processing Loading|Carregamento em andamento
 With booking|Com booking
 All orders|Todas as ordens
-No orders with booking.|Nenhuma ordem com booking.
+No orders match the filters.|Nenhuma ordem corresponde aos filtros.
+With loading balance|Com saldo
+Without shipment|Sem embarque
+With shipment|Com embarque
+Partially shipped|Embarque parcial
+Fully shipped|Embarque concluído
+All shipment statuses|Todos os status
+Product or PO|Produto ou PO
 In Processing Releasing|Liberação em andamento
 Loading|Carregamento
 Releasing|Liberação
@@ -11466,6 +11519,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      const order=c.order_number,d=c.details||{},b=booking(order,c),p=schedule(order),tr=body.insertRow(),qtyKg=Math.round(num(c.quantity_mt)*1000);
      tr.dataset.order=order;
      tr.dataset.booking=b.number;
+     tr.dataset.product=c.product||'';
      cell(tr,order);cell(tr,c.product||'—');cell(tr,d.contractContainerType||b.brCntrType||'—');
      const total=cell(tr,qtyKg.toLocaleString('en-US')+' kg');total.id='loadingTotal-'+order;total.dataset.totalKg=str(qtyKg);
      const shipped=cell(tr,'0 kg');shipped.id='loadingShipped-'+order;
@@ -11476,16 +11530,16 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      cell(tr,p.stuffingPlace||p.containerStuffingPlace||'—');
      const actions=tr.insertCell();actions.append(button('+ Lançar Caminhão',()=>window.openTruckModal(order)));
      const summary=document.createElement('div');summary.id='truckSummary-'+order;summary.className='sub';summary.style.marginTop='6px';actions.append(summary);
-     window.refreshTruckControl?.(order);
+     window.refreshTruckControl?.(order,false);
    }
    if(body.rows.length){
      const row=body.insertRow(),message=row.insertCell();
-     row.id='aesLoadingBookingEmpty';
+     row.id='aesLoadingFilterEmpty';
      message.colSpan=11;
      message.className='sub';
-     message.textContent='No orders with booking.';
+     message.textContent='No orders match the filters.';
    }else empty(body,11,'Nenhum contrato cadastrado em Contracts.');
-   applyLoadingBookingFilter();
+   applyLoadingFilters();
  }
  const releaseDocuments=[
    {key:'lpco_key',label:'Chave do LPCO',previous:['lpco_number','lpco']},
@@ -11956,8 +12010,10 @@ async function aesExportInvoiceParty(id){
    const grouped={};for(const row of data||[]){(grouped[row.order_number]??=[]).push({...row.payload,id:row.id})}
    const bookingResponse=await client().from('aes_booking_requests').select('order_number,booking_number,payload');
    if(!bookingResponse.error)for(const b of bookingResponse.data||[])bookingByOrder.set(b.order_number,b.booking_number||b.payload?.brBookingNo||'');
+   const changedOrders=new Set([...Object.keys(window.truckRecordsByContract),...Object.keys(grouped)]);
    window.truckRecordsByContract=grouped;
-   Object.keys(grouped).forEach(order=>window.refreshTruckControl?.(order));
+   for(const order of changedOrders)window.refreshTruckControl?.(order,false);
+   applyLoadingFilters();
    render();
   }catch(e){if(body)body.innerHTML='<tr><td colspan="9">Não foi possível carregar os caminhões: '+escapeHtml(e.message)+'</td></tr>';}
  }
@@ -15125,13 +15181,17 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #loading > .tabs .tab {
   padding:4px 7px;
 }
-#aesLoadingTrucks .aes-loading-booking-filter {
+#aesLoadingTrucks .aes-loading-filters {
   display:flex;
   align-items:center;
-  gap:7px;
+  flex-wrap:wrap;
+  gap:5px 14px;
   margin:0 0 5px;
 }
-#aesLoadingBookingFilter { width:auto; min-height:28px; padding:3px 7px; }
+#aesLoadingTrucks .aes-loading-filters > div { display:flex; align-items:center; gap:7px; }
+#aesLoadingTrucks .aes-loading-filters label { margin:0; white-space:nowrap; }
+#aesLoadingTrucks .aes-loading-filters :is(select,input) { width:auto; min-height:28px; padding:3px 7px; }
+#aesLoadingSearch { max-width:52vw; }
 #aesLoadingTrucks tr[hidden] { display:none; }
 #schedule :is(.aes-plan-overview,.aes-plan-flow,.aes-plan-order-chooser) {
   margin-bottom:5px;
