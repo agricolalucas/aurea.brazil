@@ -4707,12 +4707,12 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
 <dialog id="aesRemessaPreview" class="aes-export-dialog" aria-labelledby="aesRemessaPreviewTitle" data-no-translate>
   <div class="toolbar">
-    <strong id="aesRemessaPreviewTitle">Minuta da nota de remessa</strong>
+    <strong id="aesRemessaPreviewTitle">Remessa de exportação</strong>
     <a id="aesRemessaPreviewDownload" class="btn primary" download hidden>Baixar PDF</a>
     <form method="dialog"><button class="btn" autofocus>Fechar</button></form>
   </div>
   <p id="aesRemessaPreviewStatus" class="sub" role="status" hidden>Gerando PDF da minuta…</p>
-  <iframe id="aesRemessaPreviewFrame" title="PDF da minuta da nota de remessa" hidden></iframe>
+  <iframe id="aesRemessaPreviewFrame" title="PDF da remessa de exportação" hidden></iframe>
 </dialog>
 
 <div id="aesCFOPModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aesCFOPTitle"><div class="modalbox">
@@ -12233,6 +12233,7 @@ async function aesExportInvoiceParty(id){
   }
   return exportInvoiceFontsRequest;
  }
+ const remessaPdfTitle='Remessa de exportação';
  function createRemessaPdf(Pdf,order,r,t,m,exportTrucks,prepared,fonts){
   const doc=new Pdf({format:'a4',compress:true,putOnlyUsedFonts:true});
   const exporting=Boolean(exportTrucks||prepared);
@@ -12244,7 +12245,7 @@ async function aesExportInvoiceParty(id){
     doc.addFont(file,fontFamily,style);
    }
   }
-  const title=exporting?'Minuta da nota de exportação':'Minuta de nota de remessa';
+  const title=exporting?'Minuta da nota de exportação':remessaPdfTitle;
   const subtitle=exporting?'Operação de exportação':'Remessa com fim específico de exportação';
   const brand='AUREA';
   const colors={ink:'#172b40',navy:'#183750',muted:'#4b6074',border:'#9dabb8',band:'#e7edf3',paper:'#ffffff',total:'#f0f4f8'};
@@ -12528,15 +12529,18 @@ async function aesExportInvoiceParty(id){
      ],
      weights:[productWidth,bagWidth,quantityWidth,netWidth,grossWidth]
     },
-    ...currencies.map(([currency,unitPrice],index)=>({
-     highlight:currency==='BRL',
-     blocks:[
-      [field(index===0?'Moeda':'',currency)],
-      [field(index===0?'Valor unitário por kg':'',unitPrice>0?fmtUnit(unitPrice,currency):'')],
-      [field(index===0?'Valor total da carga':'',unitPrice>0&&kg>0?fmt(unitPrice*kg,currency):'')]
-     ],
-     weights:[productWidth,bagWidth+quantityWidth,netWidth+grossWidth]
-    })),
+    ...currencies.map(([currency,unitPrice],index)=>{
+     const roundedUnitPrice=Number(unitPrice.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:4}));
+     return {
+      highlight:currency==='BRL',
+      blocks:[
+       [field(index===0?'Moeda':'',currency)],
+       [field(index===0?'Valor unitário por kg':'',unitPrice>0?fmtUnit(roundedUnitPrice,currency):'')],
+       [field(index===0?'Valor total da carga':'',unitPrice>0&&kg>0?fmt(roundedUnitPrice*kg,currency):'')]
+      ],
+      weights:[productWidth,bagWidth+quantityWidth,netWidth+grossWidth]
+     };
+    }),
     {
      blocks:[
       [field('Data da PTAX',date(r.ptaxDate))],
@@ -12625,7 +12629,7 @@ async function aesExportInvoiceParty(id){
   const r=truck.remessa,product=unit(order);
   const fields={...r,...locations,sender:r.sender||product.sender,
    booking:r.booking||bookingByOrder.get(order)||'',ptax:decimal(r.ptax)};
-  return showMinutaPdf('Minuta da nota de remessa',['minuta-remessa',order,truck.plate],async Pdf=>{
+  return showMinutaPdf(remessaPdfTitle,['minuta-remessa',order,truck.plate],async Pdf=>{
    const parties=[fields.sender,truck.carrier,fields.pickup,fields.delivery];
    if(parties.some(name=>name&&!findRemessaUser(name)))await loadRemessaUsers();
    return createRemessaPdf(Pdf,order,fields,truck,product);
@@ -12640,7 +12644,7 @@ async function aesExportInvoiceParty(id){
   const waitingForAddresses=!exporting&&[fields.sender,truck.carrier,fields.pickup,fields.delivery]
    .some(name=>name&&!findRemessaUser(name));
   const addresses=waitingForAddresses?remessaUsersRequest:undefined;
-  const title=exporting?'Minuta da nota de exportação':'Minuta da nota de remessa';
+  const title=exporting?'Minuta da nota de exportação':remessaPdfTitle;
   const parts=exporting?['minuta-exportacao',note.order]:['minuta-remessa',note.order,truck.plate];
   return showMinutaPdf(title,parts,async Pdf=>{
    await Promise.all([addresses?.catch(()=>{}),exporting?note.bookingRequest:undefined]);
