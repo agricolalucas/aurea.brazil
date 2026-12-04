@@ -2002,6 +2002,18 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <td>Pending</td><td>Pending</td><td>Pending</td><td>Open</td><td>Operational</td>
     </tr></tbody>
   </table></div></div>
+  <dialog id="aesReleaseDocumentDialog" aria-labelledby="aesReleaseDocumentTitle" data-no-translate>
+    <form id="aesReleaseDocumentForm">
+      <h3 id="aesReleaseDocumentTitle">Editar documento</h3>
+      <label id="aesReleaseDocumentLabel" for="aesReleaseDocumentValue">Número do documento</label>
+      <input id="aesReleaseDocumentValue" type="text" autocomplete="off" autofocus>
+      <p id="aesReleaseDocumentStatus" class="sub" role="status" hidden></p>
+      <div class="toolbar">
+        <button type="button" class="btn" id="aesReleaseDocumentCancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="aesReleaseDocumentSave">Salvar</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 
       <section id="after" class="view">
@@ -10555,7 +10567,20 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       syncConsignee();
       if([...contracts.values()].some(c=>c.order_number===order && c.id!==editingId))throw new Error('Já existe um contrato com esta Order Number.');
       const record={order_number:order,contract_number:old?.contract_number||null,importer_id:companyId('contractImporterId'),exporter_id:companyId('contractExporterId'),product:val('contractProduct')||null,quantity_mt:val('contractQuantityTon')?Number(val('contractQuantityTon')):null,unit_price:val('contractUnitPrice')?Number(val('contractUnitPrice')):null,currency:'USD',port_of_loading:val('contractPortOrigin')||null,port_of_discharge:val('contractPortDestiny')||null,status:old?.status||'draft',details:snapshot()};
-      const response=old?await client.from('contracts').update(record).eq('id',old.id).select('id').single():await client.from('contracts').insert(record).select('id').single();
+      let response;
+      if(old){
+        const {data:latest,error}=await client.from('contracts').select('details').eq('id',old.id).single();
+        if(error)throw error;
+        for(const key of ['lpco_key','lpco_number','lpco','due_number','due']){
+          if(Object.hasOwn(latest.details||{},key))record.details[key]=latest.details[key];
+        }
+        const update=client.from('contracts').update(record).eq('id',old.id);
+        const matched=latest.details==null?update.is('details',null):update.eq('details',JSON.stringify(latest.details));
+        response=await matched.select('id');
+        if(!response.error&&!response.data?.length)throw new Error('O contrato foi alterado ou o acesso foi bloqueado. Tente salvar novamente.');
+      }else{
+        response=await client.from('contracts').insert(record).select('id').single();
+      }
       if(response.error)throw response.error;
       await load();window.notify?.('Contrato salvo no Supabase.');
     }catch(e){status('Erro ao salvar contrato: '+(e?.message||String(e)));notifyError(e)}
@@ -11292,6 +11317,17 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 })();
 </script>
 
+<style>
+  #releasing .aes-release-value{display:flex;align-items:center;justify-content:space-between;gap:4px}
+  #releasing .aes-release-value .aes-release-pencil{
+    flex:none;min-width:22px;min-height:20px;padding:1px 4px;color:#24589e
+  }
+  #aesReleaseDocumentDialog{
+    width:min(420px,calc(100% - 24px));padding:16px;border:1px solid #ccd8e6;border-radius:8px
+  }
+  #aesReleaseDocumentDialog::backdrop{background:#10243d66}
+  #aesReleaseDocumentDialog .toolbar{justify-content:flex-end;margin-top:12px}
+</style>
 <script>
 /* Real contract Orders replace the fixture rows in operational modules. */
 (()=>{
@@ -11368,6 +11404,68 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    }else empty(body,11,'Nenhum contrato cadastrado em Contracts.');
    applyLoadingBookingFilter();
  }
+ const releaseDocuments=[
+   {key:'lpco_key',label:'Chave do LPCO',previous:['lpco_number','lpco']},
+   {key:'due_number',label:'Número da DU-E',previous:['due']}
+ ];
+ const releaseDocumentDialog=$('aesReleaseDocumentDialog');
+ const releaseDocumentInput=$('aesReleaseDocumentValue');
+ const releaseDocumentStatus=$('aesReleaseDocumentStatus');
+ const releaseDocumentCancel=$('aesReleaseDocumentCancel');
+ const releaseDocumentSave=$('aesReleaseDocumentSave');
+ let releaseDocumentEdit=null;
+ const documentValue=(details,field)=>str(details[field.key]??field.previous.map(key=>details[key]).find(Boolean));
+ function releaseDocumentCell(row,contract,field){
+   const td=row.insertCell(),wrap=document.createElement('div'),value=document.createElement('span');
+   const order=contract.order_number;
+   wrap.className='aes-release-value';
+   value.textContent=documentValue(contract.details||{},field)||'Pending';
+   const pencil=button('✎',()=>{
+     releaseDocumentEdit={id:contract.id,order,field};
+     $('aesReleaseDocumentTitle').textContent='Editar '+field.label+' · '+order;
+     $('aesReleaseDocumentLabel').textContent=field.label;
+     releaseDocumentInput.value=documentValue(contract.details||{},field);
+     releaseDocumentStatus.hidden=true;
+     releaseDocumentDialog.showModal();
+     releaseDocumentInput.select();
+   });
+   pencil.className='btn aes-release-pencil';
+   pencil.title='Editar '+field.label+' da ordem '+order;
+   pencil.setAttribute('aria-label',pencil.title);
+   wrap.append(value,pencil);td.append(wrap);
+ }
+ releaseDocumentCancel.addEventListener('click',()=>releaseDocumentDialog.close());
+ releaseDocumentDialog.addEventListener('cancel',event=>{if(releaseDocumentSave.disabled)event.preventDefault()});
+ $('aesReleaseDocumentForm').addEventListener('submit',async event=>{
+   event.preventDefault();
+   if(!releaseDocumentEdit||releaseDocumentSave.disabled)return;
+   const {id,order,field}=releaseDocumentEdit;
+   const client=window.aesSharedClient,value=releaseDocumentInput.value.trim();
+   releaseDocumentStatus.textContent='Salvando…';releaseDocumentStatus.hidden=false;
+   releaseDocumentSave.disabled=releaseDocumentCancel.disabled=releaseDocumentInput.disabled=true;
+   try{
+     if(!client)throw Error('Conexão indisponível.');
+     const {data:latest,error:readError}=await client.from('contracts').select('status,details').eq('id',id).single();
+     if(readError)throw readError;
+     if(isCancelledExportContract(latest))throw Error('A ordem foi cancelada.');
+     const details={...(latest.details||{}),[field.key]:value};
+     const update=client.from('contracts').update({details}).eq('id',id);
+     const matched=latest.details==null?update.is('details',null):update.eq('details',JSON.stringify(latest.details));
+     const {data,error}=await matched.select('id');
+     if(error)throw error;
+     if(!data?.length)throw Error('A ordem foi alterada ou o acesso foi bloqueado. Tente novamente.');
+     const saved=contracts.find(contract=>contract.id===id);
+     if(saved)saved.details=details;
+     releaseDocumentDialog.close();
+     renderReleasing();
+     window.notify?.('Registro salvo na ordem '+order+'.');
+     window.aesReloadContracts?.();
+   }catch(error){
+     releaseDocumentStatus.textContent='Não foi possível salvar. '+error.message;
+   }finally{
+     releaseDocumentSave.disabled=releaseDocumentCancel.disabled=releaseDocumentInput.disabled=false;
+   }
+ });
  function renderReleasing(){
    const body=$('releasing')?.querySelector('.card .tablewrap table tbody');if(!body)return;body.replaceChildren();
    for(const c of active()){
@@ -11379,7 +11477,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      for(const value of [b.brEmptyRelease,p.date,p.stuffingDate||p.containerStuffingDate,p.mapaPositionDate,
        p.fumigationDate,p.conclusionDate||p.fumigationConclusionDate,b.brDraftDeadline,b.brDocsCutoff,
        b.brConfirmedFreeTime?fmtDate(b.brETA):'',b.brETD])cell(tr,fmtDate(value));
-     for(const value of ['Pending','Pending','Pending','Open',b.number?'Operational':'Booking pending'])cell(tr,value);
+     for(const field of releaseDocuments)releaseDocumentCell(tr,c,field);
+     for(const value of ['Pending','Open',b.number?'Operational':'Booking pending'])cell(tr,value);
    }
    empty(body,21,'Nenhum contrato cadastrado em Contracts.');
  }
@@ -11542,7 +11641,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      else window.financeData[order].invoice=invoice;
      const received=amount(d.received),fx=amount(d.fxClosed),pending=Math.max(0,invoice-received),fxPending=Math.max(0,invoice-fx);
      Object.assign(fr.dataset,{order,importer,exporter:names?.[c.exporter_id]||'',status:pending===0&&invoice>0?'Received':received>0?'Partial':'Pending',fx:fxPending===0&&invoice>0?'Closed':fx>0?'Partial':'Open'});
-     const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=details.due_number||details.due||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=details.eta||saved.brEta||booking.eta||'—';
+     const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=(details.due_number??details.due)||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=details.eta||saved.brEta||booking.eta||'—';
      Object.assign(fr.dataset,{nfe,due,access,maturity});
      td(fr,order);td(fr,nfe);td(fr,product);td(fr,importer);td(fr,number);td(fr,window.usd(invoice));
      for(const [id,value] of [[`finReceived-${order}`,window.usd(received)],[`finPending-${order}`,window.usd(pending)]])td(fr,value).id=id;
