@@ -411,7 +411,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #contractListView .contract-list-title h3{margin:0}
 @media(max-width:650px){#contract .contract-pagehead>.btn{width:auto}}
 </style><style>
-#booking .booking-pendency-tall{height:clamp(380px,55vh,700px);overflow:auto}
+#booking .booking-pendency-tall{max-height:max(420px,calc(100dvh - 195px));overflow:auto}
 #booking .card:has(> .booking-pendency-filters){container-type:inline-size;padding:6px 8px}
 .booking-pendency-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:5px 7px;align-items:end;margin:0 0 5px}
 .booking-pendency-filters > div{min-width:0}
@@ -430,7 +430,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
   overflow-wrap:normal;
   word-break:normal
 }
-@media(max-width:650px){#booking .booking-pendency-tall{height:420px}}
+@media(max-width:650px){#booking .booking-pendency-tall{max-height:max(360px,calc(100dvh - 120px))}}
 </style><style>
 #aesTraderList>.tablewrap{height:clamp(380px,55vh,700px);overflow:auto}
 #aesTraderList>.tablewrap thead{position:sticky;top:0;z-index:2}
