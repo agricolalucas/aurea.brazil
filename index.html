@@ -12106,9 +12106,9 @@ async function aesExportInvoiceParty(id){
     if(xmlDetails.firstChild)xmlActions.append(xmlDetails);
     td.append(xmlActions);
     td=cell(row);td.className='aes-remessa-row-actions';const b=document.createElement('button');b.type='button';b.className='btn primary';b.textContent=state==='pending'?'Criar draft':'Abrir / Editar';b.onclick=()=>open(order,truck.id);td.append(b);
-    if(r.date){
+    if(state!=='pending'){
      const pdfButton=document.createElement('button');pdfButton.type='button';pdfButton.className='btn';
-     pdfButton.textContent='PDF';pdfButton.setAttribute('aria-label','PDF da minuta '+order+' · '+(truck.plate||'Caminhão '+(index+1)));
+     pdfButton.textContent='Visualizar minuta';pdfButton.setAttribute('aria-label','Visualizar minuta '+order+' · '+(truck.plate||'Caminhão '+(index+1)));
      pdfButton.onclick=()=>previewSavedRemessa(order,truck,locations);td.append(pdfButton);
     }
   }
