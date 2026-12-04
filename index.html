@@ -1921,8 +1921,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div>
         <label for="aesLoadingBookingFilter">Booking</label>
         <select id="aesLoadingBookingFilter" data-aes-no-search onchange="applyLoadingFilters()">
-          <option value="all" selected>All orders</option>
-          <option value="booked">With booking</option>
+          <option value="booked" selected>With booking</option>
+          <option value="all">All orders</option>
         </select>
       </div>
       <div>
@@ -1937,7 +1937,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </select>
       </div>
       <div>
-        <label for="aesLoadingSearch">Product or PO</label>
+        <label for="aesLoadingSearch">Product or order number</label>
         <input id="aesLoadingSearch" type="search" autocomplete="off" oninput="applyLoadingFilters()">
       </div>
     </div>
@@ -5182,7 +5182,7 @@ function go(id){
   }
 
   if(id==='loading'){
-    document.getElementById('aesLoadingBookingFilter').value='all';
+    document.getElementById('aesLoadingBookingFilter').value='booked';
     document.getElementById('aesLoadingShipmentFilter').value='balance';
     document.getElementById('aesLoadingSearch').value='';
     window.aesLoadingTab?.('trucks');
@@ -9824,7 +9824,7 @@ With shipment|Com embarque
 Partially shipped|Embarque parcial
 Fully shipped|Embarque concluído
 All shipment statuses|Todos os status
-Product or PO|Produto ou PO
+Product or order number|Produto ou ordem
 In Processing Releasing|Liberação em andamento
 Loading|Carregamento
 Releasing|Liberação
