@@ -4668,7 +4668,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
     <footer class="aes-remessa-footer">
       <span>Draft para conferência. A NF-e é emitida no emissor fiscal.</span>
-      <div class="aes-remessa-actions"><button class="btn" type="button" id="aesRemessaPreviewButton" onclick="aesPreviewRemessa()">Visualizar minuta</button><button class="btn primary" type="button" id="aesRemessaSave" onclick="aesSaveRemessa()">Salvar draft</button><button class="btn" type="button" onclick="aesPrepareExportInvoice()">Preparar nota de exportação</button></div>
+      <div class="aes-remessa-actions"><button class="btn" type="button" id="aesRemessaPreviewButton" onclick="aesPreviewRemessa()">Visualizar minuta</button><button class="btn primary" type="button" id="aesRemessaSave" onclick="aesSaveRemessa()">Salvar draft</button><button class="btn" type="button" onclick="aesPrepareExportInvoice()">Criar Minuta de exportação</button></div>
     </footer>
   </div>
 </div>
@@ -11821,7 +11821,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   for(const [field,value] of Object.entries({Order:order,Booking:bookingByOrder.get(order)||r.booking||'',Date:r.date||new Date().toISOString().slice(0,10),Sender:r.sender||m.sender,Receiver:r.receiver||m.receiver,Pickup:r.pickup||truck.loadingPlace||schedule.loadingPlace||'',Delivery:r.delivery||schedule.containerStuffingPlace||schedule.stuffingPlace||'',Product:m.product,Weight:truck.weight||'',Price:m.price?fmt(m.price,m.currency)+'/MT':'Preço não cadastrado',Total:m.price?fmt(Number(truck.weight)/1000*m.price,m.currency):'Preço não cadastrado',Notes:r.notes||''}))$('aesRemessa'+field).value=value;
   current.lookupPending=true;
   $('aesRemessaBooking').placeholder='Buscando no Booking…';
-  populateContractBooking(order,id,r).catch(e=>msg('Não foi possível carregar booking: '+e.message));
+  current.bookingRequest=populateContractBooking(order,id,r).catch(e=>msg('Não foi possível carregar booking: '+e.message));
   showUserLocations();
   loadRemessaUsers().catch(e=>msg('USER: '+e.message));
   loadRemessaPdfLibrary().catch(()=>{});
@@ -11892,12 +11892,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  function formData(){const t=selectedTruck();if(!t)return null;const r=t.remessa||{};return {...r,number:r.xml?.number||'',series:r.xml?.series||'',booking:$('aesRemessaBooking').value.trim(),contract:current.contractNumber||unit(current.order).contract||r.contract||'',date:$('aesRemessaDate').value,sender:$('aesRemessaSender').value.trim(),receiver:$('aesRemessaReceiver').value.trim(),senderUserId:findRemessaUser($('aesRemessaSender').value)?.id||null,receiverUserId:findRemessaUser($('aesRemessaReceiver').value)?.id||null,pickup:$('aesRemessaPickup').value.trim(),delivery:$('aesRemessaDelivery').value.trim(),pickupUserId:findRemessaUser($('aesRemessaPickup').value)?.id||null,deliveryUserId:findRemessaUser($('aesRemessaDelivery').value)?.id||null,notes:$('aesRemessaNotes').value.trim(),ptaxDate:$('aesRemessaPtaxDate').value,ptax:decimal($('aesRemessaPtax').value),cfop:$('aesRemessaCFOP').value}};
  function validate(r){if(!r?.date||!r.sender||!r.receiver||!r.pickup||!r.delivery)return 'Preencha data, remetente, destinatário e locais de retirada e entrega.';if(!r.senderUserId||!r.receiverUserId||!r.pickupUserId||!r.deliveryUserId)return 'Selecione remetente, destinatário, retirada e entrega no USER.';if(!unit(current.order).price)return 'Cadastre o preço unitário no contrato.';if(unit(current.order).currency!=='BRL'&&(!r.ptaxDate||!Number.isFinite(r.ptax)||r.ptax<=0))return 'Preencha data e valor positivo da PTAX.';if(!r.cfop||!cfopCodes.some(c=>c.code===r.cfop))return 'Selecione um CFOP cadastrado.';return ''}
  window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const updated={...truck,remessa:r};await persist(current.order,updated);Object.assign(truck,updated);render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
- const pdfSafe=v=>escapeHtml(v==null||v===''?'—':String(v));
- function partyCard(label,u){const contact=u?.contacts?.[0]||{};return '<div class="party"><div class="party-title">'+pdfSafe(label)+'</div><div class="party-name">'+pdfSafe(u?.name)+'</div><div class="party-row"><span>ENDEREÇO</span><strong>'+pdfSafe(u?.address)+'</strong></div><div class="party-row"><span>PAÍS</span><strong>'+pdfSafe(u?.country)+'</strong></div><div class="party-row"><span>TAX ID / REGISTRO</span><strong>'+pdfSafe(u?.tax_id)+'</strong></div><div class="party-row"><span>CONTATO</span><strong>'+pdfSafe(u?.contact_name||contact.name)+'</strong></div><div class="party-row"><span>E-MAIL / TELEFONE</span><strong>'+pdfSafe([u?.email||contact.email,u?.phone||contact.phone].filter(Boolean).join(' · '))+'</strong></div></div>'}
- function detail(label,value){return '<div class="detail"><small>'+pdfSafe(label)+'</small><strong>'+pdfSafe(value)+'</strong></div>'}
- function showDraft(title,r,t,m,w){if(!w)return msg('Permita a janela para visualizar o PDF.');const pickup=findRemessaUser(r.pickup),delivery=findRemessaUser(r.delivery),sender=findRemessaUser(r.sender),receiver=findRemessaUser(r.receiver),fx=m.currency==='BRL'?1:Number(r.ptax)||0,kg=Number(t.weight)||0,unitForeign=m.price/1000,unitBRL=unitForeign*fx,totalForeign=kg*unitForeign,totalBRL=kg*unitBRL;
-  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+pdfSafe(title+' - '+current.order+(t.plate?' - '+t.plate:''))+'</title><style>@page{size:A4;margin:13mm}*{box-sizing:border-box}body{margin:0;background:#e9eef5;color:#172d47;font:12px Arial,Helvetica,sans-serif}.sheet{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:17mm 16mm;box-shadow:0 12px 30px #0002}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #173b63;padding-bottom:18px}.brand{font-size:22px;font-weight:800;letter-spacing:3px;color:#15395d}.brand small{display:block;font-size:9px;letter-spacing:1.6px;font-weight:600;color:#60788e;margin-top:6px}.status{border:1px solid #7b96b1;color:#173b63;border-radius:6px;padding:8px 12px;font-size:10px;font-weight:700;letter-spacing:1px;text-align:center}.title{font-size:19px;margin:21px 0 4px}.subtitle{font-size:11px;color:#66788d;margin:0 0 20px}.section{margin-top:22px;break-inside:avoid}.section h2{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:#173b63;border-bottom:1px solid #bfd0df;padding-bottom:8px;margin:0 0 12px}.detail-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 14px}.detail small,.party-row span{display:block;color:#6d7d8d;font-size:9px;letter-spacing:.5px}.detail strong{display:block;font-size:11px;margin-top:5px;word-break:break-word}.parties{display:grid;grid-template-columns:1fr 1fr;gap:10px}.party{border:1px solid #dce5ef;border-radius:7px;padding:11px 13px;min-height:146px;break-inside:avoid}.party-title{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#57718d;font-weight:700}.party-name{font-size:13px;font-weight:700;margin:7px 0 9px;word-break:break-word}.party-row{margin:6px 0}.party-row strong{display:block;font-size:10px;font-weight:500;margin-top:2px;word-break:break-word}table{border-collapse:collapse;width:100%}th{background:#edf3f8;color:#45627e;font-size:10px;text-transform:uppercase;letter-spacing:.5px;text-align:left}td,th{padding:10px 8px;border-bottom:1px solid #dae4ee}td:last-child,th:last-child{text-align:right}.prices{display:grid;grid-template-columns:1fr;gap:8px}.price-box{border:1px solid #dce5ef;border-radius:7px;overflow:hidden}.price-box .price-line{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #e5ecf2}.price-box .price-line:last-child{border:0;background:#f0f5fa}.price-box small{color:#61778d}.price-box strong{white-space:nowrap}.notes{border:1px solid #dae4ee;background:#f8fafc;border-radius:7px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:52px}.footer{border-top:1px solid #cbd8e5;margin-top:24px;padding-top:10px;color:#718092;font-size:9px}.controls{max-width:210mm;margin:12px auto;display:flex;justify-content:flex-end}.controls button{background:#173b63;color:#fff;border:0;border-radius:6px;padding:11px 20px;cursor:pointer}@media print{body{background:#fff}.sheet{width:auto;min-height:0;box-shadow:none;margin:0;padding:0}.controls{display:none}.section{break-inside:avoid}}</style></head><body><div class="controls"><button onclick="print()">Imprimir / salvar PDF</button></div><main class="sheet"><header class="top"><div class="brand">AUREA<small>EXPORT OPERATIONS · DOCUMENT CONTROL</small></div><div class="status">DRAFT<br>CONFERÊNCIA INTERNA</div></header><h1 class="title">'+pdfSafe(title)+'</h1><p class="subtitle">Resumo operacional para conferência antes da emissão fiscal.</p><section class="section"><h2>01 · Identificação da operação</h2><div class="detail-grid">'+detail('ORDER NUMBER',current.order)+detail('BOOKING',r.booking||'Pendente')+detail('DATA DO DRAFT',r.date)+detail('PLACA / MOTORISTA',[t.plate,t.driver].filter(Boolean).join(' · '))+detail('CFOP',r.cfop)+detail('DATA PTAX',r.ptaxDate)+detail('PTAX INFORMADA',r.ptax)+detail('NF-E REMESSA (XML)',r.xml?.number||'Aguardando XML')+'</div></section><section class="section"><h2>02 · Partes da operação</h2><div class="parties">'+partyCard('Remetente',sender)+partyCard('Destinatário',receiver)+'</div></section><section class="section"><h2>03 · Trajeto da carga</h2><div class="parties">'+partyCard('Local de retirada',pickup)+partyCard('Local de entrega',delivery)+'</div></section><section class="section"><h2>04 · Produto e peso</h2><table><thead><tr><th>Produto</th><th>Sacaria</th><th>Quantidade de sacos</th><th>Peso líquido</th></tr></thead><tbody><tr><td>'+pdfSafe(m.product)+'</td><td>'+pdfSafe(t.bagWeight)+' kg</td><td>'+pdfSafe(t.bagTotal)+'</td><td>'+pdfSafe(kg.toLocaleString('pt-BR'))+' kg</td></tr></tbody></table></section><section class="section"><h2>05 · Valores unitários e totais</h2><div class="prices"><div class="price-box"><div class="price-line"><small>PREÇO UNITÁRIO · R$/KG</small><strong>'+pdfSafe(fmtUnit(unitBRL,'BRL'))+'/kg</strong></div><div class="price-line"><small>VALOR DA CARGA · BRL</small><strong>'+pdfSafe(fmt(totalBRL,'BRL'))+'</strong></div></div><div class="price-box"><div class="price-line"><small>PREÇO UNITÁRIO · '+pdfSafe(m.currency)+'/KG</small><strong>'+pdfSafe(fmtUnit(unitForeign,m.currency))+'/kg</strong></div><div class="price-line"><small>VALOR DA CARGA · '+pdfSafe(m.currency)+'</small><strong>'+pdfSafe(fmt(totalForeign,m.currency))+'</strong></div></div></div></section><section class="section"><h2>06 · Observações</h2><div class="notes">'+pdfSafe(r.notes||'Sem observações registradas.')+'</div></section><footer class="footer">Draft de conferência · Não substitui NF-e ou documento fiscal. Chave da NF-e: '+pdfSafe(r.xml?.key||'Aguardando XML')+'</footer></main></body></html>';w.document.open();aesWriteOrderPdf(w.document,html);w.document.close()
- }
  let remessaPdfRequest;
  function loadRemessaPdfLibrary(){
   if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
@@ -11912,10 +11906,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }).finally(()=>{remessaPdfRequest=undefined;});
   return remessaPdfRequest;
  }
- function createRemessaPdf(Pdf,order,r,t,m){
+ function createRemessaPdf(Pdf,order,r,t,m,exportTrucks){
   const doc=new Pdf({format:'a4',compress:true,putOnlyUsedFonts:true});
-  const title='Minuta de nota de remessa';
-  const subtitle='Remessa com fim específico de exportação';
+  const title=exportTrucks?'Minuta da nota de exportação':'Minuta de nota de remessa';
+  const subtitle=exportTrucks?'Resumo comercial da ordem de exportação':'Remessa com fim específico de exportação';
   const brand='AUREA';
   const colors={ink:'#172b40',navy:'#183750',muted:'#4b6074',border:'#9dabb8',band:'#e7edf3',paper:'#ffffff',total:'#f0f4f8'};
   const left=13, right=197, width=right-left, top=44.5, bottom=278;
@@ -12065,52 +12059,99 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    y+=1.8*density;
   }
 
-  const kg=Number(t.weight)||0, price=m.price/1000;
-  const fx=m.currency==='BRL'?1:r.ptax;
-  const currencies=m.currency==='BRL'?[['BRL',price]]:[[m.currency,price],['BRL',fx>0?price*fx:0]];
   const sections=[];
-  sections.push(['Identificação da nota',[
-   {blocks:[[field('Ordem',order)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))],[field('CFOP',r.cfop)]]}
-  ]]);
-  sections.push(['Remetente e transportadora',[
-   {blocks:[party('Remetente',r.sender),party('Transportadora',t.carrier,t.carrierId)]}
-  ]]);
-  sections.push(['Locais de retirada e entrega',[
-   {blocks:[party('Local de retirada',r.pickup),party('Local de entrega',r.delivery)]}
-  ]]);
-  sections.push(['Transporte',[
-   {blocks:[[field('Placa',t.plate)],[field('Motorista',t.driver)]],weights:[1,3]}
-  ]]);
-  const [productWidth,bagWidth,quantityWidth,netWidth,grossWidth]=[1.7,0.9,1.55,1.15,1.15];
-  sections.push(['Produto e quantidades',[
-   {
-    blocks:[
+  if(exportTrucks){
+   const totalOf=key=>{
+    let total=0;
+    for(const truck of exportTrucks){
+     const value=Number(truck[key]);
+     if(!Number.isFinite(value)||value<=0)return null;
+     total+=value;
+    }
+    return total;
+   };
+   const bags=totalOf('bagTotal'),net=totalOf('weight'),gross=totalOf('grossWeight');
+   const hasPrice=Number.isFinite(m.price)&&m.price>0;
+   const hasRate=Boolean(r.ptaxDate)&&Number.isFinite(r.ptax)&&r.ptax>0;
+   const exportValues=[[m.currency,hasPrice?m.price:null]];
+   if(m.currency!=='BRL')exportValues.push(['BRL',hasRate&&hasPrice?m.price*r.ptax:null]);
+
+   sections.push(['Identificação da exportação',[
+    {blocks:[[field('Ordem',order)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))]]},
+    {blocks:[[field('Exportador',m.sender||'Pendente')],[field('Importador',m.receiver||'Pendente')]]}
+   ]]);
+   sections.push(['Produto e totais dos carregamentos da ordem',[
+    {blocks:[
      [field('Produto',m.product)],
-     [field('Sacaria',weight(t.bagWeight))],
-     [field('Quantidade de sacos',t.bagTotal)],
-     [field('Peso líquido',weight(t.weight))],
-     [field('Peso bruto',weight(t.grossWeight))]
-    ],
-    weights:[productWidth,bagWidth,quantityWidth,netWidth,grossWidth]
-   },
-   ...currencies.map(([currency,unitPrice],index)=>({
-    highlight:currency==='BRL',
-    blocks:[
-     [field(index===0?'Moeda':'',currency)],
-     [field(index===0?'Valor unitário por kg':'',unitPrice>0?fmtUnit(unitPrice,currency):'')],
-     [field(index===0?'Valor total da carga':'',unitPrice>0&&kg>0?fmt(unitPrice*kg,currency):'')]
-    ],
-    weights:[productWidth,bagWidth+quantityWidth,netWidth+grossWidth]
-   })),
-   {
-    blocks:[
-     [field('Data da PTAX',date(r.ptaxDate))],
-     [field('Taxa PTAX',r.ptax>0?r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}):'')]
-    ],
-    weights:[productWidth,bagWidth+quantityWidth+netWidth+grossWidth]
-   }
-  ]]);
-  sections.push(['Dados adicionais',[{blocks:[[field('Observações',r.notes)]]}]]);
+     [field('Total de embalagens',bags==null?'Pendente':bags.toLocaleString('pt-BR')+' sacos')],
+     [field('Peso líquido total',net==null?'Pendente':weight(net))],
+     [field('Peso bruto total',gross==null?'Pendente':weight(gross))]
+    ],weights:[1.4,1,1,1]},
+    {blocks:[[field('Carregamentos cadastrados',exportTrucks.length)]]}
+   ]]);
+   sections.push(['Valores da nota de exportação',[
+    ...exportValues.map(([currency,perTonne],index)=>({
+     highlight:index===0,
+     blocks:[
+      [field(index===0?'Moeda':'',currency)],
+      [field(index===0?'Preço por tonelada':'',perTonne==null?'Pendente':fmt(perTonne,currency))],
+      [field(index===0?'Preço por kg':'',perTonne==null?'Pendente':fmtUnit(perTonne/1000,currency))],
+      [field(index===0?'Valor total da mercadoria':'',perTonne==null||net==null?'Pendente':fmt(perTonne*net/1000,currency))]
+     ],
+     weights:[0.7,1.15,1.15,1.6]
+    })),
+    ...(m.currency==='BRL'?[]:[{blocks:[
+     [field('Data da PTAX',hasRate?date(r.ptaxDate):'Pendente')],
+     [field('Taxa PTAX',hasRate?r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}):'Pendente')]
+    ]}])
+   ]]);
+  }else{
+   const kg=Number(t.weight)||0, price=m.price/1000;
+   const fx=m.currency==='BRL'?1:r.ptax;
+   const currencies=m.currency==='BRL'?[['BRL',price]]:[[m.currency,price],['BRL',fx>0?price*fx:0]];
+   sections.push(['Identificação da nota',[
+    {blocks:[[field('Ordem',order)],[field('Booking',r.booking||'Pendente')],[field('Data da minuta',date(r.date))],[field('CFOP',r.cfop)]]}
+   ]]);
+   sections.push(['Remetente e transportadora',[
+    {blocks:[party('Remetente',r.sender),party('Transportadora',t.carrier,t.carrierId)]}
+   ]]);
+   sections.push(['Locais de retirada e entrega',[
+    {blocks:[party('Local de retirada',r.pickup),party('Local de entrega',r.delivery)]}
+   ]]);
+   sections.push(['Transporte',[
+    {blocks:[[field('Placa',t.plate)],[field('Motorista',t.driver)]],weights:[1,3]}
+   ]]);
+   const [productWidth,bagWidth,quantityWidth,netWidth,grossWidth]=[1.7,0.9,1.55,1.15,1.15];
+   sections.push(['Produto e quantidades',[
+    {
+     blocks:[
+      [field('Produto',m.product)],
+      [field('Sacaria',weight(t.bagWeight))],
+      [field('Quantidade de sacos',t.bagTotal)],
+      [field('Peso líquido',weight(t.weight))],
+      [field('Peso bruto',weight(t.grossWeight))]
+     ],
+     weights:[productWidth,bagWidth,quantityWidth,netWidth,grossWidth]
+    },
+    ...currencies.map(([currency,unitPrice],index)=>({
+     highlight:currency==='BRL',
+     blocks:[
+      [field(index===0?'Moeda':'',currency)],
+      [field(index===0?'Valor unitário por kg':'',unitPrice>0?fmtUnit(unitPrice,currency):'')],
+      [field(index===0?'Valor total da carga':'',unitPrice>0&&kg>0?fmt(unitPrice*kg,currency):'')]
+     ],
+     weights:[productWidth,bagWidth+quantityWidth,netWidth+grossWidth]
+    })),
+    {
+     blocks:[
+      [field('Data da PTAX',date(r.ptaxDate))],
+      [field('Taxa PTAX',r.ptax>0?r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}):'')]
+     ],
+     weights:[productWidth,bagWidth+quantityWidth+netWidth+grossWidth]
+    }
+   ]]);
+   sections.push(['Dados adicionais',[{blocks:[[field('Observações',r.notes)]]}]]);
+  }
 
   let documentLayout=layout(sections,1);
   const totalHeight=blocks=>blocks.reduce((sum,block)=>sum+sectionHeight(block),0)+(blocks.length-1)*1.8*density;
@@ -12152,28 +12193,34 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   remessaPreviewVersion++;
   clearRemessaPreview();
  });
- window.aesPreviewRemessa=async()=>{
+ async function previewMinuta(exporting){
   const truck=selectedTruck(),note=current;
   if(!truck)return msg('Caminhão não encontrado.');
   if(remessaPreview.open)return;
-
   const version=++remessaPreviewVersion;
-  const fields=formData(),product=unit(note.order);
-  const waitingForAddresses=[fields.sender,truck.carrier,fields.pickup,fields.delivery]
+  const exportTrucks=exporting?[...window.truckRecordsByContract[note.order]]:null;
+  const fields=formData();
+  const waitingForAddresses=!exporting&&[fields.sender,truck.carrier,fields.pickup,fields.delivery]
    .some(name=>name&&!findRemessaUser(name));
   const addresses=waitingForAddresses?remessaUsersRequest:undefined;
+  const title=exporting?'Minuta da nota de exportação':'Minuta da nota de remessa';
 
   clearRemessaPreview();
+  $('aesRemessaPreviewTitle').textContent=title;
+  remessaFrame.title='PDF · '+title;
   remessaStatus.textContent='Gerando PDF da minuta…';
   remessaStatus.hidden=false;
   remessaPreview.showModal();
   try{
-   const [Pdf]=await Promise.all([loadRemessaPdfLibrary(),addresses?.catch(()=>{})]);
+   const [Pdf]=await Promise.all([loadRemessaPdfLibrary(),addresses?.catch(()=>{}),exporting?note.bookingRequest:undefined]);
    if(!remessaPreview.open||version!==remessaPreviewVersion||current!==note)return;
-   const pdf=createRemessaPdf(Pdf,note.order,fields,truck,product);
+   if(exporting)fields.booking=$('aesRemessaBooking').value.trim()||bookingByOrder.get(note.order)||fields.booking;
+   const pdf=createRemessaPdf(Pdf,note.order,fields,truck,unit(note.order),exportTrucks);
    remessaPreviewUrl=URL.createObjectURL(pdf);
    remessaDownload.href=remessaPreviewUrl;
-   remessaDownload.download='minuta-remessa-'+[note.order,truck.plate].filter(Boolean).join('-').replace(/[^\w.-]/g,'-')+'.pdf';
+   const prefix=exporting?'minuta-exportacao':'minuta-remessa';
+   const parts=exporting?[note.order]:[note.order,truck.plate];
+   remessaDownload.download=prefix+'-'+parts.filter(Boolean).join('-').replace(/[^\w.-]/g,'-')+'.pdf';
    remessaFrame.src=remessaPreviewUrl;
    remessaFrame.hidden=false;
    remessaDownload.hidden=false;
@@ -12183,8 +12230,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    clearRemessaPreview();
    remessaStatus.textContent='Não foi possível gerar a minuta. '+e.message;
   }
- };
- window.aesPrepareExportInvoice=async()=>{const t=selectedTruck();if(!t)return;const w=window.open('','_blank');if(!w)return msg('Permita a janela para visualizar o PDF.');try{await loadRemessaUsers();const r=formData(),problem=validate(r);if(problem){w.close();return msg(problem)}showDraft('Dados para nota de exportação',r,t,unit(current.order),w)}catch(e){w.close();msg('PDF não gerado: '+e.message)}};
+ }
+ window.aesPreviewRemessa=()=>previewMinuta(false);
+ window.aesPrepareExportInvoice=()=>previewMinuta(true);
  const defaultCFOPs = [
   {code:'5501', description:'Remessa de produção do estabelecimento, com fim específico de exportação', active:true},
   {code:'5502', description:'Remessa de mercadoria adquirida ou recebida de terceiros, com fim específico de exportação', active:true},
