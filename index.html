@@ -4280,10 +4280,17 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
 
     <div class="card">
-      <div class="grid3">
-        <div><label>Order</label><input id="brokerFilterOrder" placeholder="Buscar Order"></div>
-        <div><label>Booking</label><input id="brokerFilterBooking" placeholder="Buscar Booking"></div>
-        <div><label>Importer</label><input id="brokerFilterImporter" placeholder="Buscar Importer"></div>
+      <div class="grid4">
+        <div><label for="brokerFilterOrder">Order</label><input id="brokerFilterOrder" placeholder="Buscar Order"></div>
+        <div><label for="brokerFilterBooking">Booking</label><input id="brokerFilterBooking" placeholder="Buscar Booking"></div>
+        <div><label for="brokerFilterImporter">Importer</label><input id="brokerFilterImporter" placeholder="Buscar Importer"></div>
+        <div><label for="brokerFilterBookingStatus">Booking Status</label>
+          <select id="brokerFilterBookingStatus" onchange="filterBrokerOrders()">
+            <option value="booked" selected>With booking</option>
+            <option value="all">All orders</option>
+            <option value="unbooked">Without booking</option>
+          </select>
+        </div>
       </div>
       <div class="toolbar" style="margin-top:12px">
         <button class="btn primary" onclick="filterBrokerOrders()">Aplicar Filtros</button>
@@ -4336,6 +4343,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </tr></tbody>
         </table>
       </div>
+      <p id="brokerFilterEmpty" class="sub" role="status" hidden>No orders match the filters.</p>
     </div>
   </div>
 
@@ -5175,6 +5183,10 @@ function go(id){
   if(id==='booking'){
     document.getElementById('bookingFilterPendency').value='pending';
     applyBookingFilters();
+  }
+  if(id==='broker'){
+    backToBrokerOrders();
+    clearBrokerFilters();
   }
   if(id==='bookingrequest'){
     document.getElementById('brFilterStatus').value='released';
@@ -6797,23 +6809,30 @@ function saveBrokerWorkspace(){
 }
 
 function filterBrokerOrders(){
-  const order=(getVal('brokerFilterOrder')||'').toLowerCase();
-  const booking=(getVal('brokerFilterBooking')||'').toLowerCase();
-  const importer=(getVal('brokerFilterImporter')||'').toLowerCase();
-  document.querySelectorAll('#brokerOrdersTable tbody tr').forEach(row=>{
-    const ok=
-      (!order || (row.dataset.order||'').toLowerCase().includes(order)) &&
-      (!booking || (row.dataset.booking||'').toLowerCase().includes(booking)) &&
-      (!importer || (row.dataset.importer||'').toLowerCase().includes(importer));
+  const order=(getVal('brokerFilterOrder')||'').trim().toLowerCase();
+  const booking=(getVal('brokerFilterBooking')||'').trim().toLowerCase();
+  const importer=(getVal('brokerFilterImporter')||'').trim().toLowerCase();
+  const status=getVal('brokerFilterBookingStatus')||'booked';
+  const rows=[...document.querySelectorAll('#brokerOrdersTable tbody tr[data-order]')];
+  let visible=false;
+  for(const row of rows){
+    const number=(row.dataset.booking||'').trim().toLowerCase();
+    const hasBooking=!['','—','–','-','pending','pendente','booking pendente','aguardando booking'].includes(number);
+    const statusMatches=status==='all'||(status==='booked'?hasBooking:!hasBooking);
+    const ok=statusMatches&&(!order||row.dataset.order.toLowerCase().includes(order))&&
+      (!booking||number.includes(booking))&&(!importer||(row.dataset.importer||'').toLowerCase().includes(importer));
     row.style.display=ok?'':'none';
-  });
+    visible ||= ok;
+  }
+  document.getElementById('brokerFilterEmpty').hidden=visible||rows.length===0;
 }
 
 function clearBrokerFilters(){
   ['brokerFilterOrder','brokerFilterBooking','brokerFilterImporter'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
-  document.querySelectorAll('#brokerOrdersTable tbody tr').forEach(row=>row.style.display='');
+  document.getElementById('brokerFilterBookingStatus').value='booked';
+  filterBrokerOrders();
 }
 
 
@@ -9838,6 +9857,8 @@ Order Containers|Contêineres da ordem
 After Shipping|Após o embarque
 In Processing Loading|Carregamento em andamento
 With booking|Com booking
+Without booking|Sem booking
+Booking Status|Situação do booking
 All orders|Todas as ordens
 No orders match the filters.|Nenhuma ordem corresponde aos filtros.
 With loading balance|Com saldo
@@ -11497,8 +11518,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  const empty=(body,count,message)=>{if(body.rows.length)return;const tr=body.insertRow(),td=tr.insertCell();td.colSpan=count;td.className='sub';td.textContent=message};
  const active=()=>contracts.filter(c=>c.order_number&&!isCancelledExportContract(c));
  const schedule=order=>schedules().find(p=>p.order===order)||{};
- const booking=(order,c)=>{
-   const d=localBookings()[order]||{},details=c.details||{},bd=details.booking_request||{};
+ const booking=(order,c,saved=localBookings())=>{
+   const d=saved[order]||{},details=c.details||{},bd=details.booking_request||{};
    return {...bd,...d,number:str(d.brBookingNo||bd.brBookingNo||bd.booking_number||details.booking_number).trim(),
      line:str(d.brLine||bd.brLine||bd.shipping_line).trim()};
  };
@@ -11689,7 +11710,21 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    }
    window.filterOrderContainers?.();
  };
- function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();window.aesRefreshBookingAlerts?.()}
+ function refreshBrokerBookings(){
+   const records=new Map(contracts.map(contract=>[contract.order_number,contract]));
+   const saved=localBookings();
+   for(const row of document.querySelectorAll('#brokerOrdersTable tbody tr[data-order]')){
+     const order=row.dataset.order,contract=records.get(order);
+     if(!contract)continue;
+     const number=booking(order,contract,saved).number||'—';
+     if(row.dataset.booking!==number){
+       row.dataset.booking=number;
+       row.cells[1].textContent=number;
+     }
+   }
+   window.filterBrokerOrders?.();
+ }
+ function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();refreshBrokerBookings();window.aesRefreshBookingAlerts?.()}
  async function refresh(){
    const client=window.aesSharedClient,request=++busy;if(!client||$('aesAuthGate')?.style.display!=='none')return;
    const [c,n]=await Promise.all([
@@ -11789,7 +11824,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      const br=broker.insertRow();Object.assign(br.dataset,{order,booking:number,importer});
      [order,number,importer,product,c.port_of_loading||'—',c.port_of_discharge||'—'].forEach(v=>td(br,v));
      td(br,'Drafts Pending').className='badge warn';
-     action(br,'Abrir Order',()=>window.openBrokerOrder(order,number,importer,product,c.port_of_loading||'',c.port_of_discharge||''));
+     action(br,'Abrir Order',()=>window.openBrokerOrder(order,br.dataset.booking,importer,product,c.port_of_loading||'',c.port_of_discharge||''));
      const invoice=amount(c.quantity_mt)*amount(c.unit_price),fr=finance.insertRow(),d=window.financeData[order]||{};
      if(!window.financeData[order])window.financeData[order]={invoice,received:0,fxClosed:0,history:[],hedges:[]};
      else window.financeData[order].invoice=invoice;
