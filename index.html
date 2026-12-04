@@ -12432,6 +12432,11 @@ async function aesExportInvoiceParty(id){
     return total;
    };
    const {bags,net,gross}=prepared||{bags:totalOf('bagTotal'),net:totalOf('weight'),gross:totalOf('grossWeight')};
+   const bagSizes=(prepared?.allocations??exportTrucks??[]).map(({bagWeight})=>{
+    const kg=Number(bagWeight);
+    return Number.isFinite(kg)&&kg>0?weight(kg)+'/saco':'Pendente';
+   });
+   const sacaria=[...new Set(bagSizes)].join('\n')||'Pendente';
    const hasPrice=Number.isFinite(m.price)&&m.price>0;
    const hasRate=Boolean(r.ptaxDate)&&Number.isFinite(r.ptax)&&r.ptax>0;
    const exportValues=[[m.currency,hasPrice?m.price:null]];
@@ -12473,10 +12478,11 @@ async function aesExportInvoiceParty(id){
    sections.push(['Mercadoria e valores',[
     {blocks:[
      [field('Produto',m.product)],
+     [field('Sacaria',sacaria)],
      [field('Embalagens',bags==null?'Pendente':bags.toLocaleString('pt-BR')+' '+(prepared?.packageUnit||'sacos'))],
      [field('Peso líquido',net==null?'Pendente':weight(net))],
      [field('Peso bruto',gross==null?'Pendente':weight(gross))]
-    ],weights:[1.4,1,1,1]},
+    ],weights:[1.4,1,1,1,1]},
     ...(prepared?[]:[{blocks:[[field('Carregamentos cadastrados',exportTrucks.length)]]}]),
     ...exportValues.map(([currency,perTonne],index)=>({
      highlight:index===0,
@@ -13145,7 +13151,7 @@ async function aesExportInvoiceParty(id){
    const gross=whole&&fullGross!=null&&fullGross>=quantity?fullGross:
     Number.isFinite(allocatedTare)&&allocatedTare>=0?quantity+allocatedTare:null;
    return {
-    net:quantity,bags,gross,number:remessa.xml?.number||remessa.invoiceNumber||remessa.number,
+    net:quantity,bags,bagWeight,gross,number:remessa.xml?.number||remessa.invoiceNumber||remessa.number,
     key:remessa.xml?.key||remessa.accessKey,plate:load.plate,quantity:fmt(quantity),cfop:remessa.cfop
    };
   });
