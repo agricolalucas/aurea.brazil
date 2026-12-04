@@ -12278,8 +12278,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     ]}])
    ]]);
    if(prepared?.allocations.length){
-    sections.push(['Remessas vinculadas',prepared.allocations.map(([number,quantity],index)=>({
-     blocks:[[field(index===0?'NF-e de remessa':'',number)],[field(index===0?'Peso líquido alocado':'',quantity)]]
+    sections.push(['Remessas vinculadas',prepared.allocations.map(({number,plate,quantity,cfop},index)=>({
+     blocks:[
+      [field(index===0?'NF-e de remessa':'',number)],
+      [field(index===0?'Caminhão':'',plate)],
+      [field(index===0?'Peso líquido alocado':'',quantity)],
+      [field(index===0?'CFOP da remessa':'',cfop)]
+     ],
+     weights:[1,1.6,1.2,1]
     }))]);
    }
   }else{
@@ -12943,7 +12949,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      }),
      allocations:items.map(item=>{
       const truck=trucks.find(row=>row.id===item.truck_id);
-      return [truck?nf(truck):'—',fmt(item.quantity_kg)+' kg'];
+      return {number:truck?nf(truck):'—',plate:truck?.payload?.plate,
+       quantity:fmt(item.quantity_kg)+' kg',cfop:truck?.payload?.remessa?.cfop};
      })
     }
    };
