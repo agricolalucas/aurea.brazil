@@ -11241,10 +11241,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    cell.append(part);
   }
  }
- function twoLineBookingCell(cell, value){
+ function bookingTextCell(cell, value, maxLines = 2){
   const words=value.trim().split(/\s+/);
+  const secondLineEnd=maxLines===3?6:words.length;
   const lines=[words.slice(0,3).join(' ')];
-  if(words.length>3)lines.push(words.slice(3).join(' '));
+  if(words.length>3)lines.push(words.slice(3,secondLineEnd).join(' '));
+  if(words.length>secondLineEnd)lines.push(words.slice(secondLineEnd).join(' '));
   bookingCellLines(cell,value,lines);
  }
  function portCell(cell, value){
@@ -11278,10 +11280,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    row.dataset.advance=advance.required?(d.contractAdvancePercent?d.contractAdvancePercent+'%':advance.amount):'';
    row.dataset.advanceAmount=advance.amount;
    text(row.insertCell(),order);
-   twoLineBookingCell(row.insertCell(),importer);
-   twoLineBookingCell(row.insertCell(),exporter);
+   bookingTextCell(row.insertCell(),importer,3);
+   bookingTextCell(row.insertCell(),exporter);
    for(const value of [d.contractPacking,d.contractContainerType])text(row.insertCell(),value||'—');
-   twoLineBookingCell(row.insertCell(),contract.product||'—');
+   bookingTextCell(row.insertCell(),contract.product||'—');
    portCell(row.insertCell(),contract.port_of_loading);
    portCell(row.insertCell(),contract.port_of_discharge);
    text(row.insertCell(),shipment||'—');
