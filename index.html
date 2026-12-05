@@ -1673,10 +1673,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 })();
 </script>
 <section id="bookingrequest" class="view">
-        <div class="br-hero"><div><span class="br-kicker">FRETE MARÍTIMO · BOOKING</span><h1>Solicitação de Booking</h1><p>Cote o frete, programe o navio, solicite a reserva e registre a confirmação recebida.</p></div><div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesSelectBookingTab('brCatalogueTab');addCentralFreightQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes()">↻ Atualizar</button></div></div>
+        <div class="br-hero"><div><span class="br-kicker">FRETE MARÍTIMO · BOOKING</span><h1>Solicitação de Booking</h1><p>Cote o frete, programe o navio, solicite a reserva e registre a confirmação recebida.</p></div><div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesOpenNewBookingQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes();renderRoadFreightQuotes()">↻ Atualizar</button></div></div>
         <div class="br-tabs" role="tablist" aria-label="Solicitação de Booking">
           <button class="btn" type="button" id="brOrdersTab" role="tab" aria-controls="brOrdersPanel" aria-selected="true">Ordens e bookings</button>
           <button class="btn" type="button" id="brCatalogueTab" role="tab" aria-controls="brCataloguePanel" aria-selected="false" tabindex="-1">Catálogo de propostas marítimas</button>
+          <button class="btn" type="button" id="brRoadTab" role="tab" aria-controls="brRoadPanel" aria-selected="false" tabindex="-1">Proposta Rodoviária</button>
         </div>
         <div id="brOrdersPanel" role="tabpanel" aria-labelledby="brOrdersTab">
         <div class="br-flow" aria-label="Etapas da solicitação"><div><b>1</b><span>Cotar frete</span></div><div><b>2</b><span>Programar navio</span></div><div><b>3</b><span>Solicitar booking</span></div><div><b>4</b><span>Lançar booking</span></div></div>
@@ -1701,6 +1702,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           </div>
           <div class="tablewrap"><table id="brAcceptedQuotesTable"><thead><tr><th>Proposal No.</th><th>Proposal PDF / JPG</th><th>Company</th><th>Shipping Line</th><th>Port of Loading</th><th>Port of Discharge</th><th>Currency</th><th>Ocean Freight / Cntr</th><th>THC / Cntr</th><th>Seal / Cntr</th><th>Other / Cntr</th><th>BL Fee / BL</th><th>Doc Fee / BL</th><th>Other / BL</th><th>Free Time</th><th>Transit</th><th>Validity</th><th>Status</th><th>Action</th></tr></thead><tbody><tr><td colspan="19" class="sub">Nenhuma cotação cadastrada. Clique em “+ Adicionar Cotação”.</td></tr></tbody></table></div>
           <div id="centralCheapestComparison" style="margin-top:14px"></div>
+        </div>
+        <div id="brRoadPanel" class="card br-catalogue" role="tabpanel" aria-labelledby="brRoadTab" hidden>
+          <div class="br-section-head"><div><h2>Propostas rodoviárias</h2></div></div>
+          <div class="tablewrap"><table id="brRoadQuotesTable"><thead><tr><th>Número da proposta</th><th>Proposta PDF / JPG</th><th>Transportadora</th><th>Local de origem</th><th>Local de destino</th><th>Valores / Serviços</th><th>Validade</th><th>Situação</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
         <div id="bookingRequestWorkspace" class="br-workspace" style="display:none">
           <div class="card">
@@ -9054,6 +9059,7 @@ function bookingPortLines(value){
 <style>
 #freightQuoteEditorV99{display:none;position:fixed;inset:0;z-index:80;background:#f3f6fa;overflow:auto}
 #freightQuoteEditorV99.open{display:block}
+#freightQuoteEditorV99 [hidden]{display:none!important}
 .fq-forwarder-search{position:relative}
 .fq-forwarder-search input{width:100%;min-width:0}
 #fqForwarderMenu{position:absolute;inset:calc(100% + 3px) 0 auto;z-index:2;max-height:224px;overflow:auto;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 6px 18px #16324d26}
@@ -9067,31 +9073,38 @@ function bookingPortLines(value){
   <div class="pagehead"><div><h1 id="fqTitleV99">Adicionar Cotação</h1><div class="sub">Cadastro em tela separada. Valores e serviços podem ter moeda e base de cálculo próprias.</div></div><button class="btn" type="button" onclick="closeFreightQuoteV99()">← Voltar</button></div>
   <div class="card"><div class="grid4">
    <div><label>Proposal No.</label><input id="fqProposalV99"></div><div id="fqForwarderField" data-no-translate>
-    <label for="fqCompanyV99">Forwarder</label>
+    <label for="fqCompanyV99"><span data-fq-maritime>Forwarder</span><span data-fq-road hidden>Transportadora</span></label>
     <div class="fq-forwarder-search">
      <input id="fqCompanyV99" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqForwarderMenu">
      <div id="fqForwarderMenu" hidden></div>
     </div>
-   </div><div><label>Shipping Line</label><input id="fqLineV99"></div>
-   <div><label>Port of Loading</label><input id="fqPolV99" list="aesPortNames" autocomplete="off"></div><div><label>Port of Discharge</label><input id="fqPodV99" list="aesPortNames" autocomplete="off"></div><div><label>Free Time</label><input id="fqFreeV99"></div><div><label>Transit</label><input id="fqTransitV99"></div><div><label>Validity</label><input id="fqValidityV99" type="date"></div>
+   </div><div data-fq-maritime><label>Shipping Line</label><input id="fqLineV99"></div>
+   <div data-fq-maritime><label>Port of Loading</label><input id="fqPolV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Port of Discharge</label><input id="fqPodV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Free Time</label><input id="fqFreeV99"></div><div data-fq-maritime><label>Transit</label><input id="fqTransitV99"></div><div data-fq-road hidden><label for="fqRoadOrigin">Local de origem</label><input id="fqRoadOrigin"></div><div data-fq-road hidden><label for="fqRoadDestination">Local de destino</label><input id="fqRoadDestination"></div><div><label>Validity</label><input id="fqValidityV99" type="date"></div>
    <div><label>Status</label><select id="fqStatusV99"><option>Received</option><option>Negotiating</option><option>Revised</option><option>Accepted</option><option>Rejected</option><option>Archived</option></select></div><div class="wide"><label>Proposal PDF / JPG</label><input id="fqFileV99" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg"><div class="sub" id="fqFileInfoV99"></div></div>
   </div></div>
-  <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Valores / Serviços da Cotação</h3><div class="sub">Adicione Ocean Freight, THC, Seal, BL Fee, Documentation Fee ou qualquer serviço extra.</div></div><button class="btn" type="button" onclick="addFreightServiceV101()">+ Adicionar Serviço</button></div>
+  <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Valores / Serviços da Cotação</h3><div class="sub" data-fq-maritime>Adicione Ocean Freight, THC, Seal, BL Fee, Documentation Fee ou qualquer serviço extra.</div></div><button class="btn" type="button" onclick="addFreightServiceV101()">+ Adicionar Serviço</button></div>
    <div class="tablewrap"><table style="min-width:900px"><thead><tr><th>Seq.</th><th>Tipo de Despesa / Serviço</th><th>Descrição</th><th>Moeda</th><th>Valor</th><th>Cálculo</th><th>Ação</th></tr></thead><tbody id="fqServicesBodyV101"></tbody></table></div>
   </div>
-  <div class="toolbar" style="margin-top:14px;justify-content:flex-end"><button class="btn" onclick="closeFreightQuoteV99()">Cancelar</button><button class="btn primary" onclick="saveFreightQuoteV99()">Salvar Cotação</button></div>
+  <div class="toolbar" style="margin-top:14px;justify-content:flex-end"><button class="btn" onclick="closeFreightQuoteV99()">Cancelar</button><button id="fqSaveV99" class="btn primary" onclick="saveFreightQuoteV99()">Salvar Cotação</button></div>
  </div>
 </div>
 <div id="fqHistoryModalV99" class="modal"><div class="modalbox"><div class="pagehead"><div><h2 style="margin:0">Histórico da Cotação</h2><div id="fqHistSubV99" class="sub"></div></div><button class="btn" onclick="document.getElementById('fqHistoryModalV99').classList.remove('open')">✕ Fechar</button></div><div id="fqHistBodyV99"></div></div></div>
 <script>
 (function(){
- const KEY='aes_market_freight_central_v91'; let editing=null;
+ const MARITIME_KEY='aes_market_freight_central_v91';
+ const ROAD_KEY='aes_road_freight_proposals';
+ let editing=null, roadMode=false;
+ function setQuoteMode(road){
+  roadMode=road;
+  document.querySelectorAll('#freightQuoteEditorV99 [data-fq-maritime]').forEach(node=>{node.hidden=road;});
+  document.querySelectorAll('#freightQuoteEditorV99 [data-fq-road]').forEach(node=>{node.hidden=!road;});
+ }
  const editor=document.getElementById('freightQuoteEditorV99');
  const forwarderField=document.getElementById('fqForwarderField');
  const forwarder=document.getElementById('fqCompanyV99');
  const forwarderMenu=document.getElementById('fqForwarderMenu');
  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
- const isForwarder=row=>/agente de carga|forwarder/.test(normalize(row.profile_type));
+ const matchesProfile=row=>(roadMode?/transportadora|carrier/:/agente de carga|forwarder/).test(normalize(row.profile_type));
  const registry=()=>(window.aesContractUserRecords||[]).filter(row=>row.name&&normalize(row.status)!=='inactive');
  function closeForwarderMenu(){
   forwarderMenu.hidden=true;
@@ -9106,7 +9119,7 @@ function bookingPortLines(value){
   const query=normalize(forwarder.value);
   const rows=registry().filter(row=>[row.name,row.tax_id].some(field=>normalize(field).includes(query)));
   const exact=row=>query&&normalize(row.name)===query;
-  rows.sort((a,b)=>Number(Boolean(exact(b)))-Number(Boolean(exact(a)))||Number(isForwarder(b))-Number(isForwarder(a))||a.name.localeCompare(b.name,'pt-BR'));
+  rows.sort((a,b)=>Number(Boolean(exact(b)))-Number(Boolean(exact(a)))||Number(matchesProfile(b))-Number(matchesProfile(a))||a.name.localeCompare(b.name,'pt-BR'));
   forwarderMenu.replaceChildren();
   for(const row of rows.slice(0,12)){
    const button=document.createElement('button');
@@ -9122,10 +9135,10 @@ function bookingPortLines(value){
    const add=document.createElement('button');
    add.type='button';
    add.className='btn';
-   add.textContent='+ Cadastrar forwarder';
+   add.textContent=roadMode?'+ Cadastrar transportadora':'+ Cadastrar forwarder';
    add.onclick=()=>{
     closeForwarderMenu();
-    window.aesBeginInlineUserCreate(forwarder,{overlay:editor,profile:'Agente de Carga',onReturn:chooseForwarder});
+    window.aesBeginInlineUserCreate(forwarder,{overlay:editor,profile:roadMode?'Transportadora':'Agente de Carga',onReturn:chooseForwarder});
    };
    forwarderMenu.append(add);
   }
@@ -9143,34 +9156,85 @@ function bookingPortLines(value){
    forwarderMenu.querySelector('button')?.focus();
   }
  });
- const ids={proposalNo:'fqProposalV99',company:'fqCompanyV99',line:'fqLineV99',pol:'fqPolV99',pod:'fqPodV99',freeTime:'fqFreeV99',transit:'fqTransitV99',validity:'fqValidityV99',status:'fqStatusV99'};
- const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}; const save=a=>localStorage.setItem(KEY,JSON.stringify(a));
+ const maritimeFields={proposalNo:'fqProposalV99',company:'fqCompanyV99',line:'fqLineV99',pol:'fqPolV99',pod:'fqPodV99',freeTime:'fqFreeV99',transit:'fqTransitV99',validity:'fqValidityV99',status:'fqStatusV99'};
+ const roadFields={proposalNo:'fqProposalV99',company:'fqCompanyV99',origin:'fqRoadOrigin',destination:'fqRoadDestination',validity:'fqValidityV99',status:'fqStatusV99'};
+ const quoteFields=()=>roadMode?roadFields:maritimeFields;
+ const load=(road=false)=>{try{return JSON.parse(localStorage.getItem(road?ROAD_KEY:MARITIME_KEY)||'[]')}catch(e){return []}};
+ const save=(quotes,road)=>localStorage.setItem(road?ROAD_KEY:MARITIME_KEY,JSON.stringify(quotes));
  const esc=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
  const legacy=q=>[['Ocean Freight',q.ocean,'Por Container'],['THC',q.thc,'Por Container'],['Seal',q.seal,'Por Container'],['Other / Container',q.otherCntr,'Por Container'],['BL Fee',q.blFee,'Por BL'],['Documentation Fee',q.docFee,'Por BL'],['Other / BL',q.otherBL,'Por BL']].filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map((x,i)=>({sequence:i+1,type:x[0],description:'',currency:q.currency||'USD',value:x[1],base:x[2]}));
- function serviceRow(v={}){let tr=document.createElement('tr');tr.innerHTML=`<td class="fq-seq"></td><td><input class="fq-s-type" placeholder="Ex.: Ocean Freight" value="${esc(v.type||'')}"></td><td><input class="fq-s-desc" placeholder="Descrição opcional" value="${esc(v.description||'')}"></td><td><select class="fq-s-cur"><option>USD</option><option>EUR</option><option>BRL</option><option>CNY</option><option>INR</option><option>AED</option></select></td><td><input class="fq-s-val" type="number" step="0.01" min="0" value="${esc(v.value??'')}"></td><td><select class="fq-s-base"><option>Por Container</option><option>Por BL</option><option>Por Ton</option><option>Por Porcentagem (%)</option></select></td><td><button class="btn" type="button">Excluir</button></td>`;tr.querySelector('.fq-s-cur').value=v.currency||'USD';tr.querySelector('.fq-s-base').value=v.base||'Por Container';tr.querySelector('button').onclick=()=>{tr.remove();renumber()};document.getElementById('fqServicesBodyV101').appendChild(tr);renumber()}
+ function serviceRow(v={}){let tr=document.createElement('tr');tr.innerHTML=`<td class="fq-seq"></td><td><input class="fq-s-type" placeholder="${roadMode?'Ex.: Frete rodoviário':'Ex.: Ocean Freight'}" value="${esc(v.type||'')}"></td><td><input class="fq-s-desc" placeholder="Descrição opcional" value="${esc(v.description||'')}"></td><td><select class="fq-s-cur"><option>USD</option><option>EUR</option><option>BRL</option><option>CNY</option><option>INR</option><option>AED</option></select></td><td><input class="fq-s-val" type="number" step="0.01" min="0" value="${esc(v.value??'')}"></td><td><select class="fq-s-base">${roadMode?'<option>Por Viagem</option><option>Por Ton</option><option>Por Porcentagem (%)</option>':'<option>Por Container</option><option>Por BL</option><option>Por Ton</option><option>Por Porcentagem (%)</option>'}</select></td><td><button class="btn" type="button">Excluir</button></td>`;tr.querySelector('.fq-s-cur').value=v.currency||(roadMode?'BRL':'USD');tr.querySelector('.fq-s-base').value=v.base||(roadMode?'Por Viagem':'Por Container');tr.querySelector('button').onclick=()=>{tr.remove();renumber()};document.getElementById('fqServicesBodyV101').appendChild(tr);renumber()}
  function renumber(){document.querySelectorAll('#fqServicesBodyV101 tr').forEach((r,i)=>r.querySelector('.fq-seq').textContent=i+1)}
  window.addFreightServiceV101=()=>serviceRow({});
  function readServices(){return [...document.querySelectorAll('#fqServicesBodyV101 tr')].map((r,i)=>({sequence:i+1,type:r.querySelector('.fq-s-type').value.trim(),description:r.querySelector('.fq-s-desc').value.trim(),currency:r.querySelector('.fq-s-cur').value,value:r.querySelector('.fq-s-val').value,base:r.querySelector('.fq-s-base').value})).filter(x=>x.type||x.value)}
- function reset(){delete forwarder.dataset.companyId;closeForwarderMenu();Object.entries(ids).forEach(([k,id])=>{let e=document.getElementById(id);if(e)e.value=k==='status'?'Received':''});document.getElementById('fqFileV99').value='';document.getElementById('fqFileInfoV99').textContent='';document.getElementById('fqServicesBodyV101').innerHTML='';['Ocean Freight','THC','Seal','BL Fee','Documentation Fee'].forEach((x,i)=>serviceRow({type:x,currency:'USD',base:i<3?'Por Container':'Por BL'}));}
- window.addCentralFreightQuote=function(){editing=null;reset();document.getElementById('fqTitleV99').textContent='Adicionar Cotação';document.getElementById('freightQuoteEditorV99').classList.add('open')};
+ function reset(){delete forwarder.dataset.companyId;closeForwarderMenu();Object.entries(quoteFields()).forEach(([k,id])=>{document.getElementById(id).value=k==='status'?'Received':''});document.getElementById('fqFileV99').value='';document.getElementById('fqFileInfoV99').textContent='';document.getElementById('fqServicesBodyV101').innerHTML='';if(roadMode)serviceRow({type:'Frete rodoviário'});else ['Ocean Freight','THC','Seal','BL Fee','Documentation Fee'].forEach((x,i)=>serviceRow({type:x,currency:'USD',base:i<3?'Por Container':'Por BL'}));}
+ window.addCentralFreightQuote=function(road=false){
+  editing=null;
+  setQuoteMode(road);
+  reset();
+  document.getElementById('fqTitleV99').textContent=road?'Adicionar Proposta Rodoviária':'Adicionar Cotação';
+  document.getElementById('freightQuoteEditorV99').classList.add('open');
+ };
  window.closeFreightQuoteV99=()=>{closeForwarderMenu();editor.classList.remove('open');};
- window.editCentralFreightQuoteV99=function(i){let q=load()[i];if(!q)return;editing=i;reset();if(q.forwarderId!=null)forwarder.dataset.companyId=String(q.forwarderId);Object.entries(ids).forEach(([k,id])=>document.getElementById(id).value=q[k]??'');document.getElementById('fqServicesBodyV101').innerHTML='';(q.services?.length?q.services:legacy(q)).forEach(serviceRow);document.getElementById('fqFileInfoV99').textContent=q.proposalName?'Arquivo atual: '+q.proposalName:'';document.getElementById('fqTitleV99').textContent='Editar Cotação — '+(q.proposalNo||'sem número');document.getElementById('freightQuoteEditorV99').classList.add('open')};
- function finish(q){let a=load();if(editing===null)a.unshift(q);else a[editing]=q;save(a);closeFreightQuoteV99();editing=null;renderV101();if(typeof refreshBookingRequestOrders==='function')refreshBookingRequestOrders();if(typeof notify==='function')notify('Cotação salva com sucesso.')}
- window.saveFreightQuoteV99=function(){let a=load(),old=editing===null?null:a[editing];
+ window.editCentralFreightQuoteV99=function(i,road=false){let q=load(road)[i];if(!q)return;editing=i;setQuoteMode(road);reset();if(q.forwarderId!=null)forwarder.dataset.companyId=String(q.forwarderId);Object.entries(quoteFields()).forEach(([k,id])=>document.getElementById(id).value=q[k]??'');document.getElementById('fqServicesBodyV101').innerHTML='';(q.services?.length?q.services:legacy(q)).forEach(serviceRow);document.getElementById('fqFileInfoV99').textContent=q.proposalName?'Arquivo atual: '+q.proposalName:'';document.getElementById('fqTitleV99').textContent=(road?'Editar Proposta Rodoviária — ':'Editar Cotação — ')+(q.proposalNo||'sem número');document.getElementById('freightQuoteEditorV99').classList.add('open')};
+ function finish(q,road,editIndex,originalId){
+  const quotes=load(road);
+  if(editIndex===null)quotes.unshift(q);
+  else{
+   const index=originalId==null?editIndex:quotes.findIndex(quote=>quote.id===originalId);
+   if(index==null||!quotes[index]){window.notify?.('A cotação foi alterada em outra aba. Atualize a lista.');return;}
+   quotes[index]=q;
+  }
+  try{save(quotes,road);}catch(error){window.notify?.('Não foi possível salvar a cotação neste navegador.');return;}
+  closeFreightQuoteV99();
+  editing=null;
+  if(road)renderRoadQuotes();
+  else{
+   renderV101();
+   if(typeof refreshBookingRequestOrders==='function')refreshBookingRequestOrders();
+  }
+  window.notify?.('Cotação salva com sucesso.');
+ }
+ window.saveFreightQuoteV99=function(){const road=roadMode,editIndex=editing;let a=load(road),old=editIndex===null?null:a[editIndex];
   const name=forwarder.value.trim(),matches=registry().filter(row=>normalize(row.name)===normalize(name)&&name);
   const selected=matches.find(row=>String(row.id)===forwarder.dataset.companyId)||(matches.length===1?matches[0]:null);
   const unchanged=old&&name===String(old.company??'').trim();
   if(name&&!unchanged&&!selected){
    forwarder.focus();
    showForwarderMenu();
-   return window.notify?.(matches.length?'Selecione o forwarder na lista.':'Selecione ou cadastre o forwarder.');
+   return window.notify?.(roadMode?'Selecione ou cadastre a transportadora.':matches.length?'Selecione o forwarder na lista.':'Selecione ou cadastre o forwarder.');
   }
-  let q=old?JSON.parse(JSON.stringify(old)):{id:'Q'+Date.now(),linkedOrders:[],history:[]};if(old){q.history=Array.isArray(q.history)?q.history:[];let snap=JSON.parse(JSON.stringify(old));delete snap.history;delete snap.proposalData;q.history.push({changedAt:new Date().toISOString(),previous:snap})}Object.entries(ids).forEach(([k,id])=>q[k]=document.getElementById(id).value);
+  let q=old?JSON.parse(JSON.stringify(old)):{id:'Q'+Date.now(),linkedOrders:[],history:[]};if(old){q.history=Array.isArray(q.history)?q.history:[];let snap=JSON.parse(JSON.stringify(old));delete snap.history;delete snap.proposalData;q.history.push({changedAt:new Date().toISOString(),previous:snap})}Object.entries(quoteFields()).forEach(([k,id])=>q[k]=document.getElementById(id).value.trim());
+  if(road&&(!q.origin||!q.destination)){
+   document.getElementById(q.origin?'fqRoadDestination':'fqRoadOrigin').focus();
+   window.notify?.('Informe o local de origem e o local de destino.');
+   return;
+  }
+  
   q.company=selected?.name||name;
   if(selected)q.forwarderId=selected.id;
   else if(!unchanged)delete q.forwarderId;
-  q.services=readServices();let f=document.getElementById('fqFileV99').files[0];if(f){if(f.size>3000000){alert('Arquivo máximo: 3 MB neste protótipo.');return}let r=new FileReader();r.onload=()=>{q.proposalName=f.name;q.proposalData=r.result;finish(q)};r.readAsDataURL(f)}else finish(q)};
- window.showCentralQuoteHistoryV99=function(i){let q=load()[i];if(!q)return;document.getElementById('fqHistSubV99').textContent=(q.proposalNo||'Sem número')+' · '+(q.company||'');let h=q.history||[];document.getElementById('fqHistBodyV99').innerHTML=h.length?h.slice().reverse().map((x,n)=>{let p=x.previous||{},sv=p.services?.length?p.services:legacy(p);return `<div class="fq-history"><b>Versão anterior ${h.length-n}</b> · ${new Date(x.changedAt).toLocaleString('pt-BR')}<div class="sub" style="margin-top:6px">Status: ${esc(p.status||'—')} · Shipping Line: ${esc(p.line||'—')} · ${esc(p.pol||'—')} → ${esc(p.pod||'—')}</div><div class="sub">Serviços: ${sv.map(z=>esc(z.type)+' '+esc(z.currency)+' '+esc(z.value)+' / '+esc(z.base)).join(' | ')||'—'}</div></div>`}).join(''):'<div class="sub">Nenhuma edição registrada. Esta é a versão original.</div>';document.getElementById('fqHistoryModalV99').classList.add('open')};
+  q.services=readServices();const file=document.getElementById('fqFileV99').files[0];
+  if(!file){finish(q,road,editIndex,old?.id);return;}
+  if(file.size>3000000){alert('Arquivo máximo: 3 MB neste protótipo.');return;}
+  const button=document.getElementById('fqSaveV99');
+  const reader=new FileReader();
+  button.disabled=true;
+  reader.onload=()=>{q.proposalName=file.name;q.proposalData=reader.result;finish(q,road,editIndex,old?.id);};
+  reader.onerror=()=>window.notify?.('Não foi possível ler o arquivo da proposta.');
+  reader.onloadend=()=>{button.disabled=false;};
+  reader.readAsDataURL(file);
+ };
+ window.showCentralQuoteHistoryV99=function(i,road=false){let q=load(road)[i];if(!q)return;document.getElementById('fqHistSubV99').textContent=(q.proposalNo||'Sem número')+' · '+(q.company||'');let h=q.history||[];document.getElementById('fqHistBodyV99').innerHTML=h.length?h.slice().reverse().map((x,n)=>{let p=x.previous||{},sv=p.services?.length?p.services:legacy(p);return `<div class="fq-history"><b>Versão anterior ${h.length-n}</b> · ${new Date(x.changedAt).toLocaleString('pt-BR')}<div class="sub" style="margin-top:6px">Status: ${esc(p.status||'—')} · ${road?`${esc(p.origin||'—')} → ${esc(p.destination||'—')}`:`Shipping Line: ${esc(p.line||'—')} · ${esc(p.pol||'—')} → ${esc(p.pod||'—')}`}</div><div class="sub">Serviços: ${sv.map(z=>esc(z.type)+' '+esc(z.currency)+' '+esc(z.value)+' / '+esc(z.base)).join(' | ')||'—'}</div></div>`}).join(''):'<div class="sub">Nenhuma edição registrada. Esta é a versão original.</div>';document.getElementById('fqHistoryModalV99').classList.add('open')};
+ function renderRoadQuotes(){
+  const body=document.querySelector('#brRoadQuotesTable tbody');
+  const quotes=load(true);
+  body.innerHTML=quotes.length?quotes.map((q,i)=>{
+   const services=(q.services||[]).map(z=>`<div><b>${esc(z.type)}</b> — ${esc(z.currency)} ${esc(z.value)} · ${esc(z.base)}</div>`).join('')||'—';
+   return `<tr><td>${esc(q.proposalNo||'—')}</td><td>${esc(q.proposalName||'—')}</td><td>${esc(q.company||'—')}</td><td>${esc(q.origin||'—')}</td><td>${esc(q.destination||'—')}</td><td>${services}</td><td>${esc(q.validity||'—')}</td><td><span class="badge ${q.status==='Accepted'?'ok':q.status==='Rejected'?'bad':'info'}">${esc(q.status||'Received')}</span></td><td><button class="btn" type="button" onclick="editCentralFreightQuoteV99(${i},true)">Editar</button> <button class="btn" type="button" onclick="showCentralQuoteHistoryV99(${i},true)">Histórico</button></td></tr>`;
+  }).join(''):'<tr><td colspan="9" class="sub">Nenhuma proposta rodoviária cadastrada.</td></tr>';
+ }
+ window.renderRoadFreightQuotes=renderRoadQuotes;
  function renderV101(){
   const tb=document.querySelector('#brAcceptedQuotesTable tbody');if(!tb)return;
   const all=load(),head=document.querySelector('#brAcceptedQuotesTable thead tr');
@@ -14449,6 +14513,12 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
      $(tab.getAttribute('aria-controls')).hidden=!active;
    }
    if(id==='brCatalogueTab'&&wasHidden)window.renderAcceptedQuotes?.();
+   if(id==='brRoadTab'&&wasHidden)window.renderRoadFreightQuotes?.();
+ };
+ window.aesOpenNewBookingQuote=()=>{
+   const road=$('brRoadTab').getAttribute('aria-selected')==='true';
+   window.aesSelectBookingTab(road?'brRoadTab':'brCatalogueTab');
+   window.addCentralFreightQuote(road);
  };
  for(const [index,tab] of tabs.entries()){
    tab.addEventListener('click',()=>window.aesSelectBookingTab(tab.id));
