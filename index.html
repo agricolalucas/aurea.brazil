@@ -424,6 +424,11 @@ input::placeholder,textarea::placeholder{color:#76869a}
 }
 #bookingPendencyTable thead{position:sticky;top:0;z-index:2}
 #bookingPendencyTable thead th{background:#eaf0f7}
+#bookingPendencyTable thead th:first-child,
+#bookingPendencyTable tbody tr[data-order] td:first-child{
+  width:1%;
+  white-space:nowrap;
+}
 #bookingPendencyTable .booking-cell-line{
   display:block;
   white-space:nowrap;
@@ -1755,7 +1760,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <button class="btn" onclick="clearBookingFilters()">Limpar</button>
             </div>
           </div>
-<div class="tablewrap booking-pendency-tall"><table id="bookingPendencyTable"><thead><tr><th>Number Contact</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Products</th><th>Origin</th><th>Destiny</th><th>Shipment</th><th>Pendências</th><th>Detalhes / Documentos</th><th>Task</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap booking-pendency-tall"><table id="bookingPendencyTable"><thead><tr><th scope="col">Contr. No.</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Products</th><th>Origin</th><th>Destiny</th><th>Shipment</th><th>Pendências</th><th>Detalhes / Documentos</th><th>Task</th></tr></thead><tbody></tbody></table></div>
           <div class="toolbar" style="justify-content:flex-end;margin-top:12px">
             <button class="btn primary" onclick="exportBookingExcel()">Gerar Excel</button>
           </div>
@@ -5665,7 +5670,6 @@ function applyBookingFilters(){
 
   const headers=[...table.tHead.rows[0].cells].map(c=>c.innerText.toLowerCase().trim());
   const idx=(...names)=>headers.findIndex(h=>names.some(n=>h.includes(n)));
-  const iNumber=idx('number','order');
   const iImporter=idx('importer','importador');
   const iExporter=idx('exporter','exportador');
   const iContainer=idx('cntrs type','container');
@@ -5687,7 +5691,7 @@ function applyBookingFilters(){
       shipmentOk=raw.includes(shipment) || raw.includes(alt);
     }
     const ok=
-      match(number,iNumber) &&
+      (!number || (row.dataset.order||'').toLowerCase().includes(number)) &&
       match(importer,iImporter) &&
       match(exporter,iExporter) &&
       match(product,iProduct) &&
@@ -10127,6 +10131,7 @@ Description|Descrição
 Specifications|Especificações
 Year|Ano
 Number|Número
+Contr. No.|Nº Contr.
 Action|Ação
 Actions|Ações
 Open|Abrir
