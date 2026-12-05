@@ -4280,17 +4280,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
 
     <div class="card">
-      <div class="grid4">
+      <div class="grid3">
         <div><label for="brokerFilterOrder">Order</label><input id="brokerFilterOrder" placeholder="Buscar Order"></div>
         <div><label for="brokerFilterBooking">Booking</label><input id="brokerFilterBooking" placeholder="Buscar Booking"></div>
         <div><label for="brokerFilterImporter">Importer</label><input id="brokerFilterImporter" placeholder="Buscar Importer"></div>
-        <div><label for="brokerFilterBookingStatus">Booking Status</label>
-          <select id="brokerFilterBookingStatus" onchange="filterBrokerOrders()">
-            <option value="booked" selected>With booking</option>
-            <option value="all">All orders</option>
-            <option value="unbooked">Without booking</option>
-          </select>
-        </div>
       </div>
       <div class="toolbar" style="margin-top:12px">
         <button class="btn primary" onclick="filterBrokerOrders()">Aplicar Filtros</button>
@@ -6816,14 +6809,12 @@ function filterBrokerOrders(){
   const order=(getVal('brokerFilterOrder')||'').trim().toLowerCase();
   const booking=(getVal('brokerFilterBooking')||'').trim().toLowerCase();
   const importer=(getVal('brokerFilterImporter')||'').trim().toLowerCase();
-  const status=getVal('brokerFilterBookingStatus')||'booked';
   const rows=[...document.querySelectorAll('#brokerOrdersTable tbody tr[data-order]')];
   let visible=false;
   for(const row of rows){
     const number=(row.dataset.booking||'').trim().toLowerCase();
-    const hasBooking=!['','—','–','-','pending','pendente','booking pendente','aguardando booking'].includes(number);
-    const statusMatches=status==='all'||(status==='booked'?hasBooking:!hasBooking);
-    const ok=statusMatches&&(!order||row.dataset.order.toLowerCase().includes(order))&&
+    const hasBooking=!['','—','–','-','pending','pendente','booking pendente','booking pending','sem booking','aguardando booking'].includes(number);
+    const ok=hasBooking&&(!order||row.dataset.order.toLowerCase().includes(order))&&
       (!booking||number.includes(booking))&&(!importer||(row.dataset.importer||'').toLowerCase().includes(importer));
     row.style.display=ok?'':'none';
     visible ||= ok;
@@ -6835,7 +6826,6 @@ function clearBrokerFilters(){
   ['brokerFilterOrder','brokerFilterBooking','brokerFilterImporter'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
-  document.getElementById('brokerFilterBookingStatus').value='booked';
   filterBrokerOrders();
 }
 
