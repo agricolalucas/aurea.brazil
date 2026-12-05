@@ -8889,6 +8889,24 @@ function bookingFreightCatalogKey(road){
      return Array.isArray(quotes)?quotes:[];
    }catch{return []}
  }
+ function bookingPortIdentity(value){
+   const text=firstBookingPort(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
+   const coded=text.match(/^(.*?)\s*\(([a-z]{2} ?[a-z0-9]{3})\)\s*[·–—-]?\s*(.*)$/);
+   if(coded)return {name:coded[1].trim(),code:coded[2].replace(' ',''),country:coded[3].trim()};
+   const [name,country='']=text.split(/\s*·\s*/,2);
+   return {name:name.trim(),code:'',country:country.trim()};
+ }
+ function sameDischargePort(left,right){
+   if(left.code&&right.code)return left.code===right.code;
+   if(left.code&&left.code===right.name.replace(' ',''))return true;
+   if(right.code&&right.code===left.name.replace(' ',''))return true;
+   return Boolean(left.name&&left.name===right.name&&(!left.country||!right.country||left.country===right.country));
+ }
+ function bookingProposalsForOrder(contract,booking,proposals){
+   if(contract.road)return proposals;
+   const port=bookingPortIdentity(firstBookingPort(contract.pod,booking.brPOD));
+   return proposals.filter(proposal=>sameDischargePort(port,bookingPortIdentity(proposal.pod)));
+ }
  function quoteOptions(d,proposals,road){
    const selected=d.selectedFreightQuoteId??d.quotes?.find(q=>q.status==='Accepted')?.centralQuoteId??'';
    return '<option value="">Selecionar proposta</option>'+proposals.map(q=>{
@@ -8952,8 +8970,8 @@ function bookingFreightCatalogKey(road){
    const today=forecastToday.format(new Date());
    pendingBookingOrders=new Map();
    tb.innerHTML=contractRows().map(c=>{
-     const proposals=c.road?roadProposals:maritimeProposals;
      const d=all[c.order]||{},savedStatus=d.status||d.brStatus||c.bookingStatus;
+     const proposals=bookingProposalsForOrder(c,d,c.road?roadProposals:maritimeProposals);
      const bookingNumber=bookingDocumentNumber(c,d);
      const st=d.status||'Pending Quotation';
      const pol=firstBookingPort(c.pol,d.brPOL),pod=firstBookingPort(c.pod,d.brPOD);
@@ -8997,8 +9015,8 @@ function bookingFreightCatalogKey(road){
      if(!contract||isCancelledExportOrder(order))return false;
      const all=loadAll(),saved=all[order]||{};
      const proposals=centralProposals(contract.road);
-     const proposal=proposals.find(item=>String(item.id)===proposalId);
-     if(proposalId&&!proposal)throw Error('Selecione uma proposta compatível com o transporte do contrato.');
+     const proposal=bookingProposalsForOrder(contract,saved,proposals).find(item=>String(item.id)===proposalId);
+     if(proposalId&&!proposal)throw Error('Selecione uma proposta compatível com o transporte e o porto de descarga da ordem.');
      if(confirmedFields&&Boolean(confirmedFields.brCrtNumber)!==contract.road)throw Error('O transporte do contrato mudou. Reabra o lançamento.');
      const d={...saved,...confirmedFields,selectedFreightQuoteId:proposalId,brResponsible:responsible,brStatus:status,status,savedAt:new Date().toISOString()};
      const number=bookingDocumentNumber(contract,d);
@@ -9052,7 +9070,8 @@ function bookingFreightCatalogKey(road){
    if(!contract||isCancelledExportOrder(contract.order))return;
    const saved=loadAll()[contract.order]||{};
    const proposalId=row.querySelector('.br-inline-proposal').value;
-   const proposal=centralProposals(contract.road).find(item=>String(item.id)===proposalId);
+   const proposal=bookingProposalsForOrder(contract,saved,centralProposals(contract.road))
+     .find(item=>String(item.id)===proposalId);
    const modal=bookingInput('brBookingModal');
    for(const section of modal.querySelectorAll('[data-booking-mode]')){
      section.hidden=section.dataset.bookingMode!==(contract.road?'road':'sea');
