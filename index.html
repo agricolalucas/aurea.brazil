@@ -1688,7 +1688,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div><label>Order / Contract</label><input id="brFilterOrder" placeholder="Ex.: EX-1026" oninput="filterBookingRequestOrders()"></div>
             <div><label>Importer / Buyer</label><input id="brFilterImporter" placeholder="Importador" oninput="filterBookingRequestOrders()"></div>
             <div><label>Destination</label><input id="brFilterDestiny" list="aesPortNames" autocomplete="off" placeholder="Destino" oninput="filterBookingRequestOrders()"></div>
-            <div><label for="brFilterStatus">Status</label><select id="brFilterStatus" data-aes-no-search onchange="filterBookingRequestOrders()"><option value="released" selected data-no-translate>Liberada</option><option value="">Todos</option><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
+            <div><label for="brFilterStatus">Status</label><select id="brFilterStatus" data-aes-no-search onchange="filterBookingRequestOrders()"><option value="released" selected data-no-translate>Liberada</option><option value="">Todos</option><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option value="Freight Confirmed">Freight Confirmed</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
           </div>
           <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th scope="col" data-no-translate title="Quantidade em MT">Quant.</th><th scope="col" data-no-translate title="Contêineres">Cont.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th>Booking</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
@@ -1719,7 +1719,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <div><label for="brCntrAmount">Container Amount</label><div class="aes-edit-control"><input id="brCntrAmount" readonly><button class="btn" type="button" aria-label="Editar Container Amount" onclick="toggleBookingFieldEdit('brCntrAmount',this)">✎</button></div></div>
               <div><label for="brPOL">Port of Loading</label><div class="aes-edit-control"><input id="brPOL" list="aesPortNames" autocomplete="off" readonly><button class="btn" type="button" aria-label="Editar Port of Loading" onclick="toggleBookingFieldEdit('brPOL',this)">✎</button></div></div>
               <div><label for="brPOD">Port of Discharge</label><div class="aes-edit-control"><input id="brPOD" list="aesPortNames" autocomplete="off" readonly><button class="btn" type="button" aria-label="Editar Port of Discharge" onclick="toggleBookingFieldEdit('brPOD',this)">✎</button></div></div>
-              <div><label for="brStatus">Request Status</label><select id="brStatus"><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
+              <div><label for="brStatus">Request Status</label><select id="brStatus"><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option value="Freight Confirmed">Freight Confirmed</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
             </div>
           </div>
 
@@ -8922,7 +8922,7 @@ function bookingPortLines(value){
  };
  window.refreshBookingRequestOrders=function(){
    const tb=document.querySelector('#bookingRequestOrdersTable tbody');if(!tb)return;
-   const all=loadAll(),proposals=centralProposals(),statuses=['Pending Quotation','Quoting','Freight Negotiation','Booking Requested','Booking Pending','Booking Confirmed'];
+   const all=loadAll(),proposals=centralProposals(),statuses=['Pending Quotation','Quoting','Freight Negotiation','Freight Confirmed','Booking Requested','Booking Pending','Booking Confirmed'];
    if(isCancelledExportOrder(current)){
      current='';
      document.getElementById('bookingRequestWorkspace').style.display='none';
@@ -9084,6 +9084,17 @@ function bookingPortLines(value){
 #fqForwarderMenu button{display:block;width:100%;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 7px}
 #fqForwarderMenu button+button{margin-top:3px}
 #fqForwarderMenu small{display:block;color:#536778}
+
+.fq-location-search{position:relative;min-width:0}
+.fq-location-search input{width:100%}
+.fq-location-results{position:absolute;inset:calc(100% + 3px) 0 auto;z-index:3;max-height:224px;overflow:auto;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 6px 18px #16324d26}
+.fq-location-results button{display:block;width:100%;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 7px}
+.fq-location-results small{display:block;color:#536778}
+.fq-location-results .sub{padding:5px 7px}
+#fqRoadLocationDialog{width:min(540px,calc(100% - 24px));margin:auto}
+#fqRoadLocationDialog::backdrop{background:#172e4f66}
+#fqRoadLocationDialog h2{margin:0 0 12px}
+#fqRoadLocationDialog .toolbar{justify-content:flex-end;margin-top:14px}
 .fq-page{max-width:1180px;margin:0 auto;padding:22px}.fq-history{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#fafbfd}
 </style>
 <div id="freightQuoteEditorV99">
@@ -9097,7 +9108,7 @@ function bookingPortLines(value){
      <div id="fqForwarderMenu" hidden></div>
     </div>
    </div><div data-fq-maritime><label>Shipping Line</label><input id="fqLineV99"></div>
-   <div data-fq-maritime><label>Port of Loading</label><input id="fqPolV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Port of Discharge</label><input id="fqPodV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Free Time</label><input id="fqFreeV99"></div><div data-fq-maritime><label>Transit</label><input id="fqTransitV99"></div><div data-fq-road hidden><label for="fqRoadOrigin">Local de origem</label><input id="fqRoadOrigin"></div><div data-fq-road hidden><label for="fqRoadDestination">Local de destino</label><input id="fqRoadDestination"></div><div><label>Validity</label><input id="fqValidityV99" type="date"></div>
+   <div data-fq-maritime><label>Port of Loading</label><input id="fqPolV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Port of Discharge</label><input id="fqPodV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Free Time</label><input id="fqFreeV99"></div><div data-fq-maritime><label>Transit</label><input id="fqTransitV99"></div><div class="fq-location-search" data-fq-road hidden><label for="fqRoadOrigin">Local de origem</label><input id="fqRoadOrigin" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqRoadOriginResults" aria-expanded="false"><div id="fqRoadOriginResults" class="fq-location-results" hidden></div></div><div class="fq-location-search" data-fq-road hidden><label for="fqRoadDestination">Local de destino</label><input id="fqRoadDestination" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqRoadDestinationResults" aria-expanded="false"><div id="fqRoadDestinationResults" class="fq-location-results" hidden></div></div><div><label>Validity</label><input id="fqValidityV99" type="date"></div>
    <div><label>Status</label><select id="fqStatusV99"><option>Received</option><option>Negotiating</option><option>Revised</option><option>Accepted</option><option>Rejected</option><option>Archived</option></select></div><div class="wide"><label>Proposal PDF / JPG</label><input id="fqFileV99" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg"><div class="sub" id="fqFileInfoV99"></div></div>
   </div></div>
   <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Valores / Serviços da Cotação</h3><div class="sub" data-fq-maritime>Adicione Ocean Freight, THC, Seal, BL Fee, Documentation Fee ou qualquer serviço extra.</div></div><button class="btn" type="button" onclick="addFreightServiceV101()">+ Adicionar Serviço</button></div>
@@ -9106,6 +9117,22 @@ function bookingPortLines(value){
   <div class="toolbar" style="margin-top:14px;justify-content:flex-end"><button class="btn" onclick="closeFreightQuoteV99()">Cancelar</button><button id="fqSaveV99" class="btn primary" onclick="saveFreightQuoteV99()">Salvar Cotação</button></div>
  </div>
 </div>
+<dialog id="fqRoadLocationDialog" class="card" aria-labelledby="fqRoadLocationTitle">
+ <form id="fqRoadLocationForm">
+  <h2 id="fqRoadLocationTitle">Cadastrar local</h2>
+  <div class="grid2">
+   <div class="wide"><label for="fqRoadLocationName">Nome do local</label><input id="fqRoadLocationName" required></div>
+   <div><label for="fqRoadLocationAddress">Endereço</label><input id="fqRoadLocationAddress"></div>
+   <div><label for="fqRoadLocationCountry">País</label><input id="fqRoadLocationCountry"></div>
+  </div>
+  <p id="fqRoadLocationStatus" class="sub" role="status" hidden></p>
+  <div class="toolbar">
+   <button id="fqRoadLocationCancel" type="button" class="btn">Cancelar</button>
+   <button id="fqRoadLocationSave" type="submit" class="btn primary">Salvar local</button>
+  </div>
+ </form>
+</dialog>
+<script src="js/road-quote-locations.js?v=20261205"></script>
 <div id="fqHistoryModalV99" class="modal"><div class="modalbox"><div class="pagehead"><div><h2 style="margin:0">Histórico da Cotação</h2><div id="fqHistSubV99" class="sub"></div></div><button class="btn" onclick="document.getElementById('fqHistoryModalV99').classList.remove('open')">✕ Fechar</button></div><div id="fqHistBodyV99"></div></div></div>
 <script>
 (function(){
@@ -9185,7 +9212,7 @@ function bookingPortLines(value){
  function renumber(){document.querySelectorAll('#fqServicesBodyV101 tr').forEach((r,i)=>r.querySelector('.fq-seq').textContent=i+1)}
  window.addFreightServiceV101=()=>serviceRow({});
  function readServices(){return [...document.querySelectorAll('#fqServicesBodyV101 tr')].map((r,i)=>({sequence:i+1,type:r.querySelector('.fq-s-type').value.trim(),description:r.querySelector('.fq-s-desc').value.trim(),currency:r.querySelector('.fq-s-cur').value,value:r.querySelector('.fq-s-val').value,base:r.querySelector('.fq-s-base').value})).filter(x=>x.type||x.value)}
- function reset(){delete forwarder.dataset.companyId;closeForwarderMenu();Object.entries(quoteFields()).forEach(([k,id])=>{document.getElementById(id).value=k==='status'?'Received':''});document.getElementById('fqFileV99').value='';document.getElementById('fqFileInfoV99').textContent='';document.getElementById('fqServicesBodyV101').innerHTML='';if(roadMode)serviceRow({type:'Frete rodoviário'});else ['Ocean Freight','THC','Seal','BL Fee','Documentation Fee'].forEach((x,i)=>serviceRow({type:x,currency:'USD',base:i<3?'Por Container':'Por BL'}));}
+ function reset(){if(roadMode)window.aesRoadQuoteLocations.reset();delete forwarder.dataset.companyId;closeForwarderMenu();Object.entries(quoteFields()).forEach(([k,id])=>{document.getElementById(id).value=k==='status'?'Received':''});document.getElementById('fqFileV99').value='';document.getElementById('fqFileInfoV99').textContent='';document.getElementById('fqServicesBodyV101').innerHTML='';if(roadMode)serviceRow({type:'Frete rodoviário'});else ['Ocean Freight','THC','Seal','BL Fee','Documentation Fee'].forEach((x,i)=>serviceRow({type:x,currency:'USD',base:i<3?'Por Container':'Por BL'}));}
  window.addCentralFreightQuote=function(road=false){
   editing=null;
   setQuoteMode(road);
@@ -9193,8 +9220,8 @@ function bookingPortLines(value){
   document.getElementById('fqTitleV99').textContent=road?'Adicionar Proposta Rodoviária':'Adicionar Cotação';
   document.getElementById('freightQuoteEditorV99').classList.add('open');
  };
- window.closeFreightQuoteV99=()=>{closeForwarderMenu();editor.classList.remove('open');};
- window.editCentralFreightQuoteV99=function(i,road=false){let q=load(road)[i];if(!q)return;editing=i;setQuoteMode(road);reset();if(q.forwarderId!=null)forwarder.dataset.companyId=String(q.forwarderId);Object.entries(quoteFields()).forEach(([k,id])=>document.getElementById(id).value=q[k]??'');document.getElementById('fqServicesBodyV101').innerHTML='';(q.services?.length?q.services:legacy(q)).forEach(serviceRow);document.getElementById('fqFileInfoV99').textContent=q.proposalName?'Arquivo atual: '+q.proposalName:'';document.getElementById('fqTitleV99').textContent=(road?'Editar Proposta Rodoviária — ':'Editar Cotação — ')+(q.proposalNo||'sem número');document.getElementById('freightQuoteEditorV99').classList.add('open')};
+ window.closeFreightQuoteV99=()=>{window.aesRoadQuoteLocations.close();closeForwarderMenu();editor.classList.remove('open');};
+ window.editCentralFreightQuoteV99=function(i,road=false){let q=load(road)[i];if(!q)return;editing=i;setQuoteMode(road);reset();if(q.forwarderId!=null)forwarder.dataset.companyId=String(q.forwarderId);Object.entries(quoteFields()).forEach(([k,id])=>document.getElementById(id).value=q[k]??'');if(road)window.aesRoadQuoteLocations.restore(q);document.getElementById('fqServicesBodyV101').innerHTML='';(q.services?.length?q.services:legacy(q)).forEach(serviceRow);document.getElementById('fqFileInfoV99').textContent=q.proposalName?'Arquivo atual: '+q.proposalName:'';document.getElementById('fqTitleV99').textContent=(road?'Editar Proposta Rodoviária — ':'Editar Cotação — ')+(q.proposalNo||'sem número');document.getElementById('freightQuoteEditorV99').classList.add('open')};
  function finish(q,road,editIndex,originalId){
   const quotes=load(road);
   if(editIndex===null)quotes.unshift(q);
@@ -9228,6 +9255,7 @@ function bookingPortLines(value){
    window.notify?.('Informe o local de origem e o local de destino.');
    return;
   }
+  if(road&&!window.aesRoadQuoteLocations.apply(q,old))return;
   
   q.company=selected?.name||name;
   if(selected)q.forwarderId=selected.id;
@@ -10197,6 +10225,7 @@ Shipping date|Data de embarque
 Shipment Date|Data de embarque
 Shipment|Embarque
 Freight Negotiation|Negociação de frete
+Freight Confirmed|Frete confirmado
 Freight Request|Solicitação de frete
 Freight Status|Situação do frete
 Freight Currency|Moeda do frete
