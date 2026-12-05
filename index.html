@@ -429,6 +429,23 @@ input::placeholder,textarea::placeholder{color:#76869a}
   width:1%;
   white-space:nowrap;
 }
+#bookingPendencyTable .booking-pendency-list{
+  display:grid;
+  justify-items:start;
+  gap:2px;
+}
+#bookingPendencyTable .booking-pendency-advance{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+#bookingPendencyTable .booking-pendency-advance::after{
+  content:"";
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#c62828;
+}
 #bookingPendencyTable .booking-cell-line{
   display:block;
   white-space:nowrap;
@@ -7742,6 +7759,15 @@ function contractFreightPdf(){
   return '<table class="freight-summary" aria-label="Maritime freight and FOB value"><tbody>'+
     rows.map(([label,value])=>'<tr><td>'+label+'</td><td class="freight-amount">'+format(value)+'</td></tr>').join('')+'</tbody></table>';
 }
+function contractAdvanceInfo(contract){
+ const details=contract.details||{};
+ const currency=contract.currency||'USD';
+ const defined=Number(details.contractAdvancePayment)||0;
+ const calculated=Number(contract.quantity_mt||0)*Number(contract.unit_price||0)*(Number(details.contractAdvancePercent)||0)/100;
+ const cents=Math.round((defined>0?defined:calculated)*100);
+ const required=details.contractAdvanceRequired==='yes'||(details.contractAdvanceRequired!=='no'&&cents>0);
+ return {currency,cents,required,amount:cents>0?`${currency} ${(cents/100).toFixed(2)}`:''};
+}
 function calculateContractValues(){
   const qty=parseFloat(document.getElementById('contractQuantityTon')?.value)||0;
   const price=parseFloat(document.getElementById('contractUnitPrice')?.value)||0;
@@ -8710,7 +8736,13 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureDocumentHistor
     // Booking Pendency: use exactly the detailed pendencies shown in the Booking table.
     document.querySelectorAll('#bookingPendencyTable tbody tr').forEach(r=>{
       const c=r.cells;if(!c||c.length<10)return; const order=clean(c[0].textContent), client=clean(c[1].textContent);
-      c[9].querySelectorAll('.badge.bad,.badge.warn').forEach(b=>{const t=clean(b.textContent); if(t&&!/pendências/i.test(t)) add(rows,{order,client,pendency:t+btn('booking','Booking'),responsible:/advance/i.test(t)?'Finance':(/permit|label/i.test(t)?'Importer':'—'),status:'Pending',kind:b.classList.contains('bad')?'bad':'warn'});});
+      c[9].querySelectorAll('.badge.bad,.badge.warn').forEach(b=>{
+        const t=clean(b.textContent);
+        if(!t||/pendências/i.test(t))return;
+        const advance=b.dataset.pendencyType==='advance'||/advance|adiantamento/i.test(t);
+        const label=b.dataset.pendencyType==='advance'?'Advance Payment: '+t:t;
+        add(rows,{order,client,pendency:esc(label)+btn('booking','Booking'),responsible:advance?'Finance':(/permit|label/i.test(t)?'Importer':'—'),status:'Pending',kind:b.classList.contains('bad')?'bad':'warn'});
+      });
     });
     // Programação: every released contract still showing the Programar action is pending programming.
     document.querySelectorAll('#schedule .contractPick').forEach(b=>{const r=b.closest('tr'),c=r?.cells;if(!c)return; const order=clean(c[0].textContent); add(rows,{order,client:clean(c[1].textContent)||clients[order],pendency:'Programação pendente'+btn('schedule','Programar'),responsible:'Operação',status:'A programar',kind:'warn'});});
@@ -9246,7 +9278,7 @@ function bookingPortLines(value){
   function pendingList(d){
     const p=[];
     if(d.importPermitRequired==='yes' && !(d.importPermitNumber && d.importPermitFile)) p.push({name:'Import Permit',kind:'bad'});
-    if(d.advanceRequired==='yes' && !d.advanceFile) p.push({name:'Advance Payment',kind:'bad'});
+    if(d.advanceRequired==='yes' && !d.advanceFile) p.push({name:'Advance Payment',kind:'bad',type:'advance'});
     if(!(d.clientLabelApproval==='Approved' && d.clientLabelFile && d.printedLabelFile)) p.push({name:'Label Approval',kind:'warn'});
     if((d.acidDestination||'').toLowerCase()==='egypt' && !(d.acidBookingNumber && d.acidGeneratedDate && d.acidExpiresDate)) p.push({name:'ACID Number',kind:'bad'});
     return p;
@@ -9259,7 +9291,12 @@ function bookingPortLines(value){
     if(!p.length){
       cell.innerHTML='<span class="badge ok">Sem pendências</span>';
     }else{
-      cell.innerHTML=p.map(x=>'<span class="badge '+x.kind+'">'+esc(x.name)+'</span>').join('');
+      const badges=p.map(item=>{
+        if(item.type!=='advance')return '<span class="badge '+item.kind+'">'+esc(item.name)+'</span>';
+        const amount=esc(row.dataset.advanceAmount||'Valor a definir');
+        return '<span class="badge bad booking-pendency-advance" data-pendency-type="advance" title="Adiantamento pendente" aria-label="Adiantamento pendente: '+amount+'">'+amount+'</span>';
+      });
+      cell.innerHTML='<div class="booking-pendency-list">'+badges.join('')+'</div>';
     }
     if(typeof window.refreshCriticalPendencies==='function') window.refreshCriticalPendencies();
   }
@@ -10738,15 +10775,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       row.dataset.product=c.product||'';
       row.dataset.totalContainers=String(Number(d.contractQtyContainer)||0);
       row.dataset.totalTonnes=String(Number(c.quantity_mt)||0);
-      const currency=c.currency||'USD';
-      const definedAdvance=Number(d.contractAdvancePayment)||0;
-      const calculatedAdvance=Number(c.quantity_mt||0)*Number(c.unit_price||0)*(Number(d.contractAdvancePercent)||0)/100;
-      const advance=Math.round((definedAdvance>0?definedAdvance:calculatedAdvance)*100);
-      const requiresAdvance=d.contractAdvanceRequired==='yes'||(d.contractAdvanceRequired!=='no'&&advance>0);
+      const {currency,cents:advance,required:requiresAdvance,amount:advanceAmount}=contractAdvanceInfo(c);
       const display=[c.order_number,c.contract_number||'—',row.dataset.importer||'—',row.dataset.exporter||'—',d.contractPacking||'—',d.contractContainerType||'—',d.contractQtyContainer||'—',incoterm,c.quantity_mt??'—',c.product||'—',c.unit_price==null?'—':`${currency} ${c.unit_price}`,d.contractBrokerCommission||'—'];
       for(const value of display)row.insertCell().textContent=String(value);
       const advanceCell=row.insertCell();
-      advanceCell.textContent=requiresAdvance&&advance>0?`${currency} ${(advance/100).toFixed(2)}`:'—';
+      advanceCell.textContent=requiresAdvance&&advanceAmount?advanceAmount:'—';
       if(requiresAdvance){
         row.dataset.advanceOrder=c.order_number;
         row.dataset.advanceCurrency=currency;
@@ -11238,7 +11271,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const importer=names.get(Number(contract.importer_id))||'—',exporter=names.get(Number(contract.exporter_id))||'—';
    const destination=countries.get(Number(contract.importer_id))||d.contractPortDestiny||contract.port_of_discharge||'—';
    const shipment=d.shippingForecastStart||d.shippingForecastEnd||'';
-   row.dataset.order=order;row.dataset.destination=destination;row.dataset.advance=d.contractAdvanceRequired==='yes'?(d.contractAdvancePercent ? d.contractAdvancePercent+'%' : d.contractAdvancePayment||'') : ''; 
+   const advance=contractAdvanceInfo(contract);
+   row.dataset.order=order;
+   row.dataset.destination=destination;
+   row.dataset.advanceRequired=advance.required?'yes':'no';
+   row.dataset.advance=advance.required?(d.contractAdvancePercent?d.contractAdvancePercent+'%':advance.amount):'';
+   row.dataset.advanceAmount=advance.amount;
    text(row.insertCell(),order);
    twoLineBookingCell(row.insertCell(),importer);
    twoLineBookingCell(row.insertCell(),exporter);
@@ -11250,7 +11288,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const pending=row.insertCell();const badge=document.createElement('span');badge.className='badge warn';badge.textContent='Verificar pendências';pending.append(badge);
    const action=row.insertCell(),button=document.createElement('button');button.type='button';button.className='btn primary';button.textContent='Abrir pendências';button.addEventListener('click',()=>window.openBookingPendencyDetail(order));action.append(button);
    const saved=d.booking_pendency||{};
-   const defaults={importPermitRequired:'yes',advanceRequired:row.dataset.advance.trim()?'yes':'no',acidDestination:destination,task:saved.task||''};
+   const defaults={importPermitRequired:'yes',advanceRequired:row.dataset.advanceRequired,acidDestination:destination,task:saved.task||''};
    row.dataset.savedPendency=saved.savedAt?'1':'0';
    const taskCell=row.insertCell(),task=document.createElement('input');task.type='text';task.className='aes-booking-task';task.placeholder='Adicionar task';task.setAttribute('aria-label','Task da Order '+order);task.value=saved.task||'';task.addEventListener('change',()=>window.aesSaveBookingTask(order,task));taskCell.append(task);
    window.aesSetBookingPendencyData?.(order,{...defaults,...saved});
@@ -11270,7 +11308,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   if(!hasSaved){
    const country=row.dataset.destination||'';
    $('acidDestination').value=country;
-   $('advanceRequired').value=row.dataset.advance.trim()?'yes':'no';
+   $('advanceRequired').value=row.dataset.advanceRequired;
    $('advanceContractTerm').value=row.dataset.advance||'Sem Advance no contrato';
    $('importPermitRequired').value='yes';
    window.updateImportPermitRequirement?.();window.updateAdvanceRequirement?.();window.updateAcidBookingStatus?.();
