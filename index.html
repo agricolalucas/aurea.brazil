@@ -8053,14 +8053,33 @@ function resolveContractTransportation(details={}){
   return 'Ocean Freight';
 }
 
-function resolveContractIncoterm(details={},indexedValue){
+function contractSnapshotFields(){
+ const form=document.getElementById('contractFormView');
+ return [...(form?.querySelectorAll('input,select,textarea')||[])].filter(el=>
+  el.id!=='contractIssueDate' && el.type!=='file' && !el.hasAttribute('data-contract-freight') && !el.closest('#contractListView'));
+}
+function contractIncotermFieldIndex(){
+ return contractSnapshotFields().findIndex(el=>el.id==='contractIncoterm');
+}
+function resolveContractIncoterm(details={},fieldIndex=contractIncotermFieldIndex()){
  const description=String(details.contractDescription??'').trim();
  const labelledCode=description.match(/\bincoterm\s*[:=]?\s*([a-z]{3})\b/i)?.[1];
- for(const value of [details.contractIncoterm,details.cIncoterm,indexedValue,details.field_21,labelledCode,description]){
+ const normalize=value=>{
   const code=String(value??'').trim().replace(/^incoterm\s*[:=]?\s*/i,'').toUpperCase();
-  if(/^(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)$/.test(code))return code;
+  return /^(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)$/.test(code)?code:'';
+ };
+ for(const value of [details.contractIncoterm,details.cIncoterm,details['field_'+fieldIndex],details.field_21,labelledCode,description]){
+  const code=normalize(value);
+  if(code)return code;
  }
- return '';
+ // Older snapshots can use a different field position. Only accept an unambiguous saved code.
+ const legacyCodes=new Set();
+ for(const [key,value] of Object.entries(details)){
+  if(!/^field_\d+$/.test(key))continue;
+  const code=normalize(value);
+  if(code)legacyCodes.add(code);
+ }
+ return legacyCodes.size===1?[...legacyCodes][0]:'';
 }
 function contractIssueDateInCuiaba(createdAt){
  const date=createdAt?new Date(createdAt):new Date();
@@ -10567,7 +10586,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const names=new Map(), contracts=new Map();
   let companies=[];
   let editingId=null;
-  const fields=()=>[...$('contractFormView').querySelectorAll('input,select,textarea')].filter(el=>el.id!=='contractIssueDate' && el.type!=='file' && !el.hasAttribute('data-contract-freight') && !el.closest('#contractListView'));
+  const fields=contractSnapshotFields;
   const notifyError=e=>window.notify?.('Contrato não salvo: '+(e?.message||String(e)));
   const val=id=>($(id)?.value||'').trim();
   const status=value=>{if($('contractCloudStatus'))$('contractCloudStatus').textContent=value};
@@ -10626,7 +10645,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     window.aesRestoreContractDocuments?.(data._docs);
     window.selectedBankData=data._selectedBankData||null;
     window.selectedSIBankData=data._selectedSIBankData||null;
-    fields().forEach((el,index)=>{if(el.closest('#contractDocumentsBody')||el.classList.contains('aes-search-select-input'))return;const key=el.id||'field_'+index;if(key==='contractTransportation'){el.value=resolveContractTransportation(data);return}if(key==='contractIncoterm'){el.value=resolveContractIncoterm(data,data['field_'+index]);return}if(Object.hasOwn(data,key)){if(el.type==='checkbox')el.checked=Boolean(data[key]);else el.value=el.type==='month'?String(data[key]||'').slice(0,7):data[key]}});
+    fields().forEach((el,index)=>{if(el.closest('#contractDocumentsBody')||el.classList.contains('aes-search-select-input'))return;const key=el.id||'field_'+index;if(key==='contractTransportation'){el.value=resolveContractTransportation(data);return}if(key==='contractIncoterm'){el.value=resolveContractIncoterm(data,index);return}if(Object.hasOwn(data,key)){if(el.type==='checkbox')el.checked=Boolean(data[key]);else el.value=el.type==='month'?String(data[key]||'').slice(0,7):data[key]}});
     window.calculateContractValues?.();window.toggleContractBroker?.();
   }
   function populateContract(c){
@@ -10659,7 +10678,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     document.querySelector('#contractFormView [data-tab="c1"]').click();
     $('contractImporterSearch').focus();
   }
-  function contractListIncoterm(details){return resolveContractIncoterm(details)||'—'}
   async function load(){
     if(!client)throw new Error('Supabase indisponível.');
     status('Carregando empresas cadastradas em USER…');
@@ -10698,8 +10716,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const body=$('contractsTable').tBodies[0];body.replaceChildren();
     const releasedBody=$('releasedContractsTable').tBodies[0];releasedBody.replaceChildren();
     selectedScheduleOrder=null;
+    const incotermIndex=contractIncotermFieldIndex();
     for(const c of contractResponse.data){
       const d=c.details||{}, row=body.insertRow();
+      const incoterm=resolveContractIncoterm(d,incotermIndex)||'—';
       row.dataset.date=(c.created_at||'').slice(0,10);
       row.dataset.cancelled=isCancelledExportContract(c)?'yes':'no';
       const booking=d.booking_request||{};
@@ -10718,7 +10738,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const calculatedAdvance=Number(c.quantity_mt||0)*Number(c.unit_price||0)*(Number(d.contractAdvancePercent)||0)/100;
       const advance=Math.round((definedAdvance>0?definedAdvance:calculatedAdvance)*100);
       const requiresAdvance=d.contractAdvanceRequired==='yes'||(d.contractAdvanceRequired!=='no'&&advance>0);
-      const display=[c.order_number,c.contract_number||'—',row.dataset.importer||'—',row.dataset.exporter||'—',d.contractPacking||'—',d.contractContainerType||'—',d.contractQtyContainer||'—',contractListIncoterm(d),c.quantity_mt??'—',c.product||'—',c.unit_price==null?'—':`${currency} ${c.unit_price}`,d.contractBrokerCommission||'—'];
+      const display=[c.order_number,c.contract_number||'—',row.dataset.importer||'—',row.dataset.exporter||'—',d.contractPacking||'—',d.contractContainerType||'—',d.contractQtyContainer||'—',incoterm,c.quantity_mt??'—',c.product||'—',c.unit_price==null?'—':`${currency} ${c.unit_price}`,d.contractBrokerCommission||'—'];
       for(const value of display)row.insertCell().textContent=String(value);
       const advanceCell=row.insertCell();
       advanceCell.textContent=requiresAdvance&&advance>0?`${currency} ${(advance/100).toFixed(2)}`:'—';
@@ -10750,7 +10770,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const del=document.createElement('button');del.type='button';del.className='btn contract-delete-action';del.textContent='Excluir';del.onclick=()=>deleteContract(c);action.append(del);
       if(row.dataset.cancelled!=='yes' && (d.booking_released===true||['released','liberado'].includes(String(c.status).toLowerCase()))){
         const r=releasedBody.insertRow();r.dataset.order=c.order_number;r.dataset.forecastStart=d.shippingForecastStart||'';r.dataset.forecastEnd=d.shippingForecastEnd||'';
-        [c.order_number,row.dataset.importer,row.dataset.exporter,c.product||'—',String(c.quantity_mt??'—')+' MT',contractListIncoterm(d),dateBR(d.shippingForecastStart),dateBR(d.shippingForecastEnd)].forEach(x=>r.insertCell().textContent=x);
+        [c.order_number,row.dataset.importer,row.dataset.exporter,c.product||'—',String(c.quantity_mt??'—')+' MT',incoterm,dateBR(d.shippingForecastStart),dateBR(d.shippingForecastEnd)].forEach(x=>r.insertCell().textContent=x);
         r.insertCell().innerHTML='<span class="badge ok">Liberado</span>';
         const pick=document.createElement('button');pick.type='button';pick.className='btn contractPick';pick.textContent='Programar';
         pick.onclick=()=>{releasedBody.querySelectorAll('tr').forEach(tr=>tr.classList.remove('row-selected'));selectedScheduleOrder=r;r.classList.add('row-selected');
