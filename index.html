@@ -599,7 +599,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div class="userbox"><label for="aesLanguage" class="language-label">Language</label><select id="aesLanguage" aria-label="Interface language" onchange="aesSetLanguage(this.value)"><option value="en">English</option><option value="pt">Português</option></select><div class="avatar">PG</div><div><b style="font-size:12px">Paula Gobbi</b><div class="sub" style="margin:0">Administrador</div></div></div>
     </div>
 
-    <nav id="exportFlowTabs" class="export-flow-tabs" aria-label="Etapas da exportação" hidden><button type="button" class="navbtn export-flow-tab" data-view="contract"><span class="export-step">01</span><span>Contratos</span></button><button type="button" class="navbtn export-flow-tab" data-view="booking"><span class="export-step">02</span><span>Pendências do booking</span></button><button type="button" class="navbtn export-flow-tab" data-view="schedule"><span class="export-step">03</span><span>Programação de Exportação</span></button><button type="button" class="navbtn export-flow-tab" data-view="bookingrequest"><span class="export-step">04</span><span>Solicitação de Booking</span></button><button type="button" class="navbtn export-flow-tab" data-view="loading"><span class="export-step">05</span><span>Carregamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="releasing"><span class="export-step">06</span><span>Liberação em andamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="after"><span class="export-step">07</span><span>Após o embarque</span></button><button type="button" class="navbtn export-flow-tab" data-view="docs"><span class="export-step">08</span><span>Documentos</span></button></nav>
+    <nav id="exportFlowTabs" class="export-flow-tabs" aria-label="Etapas da exportação" hidden><button type="button" class="navbtn export-flow-tab" data-view="contract"><span class="export-step">01</span><span>Contratos</span></button><button type="button" class="navbtn export-flow-tab" data-view="booking"><span class="export-step">02</span><span>Pending Contracts</span></button><button type="button" class="navbtn export-flow-tab" data-view="schedule"><span class="export-step">03</span><span>Programação de Exportação</span></button><button type="button" class="navbtn export-flow-tab" data-view="bookingrequest"><span class="export-step">04</span><span>Solicitação de Booking</span></button><button type="button" class="navbtn export-flow-tab" data-view="loading"><span class="export-step">05</span><span>Carregamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="releasing"><span class="export-step">06</span><span>Liberação em andamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="after"><span class="export-step">07</span><span>Após o embarque</span></button><button type="button" class="navbtn export-flow-tab" data-view="docs"><span class="export-step">08</span><span>Documentos</span></button></nav>
     <main class="content">
       <section id="dashboard" class="view active">
         <div class="pagehead"><div><h1>Dashboard Executivo</h1><div class="sub">Controle geral das exportações e pendências críticas.</div></div><button class="btn primary" onclick="go('contract')">+ Novo Contrato</button></div>
@@ -1732,7 +1732,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       </section>
 
       <section id="booking" class="view">
-        <div class="pagehead"><div><h1>Booking Pendency</h1><div class="sub">Pendências simultâneas por processo antes da reserva.</div></div></div>
+        <div class="pagehead"><div><h1>Pending Contracts</h1><div class="sub">Pendências simultâneas por processo antes da reserva.</div></div></div>
         <div class="card">
           <div class="booking-pendency-filters">
             <div><label>Order / Number</label><input id="bookingFilterNumber" placeholder="Ex.: EX-1026"></div>
@@ -1755,7 +1755,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <button class="btn" onclick="clearBookingFilters()">Limpar</button>
             </div>
           </div>
-<div class="tablewrap booking-pendency-tall"><table id="bookingPendencyTable"><thead><tr><th>Number Contact</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Products</th><th>Origin</th><th>Destiny</th><th>Shipment</th><th>Pendências</th><th>Detalhes / Documentos</th><th>Note</th><th>Task</th></tr></thead><tbody></tbody></table></div>
+<div class="tablewrap booking-pendency-tall"><table id="bookingPendencyTable"><thead><tr><th>Number Contact</th><th>Importer</th><th>Exporter</th><th>Packing</th><th>Cntrs Type</th><th>Products</th><th>Origin</th><th>Destiny</th><th>Shipment</th><th>Pendências</th><th>Detalhes / Documentos</th><th>Task</th></tr></thead><tbody></tbody></table></div>
           <div class="toolbar" style="justify-content:flex-end;margin-top:12px">
             <button class="btn primary" onclick="exportBookingExcel()">Gerar Excel</button>
           </div>
@@ -1763,7 +1763,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
 <div id="bookingPendencyDetail" class="card" style="display:none">
   <div class="pagehead">
-    <h3 id="bpHeading">Pendências do Booking — <span id="bpOrder">-</span></h3>
+    <h3 id="bpHeading">Pendentes Contratos — <span id="bpOrder">-</span></h3>
     <button class="btn" type="button" onclick="closeBookingPendencyDetail()">Fechar</button>
   </div>
   <div class="tablewrap bp-sheet-wrap" role="region" aria-labelledby="bpHeading" tabindex="0">
@@ -5725,7 +5725,7 @@ function exportBookingExcel(){
   a.click();
   a.remove();
   URL.revokeObjectURL(a.href);
-  notify('Excel da Booking Pendency gerado com os registros filtrados.');
+  notify('Excel de Pendentes Contratos gerado com os registros filtrados.');
 }
 
 
@@ -9231,14 +9231,12 @@ function bookingPortLines(value){
   function updateTable(order,d){
     const rows=[...document.querySelectorAll('#bookingPendencyTable tbody tr')];
     const row=rows.find(r=>(r.cells?.[0]?.textContent||'').trim()===order);if(!row)return;
-    const p=pendingList(d), cell=row.cells[9], note=row.cells[11];
+    const p=pendingList(d), cell=row.cells[9];
     row.dataset.pendency=p.length?'pending':'clear';
     if(!p.length){
       cell.innerHTML='<span class="badge ok">Sem pendências</span>';
-      note.innerHTML='<span class="badge ok">Liberado</span>';
     }else{
-      cell.innerHTML=p.map(x=>'<span class="badge '+x.kind+'">'+esc(x.name)+'</span>').join('')+'<div><span class="badge info">'+p.length+' pendência'+(p.length===1?'':'s')+'</span></div>';
-      note.innerHTML='<span class="badge bad">Booking bloqueado</span>';
+      cell.innerHTML=p.map(x=>'<span class="badge '+x.kind+'">'+esc(x.name)+'</span>').join('');
     }
     if(typeof window.refreshCriticalPendencies==='function') window.refreshCriticalPendencies();
   }
@@ -9922,6 +9920,7 @@ Search upcoming vessels|Buscar próximos navios
 Cadastros e Comercial|Cadastros e Comercial
 Booking Request|Solicitação de booking
 Booking Pendency|Pendências do booking
+Pending Contracts|Pendentes Contratos
 Forecast Deadline|Data limite de embarque
 Deadline Status|Situação do prazo
 Overdue without booking|Fora do prazo sem booking
@@ -11184,11 +11183,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    cell.append(part);
   }
  }
- function companyCell(cell, name){
-  const words=name.trim().split(/\s+/);
+ function twoLineBookingCell(cell, value){
+  const words=value.trim().split(/\s+/);
   const lines=[words.slice(0,3).join(' ')];
   if(words.length>3)lines.push(words.slice(3).join(' '));
-  bookingCellLines(cell,name,lines);
+  bookingCellLines(cell,value,lines);
  }
  function portCell(cell, value){
    const port=firstBookingPort(value)||'—';
@@ -11202,7 +11201,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   body.replaceChildren();
   const countries=new Map((companies||[]).map(c=>[Number(c.id),c.country||'']));
   if(isCancelledExportOrder($('bpOrder')?.textContent))window.closeBookingPendencyDetail?.();
-  if(!activeContracts.length){const row=body.insertRow(),cell=row.insertCell();cell.colSpan=13;cell.className='sub';cell.textContent='Nenhuma ordem ativa.';$('bookingPendencyDetail').style.display='none';return}
+  if(!activeContracts.length){const row=body.insertRow(),cell=row.insertCell();cell.colSpan=$('bookingPendencyTable').tHead.rows[0].cells.length;cell.className='sub';cell.textContent='Nenhuma ordem ativa.';$('bookingPendencyDetail').style.display='none';return}
   const month=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit'}).slice(0,7);
   const sorted=activeContracts.map(contract=>{
    const details=contract.details||{};
@@ -11216,15 +11215,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const shipment=d.shippingForecastStart||d.shippingForecastEnd||'';
    row.dataset.order=order;row.dataset.destination=destination;row.dataset.advance=d.contractAdvanceRequired==='yes'?(d.contractAdvancePercent ? d.contractAdvancePercent+'%' : d.contractAdvancePayment||'') : ''; 
    text(row.insertCell(),order);
-   companyCell(row.insertCell(),importer);
-   companyCell(row.insertCell(),exporter);
-   for(const value of [d.contractPacking,d.contractContainerType,contract.product])text(row.insertCell(),value||'—');
+   twoLineBookingCell(row.insertCell(),importer);
+   twoLineBookingCell(row.insertCell(),exporter);
+   for(const value of [d.contractPacking,d.contractContainerType])text(row.insertCell(),value||'—');
+   twoLineBookingCell(row.insertCell(),contract.product||'—');
    portCell(row.insertCell(),contract.port_of_loading);
    portCell(row.insertCell(),contract.port_of_discharge);
    text(row.insertCell(),shipment||'—');
    const pending=row.insertCell();const badge=document.createElement('span');badge.className='badge warn';badge.textContent='Verificar pendências';pending.append(badge);
    const action=row.insertCell(),button=document.createElement('button');button.type='button';button.className='btn primary';button.textContent='Abrir pendências';button.addEventListener('click',()=>window.openBookingPendencyDetail(order));action.append(button);
-   const note=row.insertCell();const state=document.createElement('span');state.className='badge warn';state.textContent='Aguardando verificação';note.append(state);
    const saved=d.booking_pendency||{};
    const defaults={importPermitRequired:'yes',advanceRequired:row.dataset.advance.trim()?'yes':'no',acidDestination:destination,task:saved.task||''};
    row.dataset.savedPendency=saved.savedAt?'1':'0';
@@ -15265,9 +15264,6 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #booking #bookingPendencyTable td:nth-child(10) {
   min-width:210px;
   max-width:235px;
-}
-#booking #bookingPendencyTable td:nth-child(10)>div {
-  display:inline;
 }
 #booking #bookingPendencyTable tbody .badge {
   padding:0 3px;
