@@ -8091,10 +8091,10 @@ function resolveContractTransportation(details={}){
 }
 
 function contractRouteFromForm(){
- const road=fieldVal('contractTransportation')==='Road';
+ const road=resolveContractTransportation({contractTransportation:fieldVal('contractTransportation')})==='Road';
  return {
-  originLabel:road?'Place of Loading':'Port of Loading',
-  destinationLabel:road?'Place of Unloading':'Port of Discharge',
+  originLabel:road?'Loading Place':'Port of Loading',
+  destinationLabel:road?'Unloading Place':'Port of Discharge',
   origin:fieldVal(road?'contractRoadLoading':'contractPortOrigin').trim(),
   destination:fieldVal(road?'contractRoadUnloading':'contractPortDestiny').trim()
  };
@@ -8821,6 +8821,10 @@ function bookingPortLines(value){
   return parts?parts.slice(1).map(part=>part.trim()).filter(Boolean):[port];
 }
 
+function bookingFreightCatalogKey(road){
+ return road?'aes_road_freight_proposals':'aes_market_freight_central_v91';
+}
+
 (function(){
  const BRKEY='aes_booking_request_v86';
  const OLDKEY='aes_booking_request_v85';
@@ -8840,12 +8844,14 @@ function bookingPortLines(value){
      const {cells,dataset}=row;
      const order=clean(cells[0].textContent),saved=logistics[order]||{},contract=contractsByOrder.get(order);
      const formValue=id=>formOrder===order?document.getElementById(id)?.value:'';
+     const road=resolveContractTransportation(contract?.details||{contractTransportation:formValue('contractTransportation')})==='Road';
      const pol=firstBookingPort(contract?.port_of_loading,contract?.details?.contractPortOrigin,saved.pol,formValue('contractPortOrigin'));
      const pod=firstBookingPort(contract?.port_of_discharge,contract?.details?.contractPortDestiny,saved.pod,formValue('contractPortDestiny'));
      const forecastStart=clean(toBR(saved.forecastStart)||cells[13].textContent);
      const forecastEnd=clean(toBR(saved.forecastEnd)||cells[14].textContent);
      return {
        order,
+       road,
        forecastStartDate:dataset.forecastStart??(saved.forecastStart||forecastStart),
        forecastEndDate:dataset.forecastEnd??(saved.forecastEnd||forecastEnd),
        released:contract?.details?.booking_released===true||/^(released|liberad[oa])$/i.test(clean(contract?.status)),
@@ -8871,10 +8877,18 @@ function bookingPortLines(value){
  function cntrCount(order){const c=contractRows().find(x=>x.order===order);const n=parseFloat(String(c?.cntrAmount||'').replace(',','.').replace(/[^0-9.]/g,''));return n||1}
  function num(v){return parseFloat(v)||0}
  function calcQuote(q,order){const n=cntrCount(order);const ocean=num(q.ocean),thc=num(q.thc),seal=num(q.seal),otherCntr=num(q.otherCntr),bl=num(q.blFee),doc=num(q.docFee),otherBL=num(q.otherBL);const perCntr=ocean+thc+seal+otherCntr;const totalCntr=perCntr*n;const totalBL=bl+doc+otherBL;return {n,perCntr,totalCntr,totalBL,grand:totalCntr+totalBL}}
- function centralProposals(){try{return JSON.parse(localStorage.getItem('aes_market_freight_central_v91')||'[]')}catch(e){return []}}
- function quoteOptions(d,proposals){const selected=d.selectedFreightQuoteId||d.quotes?.find(q=>q.status==='Accepted')?.centralQuoteId||'';
+ function centralProposals(road){
+   try{
+     const quotes=JSON.parse(localStorage.getItem(bookingFreightCatalogKey(road))||'[]');
+     return Array.isArray(quotes)?quotes:[];
+   }catch{return []}
+ }
+ function quoteOptions(d,proposals,road){
+   const selected=d.selectedFreightQuoteId??d.quotes?.find(q=>q.status==='Accepted')?.centralQuoteId??'';
    return '<option value="">Selecionar proposta</option>'+proposals.map(q=>{
-     const title=[q.proposalNo||'Sem número',q.company||q.line||'Armador não informado',[q.pol,q.pod].filter(Boolean).join(' → '),q.status||''].filter(Boolean).join(' · ');
+     const route=road?[q.origin,q.destination]:[q.pol,q.pod];
+     const company=q.company||(road?'Transportadora não informada':q.line||'Armador não informado');
+     const title=[q.proposalNo||'Sem número',company,route.filter(Boolean).join(' → '),q.status||''].filter(Boolean).join(' · ');
      return `<option value="${esc(q.id)}" ${String(q.id)===String(selected)?'selected':''}>${esc(title)}</option>`;
    }).join('');
  }
@@ -8922,7 +8936,7 @@ function bookingPortLines(value){
  };
  window.refreshBookingRequestOrders=function(){
    const tb=document.querySelector('#bookingRequestOrdersTable tbody');if(!tb)return;
-   const all=loadAll(),proposals=centralProposals(),statuses=['Pending Quotation','Quoting','Freight Negotiation','Freight Confirmed','Booking Requested','Booking Pending','Booking Confirmed'];
+   const all=loadAll(),roadProposals=centralProposals(true),maritimeProposals=centralProposals(false),statuses=['Pending Quotation','Quoting','Freight Negotiation','Freight Confirmed','Booking Requested','Booking Pending','Booking Confirmed'];
    if(isCancelledExportOrder(current)){
      current='';
      document.getElementById('bookingRequestWorkspace').style.display='none';
@@ -8932,6 +8946,7 @@ function bookingPortLines(value){
    const today=forecastToday.format(new Date());
    pendingBookingOrders=new Map();
    tb.innerHTML=contractRows().map(c=>{
+     const proposals=c.road?roadProposals:maritimeProposals;
      const d=all[c.order]||{},savedStatus=d.status||d.brStatus||c.bookingStatus;
      const bookingNumber=[d.brBookingNo,c.bookingNumber].map(value=>String(value??'').trim()).find(value=>value&&value!=='—'&&value!=='-')||'';
      const st=d.status||'Pending Quotation';
@@ -8944,7 +8959,7 @@ function bookingPortLines(value){
        const forecast=[...new Set([start?.label,end?.label].filter(Boolean))].join(" → ");
        pendingBookingOrders.set(c.order,{order:c.order,importer:c.importer,product:c.product,forecast,deadline,overdue});
      }
-     return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals)}</select><small class="br-quote-hint">${proposals.length} proposta${proposals.length===1?'':'s'} disponível${proposals.length===1?'':'eis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">Booking Pending</span>':''}</td><td><div class="br-inline-actions"><button class="btn primary" type="button" onclick="aesOpenConfirmedBookingFromList(this)">Lançar booking confirmado</button><button class="btn" type="button" onclick="aesSaveBookingFromList(this)">Salvar seleção</button></div></td></tr>`;
+     return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals,c.road)}</select><small class="br-quote-hint">${proposals.length} ${proposals.length===1?'proposta disponível':'propostas disponíveis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">Booking Pending</span>':''}</td><td><div class="br-inline-actions"><button class="btn primary" type="button" onclick="aesOpenConfirmedBookingFromList(this)">Lançar booking confirmado</button><button class="btn" type="button" onclick="aesSaveBookingFromList(this)">Salvar seleção</button></div></td></tr>`;
    }).join('')+'<tr data-booking-empty hidden><td colspan="12" class="sub"></td></tr>';
    filterBookingRequestOrders();renderAcceptedQuotes();
    window.aesRefreshBookingAlerts();
@@ -8957,14 +8972,31 @@ function bookingPortLines(value){
  window.aesSaveBookingFromList=async function(button){
    const tr=button.closest('tr'),order=tr?.dataset.orderNumber,status=tr?.querySelector('.br-inline-status')?.value,proposalId=tr?.querySelector('.br-inline-proposal')?.value,responsible=tr?.querySelector('.br-inline-responsible')?.value.trim()||'';
    if(!order||isCancelledExportOrder(order))return false;
-   const all=loadAll(),d=all[order]||{},q=centralProposals().find(x=>String(x.id)===proposalId);
+   const contract=contractRows().find(row=>row.order===order);
+   if(!contract)return false;
+   const proposals=centralProposals(contract.road);
+   const q=proposals.find(quote=>String(quote.id)===proposalId);
+   if(proposalId&&!q){
+     refreshBookingRequestOrders();
+     notify('Selecione uma proposta compatível com o transporte do contrato.');
+     return false;
+   }
+   const all=loadAll(),d=all[order]||{};
    if(status==='Booking Confirmed'&&!d.brBookingNo){notify('Lance o número do booking confirmado.');return false}
    button.disabled=true;d.selectedFreightQuoteId=proposalId||'';d.brResponsible=responsible;d.brStatus=status;d.status=status;d.savedAt=new Date().toISOString();
-   if(q){d.quotes=d.quotes||[];d.quotes=d.quotes.filter(x=>x.centralQuoteId!==q.id).map(x=>x.status==='Accepted'?{...x,status:'Received'}:x);
-     d.quotes.push({...q,centralQuoteId:q.id,status:'Accepted'});d.brLine=q.line||d.brLine||'';
-     d.brConfirmedFreeTime=q.freeTime||d.brConfirmedFreeTime||'';
-     const proposals=centralProposals(),original=proposals.find(x=>String(x.id)===proposalId);
-     if(original){original.linkedOrders=original.linkedOrders||[];if(!original.linkedOrders.includes(order))original.linkedOrders.push(order);localStorage.setItem('aes_market_freight_central_v91',JSON.stringify(proposals))}
+   if(q){
+     d.quotes=(d.quotes||[]).filter(quote=>String(quote.centralQuoteId)!==proposalId)
+       .map(quote=>quote.status==='Accepted'?{...quote,status:'Received'}:quote);
+     d.quotes.push({...q,centralQuoteId:q.id,status:'Accepted'});
+     if(!contract.road){
+       d.brLine=q.line||d.brLine||'';
+       d.brConfirmedFreeTime=q.freeTime||d.brConfirmedFreeTime||'';
+     }
+     q.linkedOrders=q.linkedOrders||[];
+     if(!q.linkedOrders.includes(order)){
+       q.linkedOrders.push(order);
+       localStorage.setItem(bookingFreightCatalogKey(contract.road),JSON.stringify(proposals));
+     }
    }
    all[order]=d;saveAll(all);
    const client=window.aesSharedClient;
@@ -9136,8 +9168,6 @@ function bookingPortLines(value){
 <div id="fqHistoryModalV99" class="modal"><div class="modalbox"><div class="pagehead"><div><h2 style="margin:0">Histórico da Cotação</h2><div id="fqHistSubV99" class="sub"></div></div><button class="btn" onclick="document.getElementById('fqHistoryModalV99').classList.remove('open')">✕ Fechar</button></div><div id="fqHistBodyV99"></div></div></div>
 <script>
 (function(){
- const MARITIME_KEY='aes_market_freight_central_v91';
- const ROAD_KEY='aes_road_freight_proposals';
  let editing=null, roadMode=false;
  function setQuoteMode(road){
   roadMode=road;
@@ -9204,8 +9234,8 @@ function bookingPortLines(value){
  const maritimeFields={proposalNo:'fqProposalV99',company:'fqCompanyV99',line:'fqLineV99',pol:'fqPolV99',pod:'fqPodV99',freeTime:'fqFreeV99',transit:'fqTransitV99',validity:'fqValidityV99',status:'fqStatusV99'};
  const roadFields={proposalNo:'fqProposalV99',company:'fqCompanyV99',origin:'fqRoadOrigin',destination:'fqRoadDestination',validity:'fqValidityV99',status:'fqStatusV99'};
  const quoteFields=()=>roadMode?roadFields:maritimeFields;
- const load=(road=false)=>{try{return JSON.parse(localStorage.getItem(road?ROAD_KEY:MARITIME_KEY)||'[]')}catch(e){return []}};
- const save=(quotes,road)=>localStorage.setItem(road?ROAD_KEY:MARITIME_KEY,JSON.stringify(quotes));
+ const load=(road=false)=>{try{return JSON.parse(localStorage.getItem(bookingFreightCatalogKey(road))||'[]')}catch(e){return []}};
+ const save=(quotes,road)=>localStorage.setItem(bookingFreightCatalogKey(road),JSON.stringify(quotes));
  const esc=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
  const legacy=q=>[['Ocean Freight',q.ocean,'Por Container'],['THC',q.thc,'Por Container'],['Seal',q.seal,'Por Container'],['Other / Container',q.otherCntr,'Por Container'],['BL Fee',q.blFee,'Por BL'],['Documentation Fee',q.docFee,'Por BL'],['Other / BL',q.otherBL,'Por BL']].filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map((x,i)=>({sequence:i+1,type:x[0],description:'',currency:q.currency||'USD',value:x[1],base:x[2]}));
  function serviceRow(v={}){let tr=document.createElement('tr');tr.innerHTML=`<td class="fq-seq"></td><td><input class="fq-s-type" placeholder="${roadMode?'Ex.: Frete rodoviário':'Ex.: Ocean Freight'}" value="${esc(v.type||'')}"></td><td><input class="fq-s-desc" placeholder="Descrição opcional" value="${esc(v.description||'')}"></td><td><select class="fq-s-cur"><option>USD</option><option>EUR</option><option>BRL</option><option>CNY</option><option>INR</option><option>AED</option></select></td><td><input class="fq-s-val" type="number" step="0.01" min="0" value="${esc(v.value??'')}"></td><td><select class="fq-s-base">${roadMode?'<option>Por Viagem</option><option>Por Ton</option><option>Por Porcentagem (%)</option>':'<option>Por Container</option><option>Por BL</option><option>Por Ton</option><option>Por Porcentagem (%)</option>'}</select></td><td><button class="btn" type="button">Excluir</button></td>`;tr.querySelector('.fq-s-cur').value=v.currency||(roadMode?'BRL':'USD');tr.querySelector('.fq-s-base').value=v.base||(roadMode?'Por Viagem':'Por Container');tr.querySelector('button').onclick=()=>{tr.remove();renumber()};document.getElementById('fqServicesBodyV101').appendChild(tr);renumber()}
@@ -9234,10 +9264,7 @@ function bookingPortLines(value){
   closeFreightQuoteV99();
   editing=null;
   if(road)renderRoadQuotes();
-  else{
-   renderV101();
-   if(typeof refreshBookingRequestOrders==='function')refreshBookingRequestOrders();
-  }
+  refreshBookingRequestOrders();
   window.notify?.('Cotação salva com sucesso.');
  }
  window.saveFreightQuoteV99=function(){const road=roadMode,editIndex=editing;let a=load(road),old=editIndex===null?null:a[editIndex];
