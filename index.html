@@ -9740,7 +9740,13 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
 <script>
 /* UI language layer: keeps the original Portuguese copy and translates live rendered content. */
 (function(){
-const phrases=`Condição e dados|Requirement and details
+const phrases=`Adicionar Proposta Rodoviária|Add Road Freight Quote
+Editar Proposta Rodoviária|Edit Road Freight Quote
+Proposta Rodoviária|Road Freight Quote
+Propostas rodoviárias|Road Freight Quotes
+Local de origem|Origin Location
+Local de destino|Destination Location
+Condição e dados|Requirement and details
 Assinatura / Emissão|Signatures / Issuance
 Assinatura Exportador|Exporter signature
 Assinatura Importador|Importer signature
@@ -10024,7 +10030,13 @@ const originals=new WeakMap(),attributes=new WeakMap();let current='en',changing
 const escapeRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const patterns=entries.map(([pt,en])=>[new RegExp('(?<![\\p{L}])'+escapeRx(pt)+'(?![\\p{L}])','giu'),en]);
 function translate(value){let out=value;for(const [re,en] of patterns)out=out.replace(re,en);return out;}
-const englishPortuguese=`Executive Dashboard|Dashboard Executivo
+const englishPortuguese=`Add Road Freight Quote|Adicionar Proposta Rodoviária
+Edit Road Freight Quote|Editar Proposta Rodoviária
+Road Freight Quote|Proposta Rodoviária
+Road Freight Quotes|Propostas rodoviárias
+Origin Location|Local de origem
+Destination Location|Local de destino
+Executive Dashboard|Dashboard Executivo
 Pending scheduling|Pendente de programação
 Released orders awaiting operational scheduling.|Ordens liberadas aguardando programação operacional.
 Open Scheduling →|Abrir Programação →
