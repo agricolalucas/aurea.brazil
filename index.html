@@ -336,7 +336,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest.br-workspace-active .br-orders-card,#bookingrequest.br-workspace-active .br-catalogue{display:none}
 #bookingrequest #bookingRequestWorkspace{display:none!important}#bookingrequest .br-inline-responsible{display:block;margin-top:6px;width:100%}#bookingrequest .br-inline-proposal{width:20ch}#bookingrequest .br-quote-hint{display:block;color:#647c95;margin-top:4px}#bookingrequest .br-inline-actions .btn{white-space:nowrap}#bookingrequest .br-inline-actions{flex-wrap:wrap}
 #bookingrequest .br-booking-overlay:not([hidden]){position:fixed;inset:0;z-index:1000;background:#102a43a8;display:grid;place-items:center;padding:10px}
-#bookingrequest .br-booking-overlay[hidden]{display:none!important}
+#bookingrequest .br-booking-overlay[hidden],#bookingrequest [data-booking-mode][hidden]{display:none!important}
 #bookingrequest .br-booking-dialog{width:min(760px,100%);max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;background:#fff;border:1px solid #cbd9e7;border-radius:9px;padding:8px;box-shadow:0 18px 46px #071c3654}
 #bookingrequest .br-booking-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px 6px;color:#173b63}
 #bookingrequest .br-booking-dialog-head h2{margin:0;font-size:17px;line-height:1.2}
@@ -1683,14 +1683,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
         <div id="brOrdersPanel" role="tabpanel" aria-labelledby="brOrdersTab">
         <div class="br-flow" aria-label="Etapas da solicitação"><div><b>1</b><span>Cotar frete</span></div><div><b>2</b><span>Programar navio</span></div><div><b>3</b><span>Solicitar booking</span></div><div><b>4</b><span>Lançar booking</span></div></div>
-        <div class="card br-orders-card"><div class="br-section-head"><div><h2>Orders e bookings</h2><p>Selecione uma proposta para a Order, atualize a situação e lance o booking confirmado diretamente desta lista.</p></div></div>
+        <div class="card br-orders-card"><div class="br-section-head"><div><h2>Orders e bookings</h2><p>A proposta, a situação e o responsável são salvos automaticamente. Use ADD BKG / CRT para registrar o documento.</p></div></div>
           <div class="grid4 br-filters" style="margin-bottom:12px">
             <div><label>Order / Contract</label><input id="brFilterOrder" placeholder="Ex.: EX-1026" oninput="filterBookingRequestOrders()"></div>
             <div><label>Importer / Buyer</label><input id="brFilterImporter" placeholder="Importador" oninput="filterBookingRequestOrders()"></div>
             <div><label>Destination</label><input id="brFilterDestiny" list="aesPortNames" autocomplete="off" placeholder="Destino" oninput="filterBookingRequestOrders()"></div>
             <div><label for="brFilterStatus">Status</label><select id="brFilterStatus" data-aes-no-search onchange="filterBookingRequestOrders()"><option value="released" selected data-no-translate>Liberada</option><option value="">Todos</option><option>Pending Quotation</option><option>Quoting</option><option>Freight Negotiation</option><option value="Freight Confirmed">Freight Confirmed</option><option>Booking Requested</option><option>Booking Pending</option><option>Booking Confirmed</option></select></div>
           </div>
-          <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th scope="col" data-no-translate title="Quantidade em MT">Quant.</th><th scope="col" data-no-translate title="Contêineres">Cont.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th>Booking</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
+          <div class="tablewrap"><table id="bookingRequestOrdersTable"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th scope="col" data-no-translate title="Quantidade em MT">Quant.</th><th scope="col" data-no-translate title="Contêineres">Cont.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th><th>Propostas de frete</th><th>Situação / Responsável</th><th data-no-translate>BKG / CRT</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
 
         </div>
@@ -1736,8 +1736,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
         <div id="brBookingModal" class="br-booking-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="brBookingModalTitle">
           <div class="br-booking-dialog">
-            <div class="br-booking-dialog-head"><div><span class="br-kicker">BOOKING CONFIRMADO</span><h2 id="brBookingModalTitle">Order <span id="brBookingModalOrder"></span></h2></div><button class="btn" type="button" onclick="aesCloseConfirmedBooking()">✕ Fechar</button></div>
-            <div class="br-modal-section"><h3>Reserva e embarque</h3><div class="br-modal-grid">
+            <div class="br-booking-dialog-head"><div><span class="br-kicker" id="brBookingModalKind" data-no-translate>Booking</span><h2 id="brBookingModalTitle">Order <span id="brBookingModalOrder"></span></h2></div><button class="btn" type="button" onclick="aesCloseConfirmedBooking()">✕ Fechar</button></div>
+            <div class="br-modal-section" data-booking-mode="sea"><h3>Reserva e embarque</h3><div class="br-modal-grid">
               <div><label for="brBookingNo">Número do booking *</label><input id="brBookingNo"></div>
               <div><label for="brConfirmDate">Data da confirmação</label><input id="brConfirmDate" type="date"></div>
               <div><label for="brLine">Armador</label><input id="brLine" list="aesCarrierList" autocomplete="off" onchange="aesBookingCarrierChanged()" placeholder="Nome completo do armador"></div>
@@ -1749,13 +1749,19 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <div><label for="brDestinationFreeTime">Prazo livre destino (dias)</label><input id="brDestinationFreeTime" type="number" min="0"></div>
             </div></div>
             <input type="hidden" id="brCarrierLegalName"><input type="hidden" id="brCarrierTaxId"><input type="hidden" id="brCarrierCountry"><input type="hidden" id="brCarrierEmail"><input type="hidden" id="brCarrierPhone"><input type="hidden" id="brCarrierAddress">
-            <div class="br-modal-section"><h3>Deadlines confirmados</h3><div class="br-modal-grid">
+            <div class="br-modal-section" data-booking-mode="sea"><h3>Deadlines confirmados</h3><div class="br-modal-grid">
               <div><label for="brVgmCutoff">Prazo limite do VGM</label><input id="brVgmCutoff" type="datetime-local"></div>
               <div><label for="brDraftDeadline">Deadline Draft</label><input id="brDraftDeadline" type="datetime-local"></div>
               <div><label for="brCyCutoff">Deadline Carga</label><input id="brCyCutoff" type="datetime-local"></div>
             </div></div>
             <div hidden aria-hidden="true"><input id="brEmptyRelease" type="date"><input id="brReceiving" type="date"><input id="brSiCutoff" type="datetime-local"><input id="brDocsCutoff" type="datetime-local"><input id="brTransshipment"><textarea id="brNotes"></textarea></div>
-            <div class="br-modal-footer"><button class="btn" type="button" onclick="aesCloseConfirmedBooking()">Cancelar</button><button class="btn primary" type="button" onclick="aesBookingSaveConfirmedFromList()">Salvar booking confirmado</button></div>
+            <div class="br-modal-section" data-booking-mode="road" hidden><div class="br-modal-grid">
+              <div><label for="brRoadCarrier">Transportador</label><input id="brRoadCarrier" required></div>
+              <div><label for="brCrtNumber">Nº CRT</label><input id="brCrtNumber" required></div>
+              <div><label for="brRoadOrigin">Origem</label><input id="brRoadOrigin" required></div>
+              <div><label for="brRoadDestination">Destino</label><input id="brRoadDestination" required></div>
+            </div></div>
+            <div class="br-modal-footer"><button class="btn" type="button" onclick="aesCloseConfirmedBooking()">Cancelar</button><button class="btn primary" id="brBookingModalSave" type="button" onclick="aesBookingSaveConfirmedFromList()">Salvar booking confirmado</button></div>
           </div>
         </div>
       </section>
@@ -8948,7 +8954,7 @@ function bookingFreightCatalogKey(road){
    tb.innerHTML=contractRows().map(c=>{
      const proposals=c.road?roadProposals:maritimeProposals;
      const d=all[c.order]||{},savedStatus=d.status||d.brStatus||c.bookingStatus;
-     const bookingNumber=[d.brBookingNo,c.bookingNumber].map(value=>String(value??'').trim()).find(value=>value&&value!=='—'&&value!=='-')||'';
+     const bookingNumber=bookingDocumentNumber(c,d);
      const st=d.status||'Pending Quotation';
      const pol=firstBookingPort(c.pol,d.brPOL),pod=firstBookingPort(c.pod,d.brPOD);
      const pending=Boolean(c.order&&(!bookingNumber||pendingStatuses.has(savedStatus)));
@@ -8959,7 +8965,7 @@ function bookingFreightCatalogKey(road){
        const forecast=[...new Set([start?.label,end?.label].filter(Boolean))].join(" → ");
        pendingBookingOrders.set(c.order,{order:c.order,importer:c.importer,product:c.product,forecast,deadline,overdue});
      }
-     return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals,c.road)}</select><small class="br-quote-hint">${proposals.length} ${proposals.length===1?'proposta disponível':'propostas disponíveis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">Booking Pending</span>':''}</td><td><div class="br-inline-actions"><button class="btn primary" type="button" onclick="aesOpenConfirmedBookingFromList(this)">Lançar booking confirmado</button><button class="btn" type="button" onclick="aesSaveBookingFromList(this)">Salvar seleção</button></div></td></tr>`;
+     return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals,c.road)}</select><small class="br-quote-hint">${proposals.length} ${proposals.length===1?'proposta disponível':'propostas disponíveis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${c.road&&x==='Booking Confirmed'?'CRT confirmado':esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">'+(c.road?'CRT pendente':'Booking Pending')+'</span>':''}</td><td><div class="br-inline-actions">${bookingNumber?'<button class="btn" type="button" title="Visualizar e editar '+(c.road?'CRT':'booking')+'" aria-label="Visualizar e editar '+(c.road?'CRT':'booking')+'" onclick="aesOpenConfirmedBookingFromList(this)">✎</button>':'<button class="btn primary" type="button" data-no-translate onclick="aesOpenConfirmedBookingFromList(this)">ADD BKG / CRT</button>'}</div></td></tr>`;
    }).join('')+'<tr data-booking-empty hidden><td colspan="12" class="sub"></td></tr>';
    filterBookingRequestOrders();renderAcceptedQuotes();
    window.aesRefreshBookingAlerts();
@@ -8969,59 +8975,141 @@ function bookingFreightCatalogKey(road){
    count.classList.toggle('has-pending',pendingBookingOrders.size>0);
    window.refreshCriticalPendencies?.();
  }
- window.aesSaveBookingFromList=async function(button){
-   const tr=button.closest('tr'),order=tr?.dataset.orderNumber,status=tr?.querySelector('.br-inline-status')?.value,proposalId=tr?.querySelector('.br-inline-proposal')?.value,responsible=tr?.querySelector('.br-inline-responsible')?.value.trim()||'';
-   if(!order||isCancelledExportOrder(order))return false;
-   const contract=contractRows().find(row=>row.order===order);
-   if(!contract)return false;
-   const proposals=centralProposals(contract.road);
-   const q=proposals.find(quote=>String(quote.id)===proposalId);
-   if(proposalId&&!q){
+ const bookingWrites=new Map();
+ const marineBookingFields=['brBookingNo','brDestinationFreeTime','brCarrierLegalName','brCarrierTaxId','brCarrierCountry','brCarrierEmail','brCarrierPhone','brCarrierAddress','brLine','brVessel','brVoyage','brConfirmDate','brEmptyRelease','brReceiving','brCyCutoff','brSiCutoff','brVgmCutoff','brDraftDeadline','brDocsCutoff','brETD','brETA','brTransshipment','brConfirmedFreeTime','brNotes'];
+ const roadBookingFields=['brCrtNumber','brRoadCarrier','brRoadOrigin','brRoadDestination'];
+ let bookingEditor=null;
+
+ function bookingDocumentNumber(contract,data){
+   const candidates=contract.road?[data.brCrtNumber,data.brBookingNo,contract.bookingNumber]:[data.brBookingNo,contract.bookingNumber];
+   return candidates.map(value=>String(value??'').trim()).find(value=>
+     value&&!/^[-–—]$/.test(value)&&(!contract.road||!/^not available|^n\/?a$|^rodoviário$/i.test(value)))||'';
+ }
+ function bookingInput(id){return document.getElementById(id);}
+ function saveBookingRow(row,confirmedFields){
+   const order=row.dataset.orderNumber;
+   const status=confirmedFields?'Booking Confirmed':row.querySelector('.br-inline-status').value;
+   const proposalId=row.querySelector('.br-inline-proposal').value;
+   const responsible=row.querySelector('.br-inline-responsible').value.trim();
+   const previous=bookingWrites.get(order)||Promise.resolve();
+   const saving=previous.then(async()=>{
+     const contract=contractRows().find(item=>item.order===order);
+     if(!contract||isCancelledExportOrder(order))return false;
+     const all=loadAll(),saved=all[order]||{};
+     const proposals=centralProposals(contract.road);
+     const proposal=proposals.find(item=>String(item.id)===proposalId);
+     if(proposalId&&!proposal)throw Error('Selecione uma proposta compatível com o transporte do contrato.');
+     if(confirmedFields&&Boolean(confirmedFields.brCrtNumber)!==contract.road)throw Error('O transporte do contrato mudou. Reabra o lançamento.');
+     const d={...saved,...confirmedFields,selectedFreightQuoteId:proposalId,brResponsible:responsible,brStatus:status,status,savedAt:new Date().toISOString()};
+     const number=bookingDocumentNumber(contract,d);
+     if(status==='Booking Confirmed'&&!number){
+       row.querySelector('.br-inline-status').value=saved.status||row.dataset.status||'Pending Quotation';
+       throw Error(contract.road?'Informe o Nº CRT em ADD BKG / CRT.':'Informe o número do booking em ADD BKG / CRT.');
+     }
+     if(number)d.brBookingNo=number;
+     if(proposal){
+       const {proposalData,history,linkedOrders=[],...quote}=proposal;
+       d.quotes=(d.quotes||[]).filter(item=>String(item.centralQuoteId)!==proposalId)
+         .map(item=>item.status==='Accepted'?{...item,status:'Received'}:item);
+       d.quotes.push({...quote,centralQuoteId:proposal.id,status:'Accepted'});
+       if(!contract.road){
+         d.brLine=d.brLine||proposal.line||'';
+         d.brConfirmedFreeTime=d.brConfirmedFreeTime||proposal.freeTime||'';
+       }
+       if(!linkedOrders.includes(order)){
+         proposal.linkedOrders=[...linkedOrders,order];
+         localStorage.setItem(bookingFreightCatalogKey(contract.road),JSON.stringify(proposals));
+       }
+     }
+     all[order]=d;saveAll(all);
+     row.dataset.status=status;
+     const client=window.aesSharedClient;
+     if(client){
+       const payload=Object.fromEntries(Object.entries(d).filter(([,value])=>typeof value!=='object'));
+       const {data:record,error:lookupError}=await client.from('contracts').select('id').eq('order_number',order).maybeSingle();
+       if(lookupError)throw Error('Salvo neste navegador. Supabase: '+lookupError.message);
+       const {error}=await client.from('aes_booking_requests').upsert({
+         order_number:order,contract_id:record?.id||null,booking_number:number||null,
+         shipping_line:contract.road?null:d.brLine||null,status,payload,updated_at:d.savedAt
+       },{onConflict:'order_number'});
+       if(error)throw Error('Salvo neste navegador. Supabase: '+error.message);
+     }
+     return true;
+   }).catch(error=>{notify(error.message);return false});
+   bookingWrites.set(order,saving);
+   saving.finally(()=>{if(bookingWrites.get(order)===saving)bookingWrites.delete(order)});
+   return saving;
+ }
+ bookingInput('bookingRequestOrdersTable').addEventListener('change',event=>{
+   if(event.target.matches('.br-inline-proposal,.br-inline-status,.br-inline-responsible')){
+     const row=event.target.closest('tr[data-order-number]');
+     if(row)saveBookingRow(row);
+   }
+ });
+ window.aesOpenConfirmedBookingFromList=function(button){
+   const row=button.closest('tr');
+   const contract=contractRows().find(item=>item.order===row?.dataset.orderNumber);
+   if(!contract||isCancelledExportOrder(contract.order))return;
+   const saved=loadAll()[contract.order]||{};
+   const proposalId=row.querySelector('.br-inline-proposal').value;
+   const proposal=centralProposals(contract.road).find(item=>String(item.id)===proposalId);
+   const modal=bookingInput('brBookingModal');
+   for(const section of modal.querySelectorAll('[data-booking-mode]')){
+     section.hidden=section.dataset.bookingMode!==(contract.road?'road':'sea');
+   }
+   for(const id of [...marineBookingFields,...roadBookingFields])bookingInput(id).value=saved[id]??'';
+   const number=bookingDocumentNumber(contract,saved);
+   if(contract.road){
+     bookingInput('brCrtNumber').value=number;
+     bookingInput('brRoadCarrier').value=saved.brRoadCarrier||proposal?.company||'';
+     bookingInput('brRoadOrigin').value=firstBookingPort(saved.brRoadOrigin,contract.pol,proposal?.origin);
+     bookingInput('brRoadDestination').value=firstBookingPort(saved.brRoadDestination,contract.pod,proposal?.destination);
+   }else{
+     bookingInput('brBookingNo').value=number;
+     bookingInput('brLine').value=saved.brLine||proposal?.line||'';
+     bookingInput('brConfirmedFreeTime').value=String(saved.brConfirmedFreeTime||proposal?.freeTime||'').match(/\d+(?:[.,]\d+)?/)?.[0].replace(',','.')||'';
+     window.aesBookingCarrierChanged?.(true);
+   }
+   bookingEditor={row,road:contract.road,button};
+   bookingInput('brBookingModalOrder').textContent=contract.order;
+   bookingInput('brBookingModalKind').textContent=contract.road?'CRT':'Booking';
+   bookingInput('brBookingModalSave').textContent=contract.road?'Salvar CRT':'Salvar booking confirmado';
+   modal.hidden=false;
+   bookingInput(contract.road?'brCrtNumber':'brBookingNo').focus();
+ };
+ window.aesCloseConfirmedBooking=function(){
+   if(bookingInput('brBookingModalSave').disabled)return;
+   bookingInput('brBookingModal').hidden=true;
+   bookingEditor?.button.focus();
+   bookingEditor=null;
+ };
+ window.aesBookingSaveConfirmedFromList=async function(){
+   if(!bookingEditor)return;
+   const {row,road}=bookingEditor;
+   const button=bookingInput('brBookingModalSave');
+   if(button.disabled)return;
+   const fields=road?roadBookingFields:marineBookingFields;
+   const data=Object.fromEntries(fields.map(id=>[id,bookingInput(id).value.trim()]));
+   const required=road?fields:['brBookingNo'];
+   const missing=required.find(id=>!data[id]);
+   if(missing){
+     notify(road?'Preencha Transportador, Nº CRT, Origem e Destino.':'Informe o número do booking.');
+     bookingInput(missing).focus();
+     return;
+   }
+   button.disabled=true;
+   const saved=await saveBookingRow(row,data);
+   button.disabled=false;
+   if(saved){
+     aesCloseConfirmedBooking();
      refreshBookingRequestOrders();
-     notify('Selecione uma proposta compatível com o transporte do contrato.');
-     return false;
+     window.dispatchEvent(new Event('aes-booking-document-saved'));
+     notify(road?'CRT salvo.':'Booking salvo.');
    }
-   const all=loadAll(),d=all[order]||{};
-   if(status==='Booking Confirmed'&&!d.brBookingNo){notify('Lance o número do booking confirmado.');return false}
-   button.disabled=true;d.selectedFreightQuoteId=proposalId||'';d.brResponsible=responsible;d.brStatus=status;d.status=status;d.savedAt=new Date().toISOString();
-   if(q){
-     d.quotes=(d.quotes||[]).filter(quote=>String(quote.centralQuoteId)!==proposalId)
-       .map(quote=>quote.status==='Accepted'?{...quote,status:'Received'}:quote);
-     d.quotes.push({...q,centralQuoteId:q.id,status:'Accepted'});
-     if(!contract.road){
-       d.brLine=q.line||d.brLine||'';
-       d.brConfirmedFreeTime=q.freeTime||d.brConfirmedFreeTime||'';
-     }
-     q.linkedOrders=q.linkedOrders||[];
-     if(!q.linkedOrders.includes(order)){
-       q.linkedOrders.push(order);
-       localStorage.setItem(bookingFreightCatalogKey(contract.road),JSON.stringify(proposals));
-     }
-   }
-   all[order]=d;saveAll(all);
-   const client=window.aesSharedClient;
-   if(client){try{
-     const payload=Object.fromEntries(Object.entries(d).filter(([key,value])=>key!=='quotes'&&key!=='proposalData'&&typeof value!=='object'));
-     const {data:contract}=await client.from('contracts').select('id').eq('order_number',order).maybeSingle();
-     const {error}=await client.from('aes_booking_requests').upsert({order_number:order,contract_id:contract?.id||null,booking_number:d.brBookingNo||null,shipping_line:d.brLine||null,status,payload,updated_at:d.savedAt},{onConflict:'order_number'});
-     if(error)throw error;
-   }catch(error){notify('Salvo neste navegador; banco: '+error.message);button.disabled=false;return false}}
-   refreshBookingRequestOrders();notify('Proposta e situação da Order '+order+' salvas.');return true;
- }
- window.aesOpenConfirmedBookingFromList=async function(button){
-   const row=button.closest('tr'),order=row?.dataset.orderNumber;if(!order)return;
-   const proposalId=row.querySelector('.br-inline-proposal')?.value;
-   if(!proposalId){notify('Selecione uma proposta para esta Order.');row.querySelector('.br-inline-proposal')?.focus();return}
-   if(!await aesSaveBookingFromList(button)||isCancelledExportOrder(order))return;
-   for(const id of ['brBookingNo','brDestinationFreeTime','brCarrierLegalName','brCarrierTaxId','brCarrierCountry','brCarrierEmail','brCarrierPhone','brCarrierAddress','brLine','brVessel','brVoyage','brConfirmDate','brEmptyRelease','brReceiving','brCyCutoff','brSiCutoff','brVgmCutoff','brDraftDeadline','brDocsCutoff','brETD','brETA','brTransshipment','brConfirmedFreeTime','brNotes']){const field=document.getElementById(id);if(field)field.value=''}
-   openBookingRequest(order);
-   const older=loadAll()[order]?.brConfirmedFreeTime||'';if(older&&!document.getElementById('brConfirmedFreeTime').value){const match=String(older).match(/\d+(?:[.,]\d+)?/);if(match)document.getElementById('brConfirmedFreeTime').value=match[0].replace(',','.')}
-   document.getElementById('bookingRequestWorkspace').style.display='none';
-   document.getElementById('bookingRequestOrdersTable').closest('.card').style.display='block';
-   document.getElementById('brStatus').value='Booking Confirmed';
-   document.getElementById('brBookingModal').hidden=false;
-   document.getElementById('brBookingNo').focus();
- }
+ };
+ document.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&bookingEditor)aesCloseConfirmedBooking();
+ });
 
  window.filterBookingRequestOrders=function(){
    const query=id=>(document.getElementById(id)?.value||'').trim().toLowerCase();
@@ -9054,7 +9142,7 @@ function bookingFreightCatalogKey(road){
  window.renderQuotes=function(){const tb=document.querySelector('#brQuotesTable tbody');if(!tb||!current)return;const d=loadAll()[current]||{},norm=v=>clean(v).toLowerCase(),pol=norm(d.brPOL||document.getElementById('brPOL')?.value),pod=norm(d.brPOD||document.getElementById('brPOD')?.value);const q=(d.quotes||[]).map((x,n)=>({x,n})).filter(({x})=>x.status==='Accepted'&&norm(x.pol)===pol&&norm(x.pod)===pod);tb.innerHTML=q.length?q.map(({x,n})=>{const c=calcQuote(x,current);return `<tr style="background:#ecfdf5"><td><b>${esc(x.proposalNo||'—')}</b></td><td>${x.proposalName?`<button class="btn" type="button" onclick="openFreightProposal(${n})">📎 ${esc(x.proposalName)}</button>`:'—'}</td><td>${esc(x.company||'—')}</td><td>${esc(x.line||'—')}</td><td>${esc(x.pol||'—')}</td><td>${esc(x.pod||'—')}</td><td>${esc(x.currency||'USD')}</td><td>${esc(x.ocean||'—')}</td><td>${esc(x.thc||'—')}</td><td>${esc(x.seal||'—')}</td><td>${esc(x.otherCntr||'—')}</td><td>${esc(x.blFee||'—')}</td><td>${esc(x.docFee||'—')}</td><td>${esc(x.otherBL||'—')}</td><td><b>${esc(x.currency||'USD')} ${c.totalCntr.toFixed(2)}</b><div class="sub">${c.n} container(s)</div></td><td><b>${esc(x.currency||'USD')} ${c.totalBL.toFixed(2)}</b></td><td><b>${esc(x.currency||'USD')} ${c.grand.toFixed(2)}</b></td><td>${esc(x.freeTime||'—')}</td><td>${esc(x.transit||'—')}</td><td>${esc(x.validity||'—')}</td><td><span class="badge ok">Accepted</span></td><td><button class="btn primary" onclick="applyFreightQuote(${n})">Usar</button></td></tr>`}).join(''):'<tr><td colspan="22" class="sub">Nenhuma cotação Accepted encontrada para esta rota.</td></tr>';renderCheapestComparison()}
  window.updateFreightQuote=function(n,k,v){const all=loadAll(),d=all[current]||{};d.quotes=d.quotes||[];if(!d.quotes[n])return;d.quotes[n][k]=v;all[current]=d;saveAll(all);renderQuotes()}
  window.attachFreightProposal=function(n,input){const f=input.files?.[0];if(!f)return;if(f.size>3000000){alert('Para este protótipo, anexe arquivos de até 3 MB.');input.value='';return}const reader=new FileReader();reader.onload=()=>{const all=loadAll(),d=all[current]||{};if(!d.quotes?.[n])return;d.quotes[n].proposalName=f.name;d.quotes[n].proposalData=reader.result;all[current]=d;try{saveAll(all);renderQuotes()}catch(e){d.quotes[n].proposalData='';all[current]=d;saveAll(all);alert('Arquivo grande demais para o armazenamento local do navegador. O nome foi salvo, mas o conteúdo não.');renderQuotes()}};reader.readAsDataURL(f)}
- window.openFreightProposal=function(n,order){const o=order||current,q=loadAll()[o]?.quotes?.[n];if(!q)return;if(q.proposalData){const w=window.open();if(w)w.location.href=q.proposalData}else alert('O arquivo não está armazenado neste navegador.')}
+ window.openFreightProposal=function(n,order){const o=order||current,q=loadAll()[o]?.quotes?.[n];if(!q)return;const road=contractRows().find(row=>row.order===o)?.road;const attachment=q.proposalData||centralProposals(road).find(quote=>String(quote.id)===String(q.centralQuoteId))?.proposalData;if(attachment){const w=window.open();if(w)w.location.href=attachment}else alert('O arquivo não está armazenado neste navegador.')}
  window.deleteFreightQuote=function(n){const all=loadAll(),d=all[current]||{};d.quotes=(d.quotes||[]).filter((_,i)=>i!==n);all[current]=d;saveAll(all);renderQuotes()}
  window.applyFreightQuote=function(n){const all=loadAll(),d=all[current]||{},q=d.quotes?.[n];if(!q)return;d.quotes.forEach((x,i)=>{if(i===n)x.status='Accepted';else if(x.status==='Accepted')x.status='Received'});d.brLine=q.line||d.brLine||'';d.brConfirmedFreeTime=q.freeTime||d.brConfirmedFreeTime||'';d.status='Booking Requested';all[current]=d;saveAll(all);document.getElementById('brLine').value=d.brLine;document.getElementById('brConfirmedFreeTime').value=d.brConfirmedFreeTime;document.getElementById('brStatus').value='Booking Requested';renderQuotes();renderAcceptedQuotes();if(typeof notify==='function')notify('Cotação selecionada e marcada como Accepted.')}
  window.renderCheapestComparison=function(){const box=document.getElementById('brCheapestComparison');if(!box||!current)return;const d=loadAll()[current]||{},norm=v=>clean(v).toLowerCase(),pol=norm(d.brPOL||document.getElementById('brPOL')?.value),pod=norm(d.brPOD||document.getElementById('brPOD')?.value),qs=(d.quotes||[]).map((q,i)=>({q,i,c:calcQuote(q,current)})).filter(x=>x.q.status==='Accepted'&&norm(x.q.pol)===pol&&norm(x.q.pod)===pod&&x.c.grand>0);if(!qs.length){box.innerHTML='<div class="sub">Nenhuma cotação Accepted com custos comparáveis para esta rota.</div>';return}const currencies=[...new Set(qs.map(x=>x.q.currency||'USD'))];if(currencies.length>1){box.innerHTML='<div class="card" style="box-shadow:none"><b>Comparação do menor frete</b><div class="sub" style="margin-top:5px">Existem moedas diferentes. O sistema não compara valores de moedas distintas sem taxa de câmbio. Compare por moeda.</div>'+currencies.map(cur=>{const a=qs.filter(x=>(x.q.currency||'USD')===cur).sort((a,b)=>a.c.grand-b.c.grand)[0];return `<div style="margin-top:8px"><span class="badge ok">Menor ${cur}</span> <b>${esc(a.q.company||'Cotação')} · ${esc(a.q.proposalNo||'sem nº')}</b> — ${cur} ${a.c.grand.toFixed(2)}</div>`}).join('')+'</div>';return}qs.sort((a,b)=>a.c.grand-b.c.grand);const a=qs[0],second=qs[1];box.innerHTML=`<div class="card" style="box-shadow:none;border:2px solid #22c55e;background:#f0fdf4"><div class="pagehead"><div><h3 style="margin:0">Comparação — Menor Frete Total</h3><div class="sub">Cálculo: (Ocean Freight + THC + Seal + Other / Container) × ${a.c.n} containers + (BL Fee + Doc Fee + Other / BL).</div></div><span class="badge ok">Mais barato</span></div><div><b>${esc(a.q.company||'Cotação')} · Proposal ${esc(a.q.proposalNo||'—')}</b> — ${esc(a.q.currency||'USD')} <b>${a.c.grand.toFixed(2)}</b>${second?` <span class="sub">· diferença para a 2ª: ${esc(a.q.currency||'USD')} ${(second.c.grand-a.c.grand).toFixed(2)}</span>`:''}</div></div>`}
@@ -12034,6 +12122,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    window.filterBrokerOrders?.();
  }
  function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();refreshBrokerBookings();window.aesRefreshBookingAlerts?.()}
+ window.addEventListener('aes-booking-document-saved',renderAll);
  async function refresh(){
    const client=window.aesSharedClient,request=++busy;if(!client||$('aesAuthGate')?.style.display!=='none')return;
    const [c,n]=await Promise.all([
@@ -14669,19 +14758,6 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
  window.aesBookingMarkConfirmed=function(){
    if(!$('brBookingNo').value.trim()){window.notify?.('Informe o Booking Number recebido do armador.');$('brBookingNo').focus();return}
    $('brStatus').value='Booking Confirmed';window.saveBookingRequest?.();
- };
-})();
-</script>
-<script>
-(function(){
- const modal=()=>document.getElementById('brBookingModal');
- const original=window.aesOpenConfirmedBookingFromList;
- window.aesOpenConfirmedBookingFromList=async function(button){const order=button.closest('tr')?.dataset.orderNumber||'';await original(button);if(!modal().hidden){document.getElementById('brBookingModalOrder').textContent=order;window.aesBookingCarrierChanged?.(true)}};
- window.aesCloseConfirmedBooking=function(){modal().hidden=true;window.closeBookingRequestWorkspace?.()};
- window.aesBookingSaveConfirmedFromList=function(){
-   if(!document.getElementById('brBookingNo').value.trim()){window.notify?.('Informe o Booking Number recebido do armador.');document.getElementById('brBookingNo').focus();return}
-   document.getElementById('brStatus').value='Booking Confirmed';window.saveBookingRequest?.();
-   modal().hidden=true;window.closeBookingRequestWorkspace?.();
  };
 })();
 </script>
