@@ -842,8 +842,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div class="card">
         <h3>Logística e Condição Comercial</h3>
         <div class="grid4">
-          <div><label for="contractPortOrigin">Port of Loading</label><input id="contractPortOrigin" list="aesPortNames" autocomplete="off"><datalist id="aesPortNames"></datalist></div>
-          <div class="contract-port-field"><label for="contractPortDestiny">Port of Discharge</label><input id="contractPortDestiny" list="aesPortNames" autocomplete="off"><button class="btn" type="button" onclick="aesAddPort()" aria-label="Cadastrar porto">+ Porto</button></div>
+          <div data-contract-port><label for="contractPortOrigin">Port of Loading</label><input id="contractPortOrigin" list="aesPortNames" autocomplete="off"><datalist id="aesPortNames"></datalist></div>
+          <div data-contract-port class="contract-port-field"><label for="contractPortDestiny">Port of Discharge</label><input id="contractPortDestiny" list="aesPortNames" autocomplete="off"><button class="btn" type="button" onclick="aesAddPort()" aria-label="Cadastrar porto">+ Porto</button></div>
+          <div data-contract-road hidden><label for="contractRoadLoading">Place of Loading</label><input id="contractRoadLoading" data-contract-road-place></div>
+          <div data-contract-road hidden><label for="contractRoadUnloading">Place of Unloading</label><input id="contractRoadUnloading" data-contract-road-place></div>
           <div>
             <label>Bank Data</label>
             <div class="lookup">
@@ -5137,7 +5139,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       if(!node.closest('template')) node.remove();
     });
     ['contractOrderNumber','cImporter','cExporter','cConsignee','contractPacking',
-      'contractPortOrigin','contractPortDestiny','origin','destination'].forEach(id=>{
+      'contractPortOrigin','contractPortDestiny','contractRoadLoading','contractRoadUnloading','origin','destination'].forEach(id=>{
       const input=document.getElementById(id); if(input) input.value='';
     });
     const count=document.getElementById('contractCount');if(count)count.textContent='0';
@@ -8088,10 +8090,24 @@ function resolveContractTransportation(details={}){
   return 'Ocean Freight';
 }
 
+function contractRouteFromForm(){
+ const road=fieldVal('contractTransportation')==='Road';
+ return {
+  originLabel:road?'Place of Loading':'Port of Loading',
+  destinationLabel:road?'Place of Unloading':'Port of Discharge',
+  origin:fieldVal(road?'contractRoadLoading':'contractPortOrigin').trim(),
+  destination:fieldVal(road?'contractRoadUnloading':'contractPortDestiny').trim()
+ };
+}
+function syncContractRouteFields(){
+ const road=fieldVal('contractTransportation')==='Road';
+ document.querySelectorAll('#contractFormView [data-contract-port]').forEach(field=>{field.hidden=road;});
+ document.querySelectorAll('#contractFormView [data-contract-road]').forEach(field=>{field.hidden=!road;});
+}
 function contractSnapshotFields(){
  const form=document.getElementById('contractFormView');
  return [...(form?.querySelectorAll('input,select,textarea')||[])].filter(el=>
-  el.id!=='contractIssueDate' && el.type!=='file' && !el.hasAttribute('data-contract-freight') && !el.closest('#contractListView'));
+  el.id!=='contractIssueDate' && el.type!=='file' && !el.hasAttribute('data-contract-freight') && !el.hasAttribute('data-contract-road-place') && !el.closest('#contractListView'));
 }
 function contractIncotermFieldIndex(){
  return contractSnapshotFields().findIndex(el=>el.id==='contractIncoterm');
@@ -8136,6 +8152,7 @@ function proformaRequiredDocuments(){
  return '<h2>Required Documents</h2><table class="required-docs"><thead><tr><th>Document</th><th>Originals</th><th>Copies</th><th>Requirements / Notes</th></tr></thead><tbody>'+body+'</tbody></table>';
 }
 function generateContractDocument(printNow){
+  const route=contractRouteFromForm();
   if(!aesExporterLogo())notify('Exporter sem logo salva. Abra Usuário, edite o Exporter, anexe a logo e salve o cadastro.');
   calculateContractValues();
   const exporter=lookupUserDetails(fieldVal('cExporter')||fieldVal('contractExporterSearch'),fieldVal('contractExporterId'));
@@ -8164,8 +8181,8 @@ function generateContractDocument(printNow){
   <table class="commercial-aligned"><tbody>
 <tr><td class="condition-label">Incoterm</td><td colspan="3">${escContract(fieldVal('contractIncoterm')||'—')}</td></tr>
 <tr><td class="condition-label">Shipping Forecast</td><td>${escContract(aesShippingMonth(fieldVal('shippingForecastStart')))} to ${escContract(aesShippingMonth(fieldVal('shippingForecastEnd')))}</td><td class="condition-label">Packing</td><td>${escContract(fieldVal('contractPacking'))}</td></tr>
-<tr><td class="condition-label">Payment - Advance</td><td>${fieldVal('contractAdvanceRequired')==='yes'?escContract(fieldVal('contractAdvancePercent'))+'%':'No Advance Payment'}</td><td class="condition-label">Port of Loading</td><td>${escContract(fieldVal('contractPortOrigin'))}</td></tr>
-<tr><td class="condition-label">Payment Description / Terms</td><td>${escContract(fieldVal('contractPaymentDescription'))}</td><td class="condition-label">Port of Discharge</td><td>${escContract(fieldVal('contractPortDestiny'))}</td></tr>
+<tr><td class="condition-label">Payment - Advance</td><td>${fieldVal('contractAdvanceRequired')==='yes'?escContract(fieldVal('contractAdvancePercent'))+'%':'No Advance Payment'}</td><td class="condition-label">${route.originLabel}</td><td>${escContract(route.origin)}</td></tr>
+<tr><td class="condition-label">Payment Description / Terms</td><td>${escContract(fieldVal('contractPaymentDescription'))}</td><td class="condition-label">${route.destinationLabel}</td><td>${escContract(route.destination)}</td></tr>
 <tr><td class="condition-label">NCM / HS Code</td><td>${escContract(fieldVal('contractHsCode'))}</td><td class="condition-label">Qty Container</td><td><div style="display:flex;gap:12px;align-items:baseline"><span>${escContract(fieldVal('contractQtyContainer'))}</span><span><b style="color:#4b5563">Container Type:</b> ${escContract(fieldVal('contractContainerType'))}</span></div></td></tr>
   </tbody></table>
   <div class="commercial-specs" style="margin-top:14px"><div class="commercial-label">Specifications</div>${compactPdfSpecifications(fieldVal('contractSpecifications'))}</div>
@@ -8190,6 +8207,7 @@ function generateContractDocument(printNow){
 
 
 function generateModernProforma(printNow){
+  const route=contractRouteFromForm();
   if(!aesExporterLogo())notify('Exporter sem logo salva. Abra Usuário, edite o Exporter, anexe a logo e salve o cadastro.');
   calculateContractValues();
   const exporter=lookupUserDetails(fieldVal('cExporter')||fieldVal('contractExporterSearch'),fieldVal('contractExporterId'));
@@ -8246,12 +8264,12 @@ function generateModernProforma(printNow){
   <div class="info">
     <div>
       <div class="kv"><b>Incoterm</b><span>${escContract(fieldVal('contractIncoterm')||'—')}</span></div>
-      <div class="kv"><b>Port of Loading</b><span>${escContract(fieldVal('contractPortOrigin'))}</span></div>
+      <div class="kv"><b>${route.originLabel}</b><span>${escContract(route.origin)}</span></div>
       <div class="kv"><b>Packing</b><span>${escContract(fieldVal('contractPacking'))}</span></div>
     </div>
     <div>
       <div class="kv"><b>Shipping Forecast</b><span>${escContract(aesShippingMonth(fieldVal('shippingForecastStart')))} — ${escContract(aesShippingMonth(fieldVal('shippingForecastEnd')))}</span></div>
-      <div class="kv"><b>Port of Discharge</b><span>${escContract(fieldVal('contractPortDestiny'))}</span></div>
+      <div class="kv"><b>${route.destinationLabel}</b><span>${escContract(route.destination)}</span></div>
       <div class="kv"><b>Container Type</b><span>${escContract(fieldVal('contractContainerType'))}</span></div>
     </div>
   </div>
@@ -10030,7 +10048,9 @@ const originals=new WeakMap(),attributes=new WeakMap();let current='en',changing
 const escapeRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const patterns=entries.map(([pt,en])=>[new RegExp('(?<![\\p{L}])'+escapeRx(pt)+'(?![\\p{L}])','giu'),en]);
 function translate(value){let out=value;for(const [re,en] of patterns)out=out.replace(re,en);return out;}
-const englishPortuguese=`Add Road Freight Quote|Adicionar Proposta Rodoviária
+const englishPortuguese=`Place of Loading|Local de carregamento
+Place of Unloading|Local de descarga
+Add Road Freight Quote|Adicionar Proposta Rodoviária
 Edit Road Freight Quote|Editar Proposta Rodoviária
 Road Freight Quote|Proposta Rodoviária
 Road Freight Quotes|Propostas rodoviárias
@@ -10751,6 +10771,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     data.contractFreightPerContainer=val('contractFreightPerContainer');
     data.contractFobValue=val('contractFobValue');
     data.contractIssueDate=val('contractIssueDate');
+    data.contractRoadLoading=val('contractRoadLoading');
+    data.contractRoadUnloading=val('contractRoadUnloading');
     data._docs=collectContractDocuments();
     if(window.selectedBankData)data._selectedBankData=window.selectedBankData;
     if(window.selectedSIBankData)data._selectedSIBankData=window.selectedSIBankData;
@@ -10779,8 +10801,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     $('contractProduct').value=c.product||'';
     $('contractQuantityTon').value=c.quantity_mt??'';
     $('contractUnitPrice').value=c.unit_price??'';
-    $('contractPortOrigin').value=c.port_of_loading||'';
-    $('contractPortDestiny').value=c.port_of_discharge||'';
+    const details=c.details||{};
+    const road=$('contractTransportation').value==='Road';
+    $('contractPortOrigin').value=road?(details.contractPortOrigin||''):(c.port_of_loading||details.contractPortOrigin||'');
+    $('contractPortDestiny').value=road?(details.contractPortDestiny||''):(c.port_of_discharge||details.contractPortDestiny||'');
+    $('contractRoadLoading').value=details.contractRoadLoading??(road?(c.port_of_loading||details.contractPortOrigin||''):'');
+    $('contractRoadUnloading').value=details.contractRoadUnloading??(road?(c.port_of_discharge||details.contractPortDestiny||''):'');
+    syncContractRouteFields();
   }
   function copyContract(c){
     window.showContractForm();
@@ -10960,7 +10987,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     try{
       syncConsignee();
       if([...contracts.values()].some(c=>c.order_number===order && c.id!==editingId))throw new Error('Já existe um contrato com esta Order Number.');
-      const record={order_number:order,contract_number:old?.contract_number||null,importer_id:companyId('contractImporterId'),exporter_id:companyId('contractExporterId'),product:val('contractProduct')||null,quantity_mt:val('contractQuantityTon')?Number(val('contractQuantityTon')):null,unit_price:val('contractUnitPrice')?Number(val('contractUnitPrice')):null,currency:'USD',port_of_loading:val('contractPortOrigin')||null,port_of_discharge:val('contractPortDestiny')||null,status:old?.status||'draft',details:snapshot()};
+      const route=contractRouteFromForm();
+      const record={order_number:order,contract_number:old?.contract_number||null,importer_id:companyId('contractImporterId'),exporter_id:companyId('contractExporterId'),product:val('contractProduct')||null,quantity_mt:val('contractQuantityTon')?Number(val('contractQuantityTon')):null,unit_price:val('contractUnitPrice')?Number(val('contractUnitPrice')):null,currency:'USD',port_of_loading:route.origin||null,port_of_discharge:route.destination||null,status:old?.status||'draft',details:snapshot()};
       let response;
       if(old){
         const {data:latest,error}=await client.from('contracts').select('details').eq('id',old.id).single();
@@ -10981,7 +11009,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   document.addEventListener('DOMContentLoaded',()=>{
     const original=window.showContractForm;
-    window.showContractForm=function(order){original(order);closeCompanyMenus();const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=el.id==='contractTransportation'?'Ocean Freight':''}$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncConsignee();window.calculateContractValues?.()};
+    window.showContractForm=function(order){original(order);closeCompanyMenus();const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=el.id==='contractTransportation'?'Ocean Freight':''}$('contractRoadLoading').value='';$('contractRoadUnloading').value='';$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncContractRouteFields();syncConsignee();window.calculateContractValues?.()};
+    $('contractTransportation').addEventListener('change',syncContractRouteFields);
     for(const [id,searchId,hiddenId] of companyFields){const input=$(searchId),menu=$(searchId+'Results');input.addEventListener('input',()=>{$(id).value='';$(hiddenId).value='';if(id==='contractImporterId')syncConsignee();showCompanySuggestions(id,searchId,hiddenId)});input.addEventListener('focus',()=>showCompanySuggestions(id,searchId,hiddenId,true));input.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')];const current=options.indexOf(document.activeElement);if(event.key==='Escape'){closeCompanyMenus();input.blur()}else if(event.key==='ArrowDown' && !menu.hidden){event.preventDefault();options[0]?.focus()}else if(event.key==='Enter' && !menu.hidden && options.length){event.preventDefault();options[0].click()}});menu.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')],i=options.indexOf(document.activeElement);if(event.key==='ArrowDown'){event.preventDefault();options[(i+1)%options.length]?.focus()}else if(event.key==='ArrowUp'){event.preventDefault();if(i===0)input.focus();else options[i-1]?.focus()}else if(event.key==='Escape'){event.preventDefault();closeCompanyMenus();input.focus()}})}
     document.addEventListener('click',event=>{if(!event.target.closest('.company-combobox'))closeCompanyMenus()});
     $('consigneeSameAsImporter').addEventListener('change',syncConsignee);
@@ -15855,6 +15884,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   #contractFormView #c1 .lookup{grid-template-columns:minmax(0,1fr) 29px;gap:3px;align-items:start}
   #contractFormView #c1 .contract-port-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 3px}
   #contractFormView #c1 .contract-port-field label{grid-column:1/-1}
+  #contractFormView [data-contract-port][hidden],#contractFormView [data-contract-road][hidden]{display:none!important}
   #contractFormView #c1 .tablewrap{border-color:var(--contract-grid-line);border-radius:3px}
   #contractFormView #c1 :is(.contract-products-table,.contract-documents-table){
     width:100%!important;
