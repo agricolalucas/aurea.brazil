@@ -4553,6 +4553,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label>Número do Container</label><input id="containerNumberInput" placeholder="Ex.: MSCU1234567"></div>
       <div><label>Seal Number</label><input id="containerSealInput" placeholder="Lacre / Seal"></div>
       <div><label for="containerTareInput">Tara do contêiner (kg)</label><input id="containerTareInput" type="number" min="0.001" step="0.001"></div>
+      <div><label for="containerNetWeightInput">Peso líquido (kg)</label><input id="containerNetWeightInput" type="number" min="0.001" step="0.001"></div>
+      <div><label for="containerGrossWeightInput">Peso bruto (kg)</label><input id="containerGrossWeightInput" type="number" min="0.001" step="0.001"></div>
+      <div><label for="containerBagCountInput">Quantidade de sacos</label><input id="containerBagCountInput" type="number" min="1" step="1"></div>
       <div>
         <label>Shipping Line</label>
         <select id="containerShippingLineInput">
@@ -4609,6 +4612,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <th>Shipping Line</th>
             <th>Seal Number</th>
             <th>Tara (kg)</th>
+            <th>Peso líquido (kg)</th>
+            <th>Peso bruto (kg)</th>
+            <th>Sacos</th>
             <th>Retirada</th>
             <th>Free Time</th>
             <th>Free Time Utilizado</th>
@@ -6337,7 +6343,7 @@ function openContainerModal(order,booking,total){
   window.currentContainerTotal=total;
   document.getElementById('containerOrderTitle').textContent=order;
   document.getElementById('containerBookingTitle').textContent=booking;
-  ['containerNumberInput','containerSealInput','containerTareInput','containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
+  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
   document.getElementById('containerTerminalDeliveryDate').max=todayISO();
@@ -6395,6 +6401,25 @@ function calcContainerDetention(record){
   return {used,remaining,days:0,amount:0,status:'Using Free Time',className:'badge good'};
 }
 
+const containerCargoFields=[
+  {key:'netWeightKg',id:'containerNetWeightInput',label:'Peso líquido (kg)',step:'0.001'},
+  {key:'grossWeightKg',id:'containerGrossWeightInput',label:'Peso bruto (kg)',step:'0.001'},
+  {key:'bagCount',id:'containerBagCountInput',label:'Quantidade de sacos',step:'1'}
+];
+
+function readContainerCargo(inputs){
+  const cargo={};
+  for(const {key,input} of inputs){
+    if(!input.reportValidity())return null;
+    cargo[key]=input.value===''?null:input.valueAsNumber;
+  }
+  if(cargo.netWeightKg!==null&&cargo.grossWeightKg!==null&&cargo.grossWeightKg<cargo.netWeightKg){
+    notify('O peso bruto deve ser igual ou maior que o peso líquido.');
+    return null;
+  }
+  return cargo;
+}
+
 function renderContainerRecords(order){
   const tbody=document.querySelector('#containerRecordsTable tbody');
   if(!tbody) return;
@@ -6408,6 +6433,9 @@ function renderContainerRecords(order){
       '<td>'+escHtml(r.shippingLine||'—')+'</td>'+
       '<td>'+(r.seal?escHtml(r.seal):'—')+'</td>'+
       '<td class="oc-container-tare"></td>'+
+      '<td class="oc-container-net"></td>'+
+      '<td class="oc-container-gross"></td>'+
+      '<td class="oc-container-bags"></td>'+
       '<td>'+formatDateBR(r.pickupDate)+'</td>'+
       '<td>'+(r.freeTime||0)+' days</td>'+
       '<td><b>'+((det.used===null)?'—':det.used+' days')+'</b></td>'+
@@ -6443,28 +6471,53 @@ function renderContainerRecords(order){
     saveTare.setAttribute('aria-label','Salvar tara de '+r.number);
     saveTare.onclick=()=>saveContainerDetail(order,r.number,tare,saveTare,'tareKg',tare.value===''?null:tare.valueAsNumber,'Tara do contêiner');
     tr.querySelector('.oc-container-tare').append(tare,saveTare);
+    const cargoCells=['.oc-container-net','.oc-container-gross','.oc-container-bags'];
+    const cargoInputs=containerCargoFields.map(({key,label,step},index)=>{
+      const input=document.createElement('input');
+      input.type='number';
+      input.min=step;
+      input.step=step;
+      input.value=r[key]??'';
+      input.setAttribute('aria-label',label+' de '+r.number);
+      tr.querySelector(cargoCells[index]).append(input);
+      return {key,input};
+    });
+    const saveCargo=document.createElement('button');
+    saveCargo.type='button';
+    saveCargo.className='btn';
+    saveCargo.textContent='Salvar';
+    saveCargo.setAttribute('aria-label','Salvar pesos e sacos de '+r.number);
+    saveCargo.onclick=()=>{
+      const cargo=readContainerCargo(cargoInputs);
+      if(cargo)saveContainerDetails(order,r.number,saveCargo,cargo,'Pesos e sacos');
+    };
+    tr.querySelector('.oc-container-bags').append(saveCargo);
     tbody.appendChild(tr);
   });
   updateOrderDetentionRisk(order);
 }
 
-async function saveContainerDetail(order,number,input,button,key,value,label){
-  const client=window.aesSharedClient;
+function saveContainerDetail(order,number,input,button,key,value,label){
   if(!input.reportValidity())return;
+  return saveContainerDetails(order,number,button,{[key]:value},label);
+}
+
+async function saveContainerDetails(order,number,button,changes,label){
+  const client=window.aesSharedClient;
   if(!client){notify('Conexão Supabase indisponível.');return;}
   button.disabled=true;
   try{
     const table='aes_export_containers';
     const {data:record,error:readError}=await client.from(table).select('payload').eq('order_number',order).eq('number',number).single();
     if(readError)throw readError;
-    const payload={...record.payload,[key]:value};
+    const payload={...record.payload,...changes};
     const {data:saved,error:saveError}=await client.from(table).update({payload}).eq('order_number',order).eq('number',number).eq('payload',JSON.stringify(record.payload)).select('number').maybeSingle();
     if(saveError||!saved)throw saveError||Error('Atualize o cadastro do contêiner e tente novamente.');
     const local=window.orderContainerRecords[order]?.find(record=>record.number===number);
     if(local)Object.assign(local,payload);
     if(window.currentContainerOrder===order)renderContainerRecords(order);
     filterOrderContainers();
-    notify(label+(value?' — valor salvo.':' — valor removido.'));
+    notify(label+(Object.values(changes).some(Boolean)?' — salvo.':' — removido.'));
   }catch(error){
     notify(label+' — erro ao salvar: '+error.message);
     button.disabled=false;
@@ -6508,6 +6561,8 @@ async function saveContainerRecord(){
   const tare=document.getElementById('containerTareInput');
   if(!tare.reportValidity())return;
   const tareKg=tare.value===''?null:tare.valueAsNumber;
+  const cargo=readContainerCargo(containerCargoFields.map(({key,id})=>({key,input:document.getElementById(id)})));
+  if(!cargo)return;
   const shippingLine=getVal('containerShippingLineInput');
   const pickupDate=getVal('containerPickupDateInput');
   const returnDate=getVal('containerReturnDateInput');
@@ -6528,7 +6583,7 @@ async function saveContainerRecord(){
   }
 
   const savedContainer={
-    number,seal,tareKg,shippingLine,pickupDate,freeTime,detentionLimit,returnDate,
+    number,seal,tareKg,...cargo,shippingLine,pickupDate,freeTime,detentionLimit,returnDate,
     tariffRate,tariffCurrency,terminalDeliveryDate:delivery.value
   };
   const client=window.aesSharedClient;if(!client){notify('Conexão Supabase indisponível.');return;}
@@ -6541,7 +6596,7 @@ async function saveContainerRecord(){
   renderContainerRecords(order);
   filterOrderContainers();
 
-  ['containerNumberInput','containerSealInput','containerTareInput','containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
+  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
   notify('Container adicionado ao '+order+' com controle de free time e detention.');
@@ -8498,16 +8553,38 @@ NOTE: EXPORTER'S INSURANCE POLICY RESTRICTION FOR LOADING CONTAINERS ON VESSEL D
 }
 
 
-function generateModernPackingDraft(){
+async function loadBrokerRegisteredContainers(order){
+ const client=window.aesSharedClient;
+ if(!client)return window.orderContainerRecords?.[order]||[];
+ const {data,error}=await client.from('aes_export_containers').select('number,payload').eq('order_number',order).order('number');
+ if(error)throw Error('Não foi possível consultar os contêineres da ordem.');
+ return (data||[]).map(row=>({...row.payload,number:row.number}));
+}
+
+async function generateModernPackingDraft(){
   const d=brokerOrderData(), exp=d.exporter||{}, imp=d.importer||{}, esc=escContract;
   const party=p=>[p.company,p.address,p.country,p.tax?'Tax ID: '+p.tax:'',p.email,p.phone,p.contact?'Contact: '+p.contact:''].filter(Boolean).map(esc).join('<br>');
   const logo=aesExporterLogo(exp.company);
-  const trucks=d.trucks||[], containers=d.containers||[];
-  const rows=containers.length?containers.map((c,i)=>{
-    const t=trucks[i]||{};
-    return `<tr><td>${i+1}</td><td>${esc(c.container||c.number||'')}</td><td>${esc(c.seal||c.carrierSeal||'')}</td><td>${esc(d.product)}</td><td>${esc(t.bags||c.items||'')}</td><td>${esc(d.packing||'BAGS')}</td><td>${esc(t.netWeight||t.totalKg||c.netWeight||'')}</td><td>${esc(c.grossWeight||t.grossWeight||'')}</td><td>${esc(c.cbm||'')}</td></tr>`;
-  }).join(''):`<tr><td>1</td><td></td><td></td><td>${esc(d.product)}</td><td>${esc(d.totalBags||'')}</td><td>${esc(d.packing)}</td><td>${esc(d.totalKg||'')}</td><td></td><td></td></tr>`;
   const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Packing List.');return;}
+  w.document.body.textContent='Carregando Packing List…';
+  try{
+  const registered=await loadBrokerRegisteredContainers(d.order);
+  if(w.closed)return;
+  const trucks=d.trucks||[], containers=registered.length?registered:(d.containers||[]);
+  const registeredTotal=key=>registered.length&&registered.every(container=>Number(container[key])>0)
+    ? registered.reduce((sum,container)=>sum+Number(container[key]),0)
+    : null;
+  const formatTotal=amount=>amount.toLocaleString('en-US',{maximumFractionDigits:3});
+  const totalBags=registeredTotal('bagCount')??(d.totalBags||null);
+  const netKg=registeredTotal('netWeightKg')??(d.totalKg||null);
+  const grossKg=registeredTotal('grossWeightKg');
+  const rows=containers.length?containers.map((c,i)=>{
+    const t=registered.length?{}:(trucks[i]||{});
+    const bags=c.bagCount??(t.bags||c.items||'—');
+    const net=c.netWeightKg??(t.netWeight||t.totalKg||c.netWeight||'—');
+    const gross=c.grossWeightKg??(c.grossWeight||t.grossWeight||'—');
+    return `<tr><td>${i+1}</td><td>${esc(c.container||c.number||'')}</td><td>${esc(c.seal||c.carrierSeal||'')}</td><td>${esc(d.product)}</td><td>${esc(bags)}</td><td>${esc(d.packing||'BAGS')}</td><td>${esc(net)}</td><td>${esc(gross)}</td><td>${esc(c.cbm||'')}</td></tr>`;
+  }).join(''):`<tr><td>1</td><td></td><td></td><td>${esc(d.product)}</td><td>${esc(d.totalBags||'')}</td><td>${esc(d.packing)}</td><td>${esc(d.totalKg||'')}</td><td></td><td></td></tr>`;
   aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Packing List ${esc(d.order)}</title><style>
   @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:28px;font-size:9.5px;line-height:1.4}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #172033;padding-bottom:14px}.logo{max-width:115px;max-height:62px;object-fit:contain}.brand{font-size:16px;font-weight:800}.title{text-align:right}.title h1{font-size:23px;margin:0;letter-spacing:1.4px}.draft{display:inline-block;margin-top:5px;padding:3px 9px;border:1px solid #172033;font-weight:700;letter-spacing:1px}.ref{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px}.box{border:1px solid #d1d5db;padding:8px;min-height:48px}.lbl{font-size:7.5px;text-transform:uppercase;letter-spacing:.45px;color:#6b7280;font-weight:700;margin-bottom:4px}.parties{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}.party{border:1px solid #d1d5db;padding:10px;min-height:105px}.section{margin-top:12px;background:#172033;color:#fff;padding:6px 8px;text-transform:uppercase;font-weight:700;letter-spacing:.6px}.ship{display:grid;grid-template-columns:repeat(4,1fr)}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #d1d5db;padding:6px;text-align:left}th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.summary{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}.sum{border:1px solid #d1d5db;padding:9px}.sum b{font-size:12px}.remarks{border:1px solid #d1d5db;padding:10px;min-height:70px}.signature{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:45px}.line{border-top:1px solid #172033;padding-top:5px}.footer{margin-top:25px;border-top:1px solid #d1d5db;padding-top:8px;font-size:8px;color:#6b7280;display:flex;justify-content:space-between}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:#fff;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
   <div class="top"><div>${logo?`<img class="logo" src="${logo}">`:`<div class="brand">${esc(exp.company||'EXPORTER')}</div>`}</div><div class="title"><h1>PACKING LIST</h1><div>International Export Shipment</div><div class="draft">DRAFT</div></div></div>
@@ -8517,12 +8594,15 @@ function generateModernPackingDraft(){
   <div class="ship"><div class="box"><div class="lbl">Port of Loading</div>${esc(d.origin)}</div><div class="box"><div class="lbl">Port of Discharge</div>${esc(d.destiny)}</div><div class="box"><div class="lbl">Container Type</div>${esc(d.containerType)}</div><div class="box"><div class="lbl">No. of Containers</div>${esc(d.containerQty)}</div></div>
   <div class="section">Packing Details</div>
   <table><thead><tr><th>#</th><th>Container No.</th><th>Seal No.</th><th>Description of Goods</th><th>No. Packages</th><th>Package Type</th><th>Net Wt. KG</th><th>Gross Wt. KG</th><th>CBM</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${esc(d.totalBags||'-')}</b></div><div class="sum"><div class="lbl">Total Net Weight</div><b>${d.totalKg?Number(d.totalKg).toLocaleString('en-US')+' KG':esc(d.quantityTon)+' MT'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>-</b></div><div class="sum"><div class="lbl">Total Volume</div><b>- CBM</b></div></div>
-  <div class="section">Cargo / Packing Remarks</div><div class="remarks"><b>${esc(d.description||d.product)}</b><br>Product of Brazil<br>Packing: ${esc(d.packing)}<br>Order / Lot: ${esc(d.order)}<br>${esc(d.notes)}</div>
+  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Total Net Weight</div><b>${netKg==null?esc(d.quantityTon)+' MT':formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Volume</div><b>- CBM</b></div></div>
+  ${d.invoiceRemark?'<div class="section">Remark</div><div class="remarks" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(d.invoiceRemark)+'</div>':''}
   <div class="signature"><div class="line"><b>Prepared / Authorized by Exporter</b><br>${esc(exp.company||'')}</div><div class="line"><b>Date / Signature</b></div></div>
   <div class="footer"><span>${esc(exp.company||'')} ${exp.address?' · '+esc(exp.address):''}</span><span>PACKING LIST · ${esc(d.order)}</span></div>
   <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
   w.document.close();
+  }catch(error){
+    if(!w.closed)w.document.body.textContent='Não foi possível abrir o Packing List. '+error.message;
+  }
 }
 
 
@@ -8579,10 +8659,9 @@ async function commercialInvoiceData(order,localTrucks){
   client.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').eq('order_number',order).maybeSingle(),
   client.from('aes_loading_trucks').select('payload').eq('order_number',order),
   client.from('aes_booking_requests').select('booking_number,payload').eq('order_number',order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
-  client.from('aes_export_containers').select('number,payload').eq('order_number',order).order('number')
+  loadBrokerRegisteredContainers(order)
  ]);
- if(containers.error)throw Error('Não foi possível consultar os contêineres da ordem.');
- return {registeredContainers:(containers.data||[]).map(row=>({...row.payload,number:row.number})),
+ return {registeredContainers:containers,
   contract:contract.error?savedContract:contract.data,
   trucks:trucks.error?localTrucks:(trucks.data||[]).map(row=>row.payload||{}),
   booking:booking.data};
@@ -8641,10 +8720,13 @@ async function generateModernCommercialInvoiceDraft(){
    const savedTare=container.tareKg??container.tare;
    const tareKg=Number(String(savedTare??'').trim().replace(',','.'));
    const tare=Number.isFinite(tareKg)&&tareKg>0?weight(tareKg):'—';
-   return `<tr><td>${value(container.number)}</td><td>${value(container.seal||container.carrierSeal)}</td><td class="right">${tare}</td></tr>`;
+   const net=Number(container.netWeightKg);
+   const gross=Number(container.grossWeightKg);
+   const bags=Number(container.bagCount);
+   return `<tr><td>${value(container.number)}</td><td>${value(container.seal||container.carrierSeal)}</td><td class="right">${tare}</td><td class="right">${weight(net>0?net:null)}</td><td class="right">${weight(gross>0?gross:null)}</td><td class="right">${number(bags>0?bags:null,0)}</td></tr>`;
  }).join('');
  const containerList=containerRows
-   ? `<table class="invoice-containers"><thead><tr><th>Container</th><th>Seal</th><th class="right">Tare</th></tr></thead><tbody>${containerRows}</tbody></table>`
+   ? `<table class="invoice-containers"><thead><tr><th>Container</th><th>Seal</th><th class="right">Tare</th><th class="right">Net Weight</th><th class="right">Gross Weight</th><th class="right">Bags</th></tr></thead><tbody>${containerRows}</tbody></table>`
    : (road?'':'<div>No containers registered</div>');
  const advance=Number(details.contractAdvancePercent);
  const paymentAdvance=details.contractAdvanceRequired==='yes'&&advance>0?'<b>Advance payment</b> '+esc(advance)+'%<br>':'';
@@ -8659,7 +8741,7 @@ async function generateModernCommercialInvoiceDraft(){
      +shippingBox('Vessel',vessel)+shippingBox('Bill of Lading',blNumber);
  w.document.open();
  aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Commercial Invoice ${esc(d.order)}</title><style>
- @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:28px;font-size:9.5px;line-height:1.38}.page{min-height:270mm;display:flex;flex-direction:column}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #172033;padding-bottom:8px}.title{text-align:right}.title h1{font-size:23px;margin:0;letter-spacing:1.2px}.ref{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}.box{border:1px solid #d1d5db;padding:5px 7px;min-height:32px;overflow-wrap:anywhere}.lbl{font-size:7.5px;text-transform:uppercase;font-weight:700;letter-spacing:.45px;color:#6b7280;margin-bottom:4px}.parties{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}.party{border:1px solid #d1d5db;padding:6px 8px;min-height:0;overflow-wrap:anywhere}.section{margin-top:8px;background:#172033;color:#fff;padding:6px 8px;text-transform:uppercase;font-weight:700;letter-spacing:.6px}.ship{display:grid;grid-template-columns:repeat(4,1fr)}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #d1d5db;padding:7px;vertical-align:top}th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.right{text-align:right}.summary{margin-left:auto;width:45%;margin-top:8px}.summary div{display:flex;justify-content:space-between;border-bottom:1px solid #d1d5db;padding:6px 3px}.summary .total{font-size:13px;font-weight:800;border-top:2px solid #172033;border-bottom:2px solid #172033}.grid2{display:grid;grid-template-columns:1fr 1fr}.terms{border:1px solid #d1d5db;padding:9px;min-height:85px}.invoice-payment .terms{min-height:0;min-width:0;overflow-wrap:anywhere}.invoice-payment .terms+.terms{border-top:0}.invoice-containers{margin:0 0 5px;table-layout:fixed}.invoice-containers th,.invoice-containers td{padding:3px 4px}.invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:1fr 1fr;gap:5px}.invoice-seller-signature{width:48%;margin-top:54px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:5px}.footer{margin-top:auto;border-top:1px solid #d1d5db;padding-top:10px;display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;color:#4b5563}.footerLogo{max-width:100px;max-height:52px;object-fit:contain}.footerName{font-weight:800;color:#172033;font-size:10px}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:white;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
+ @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:28px;font-size:9.5px;line-height:1.38}.page{min-height:270mm;display:flex;flex-direction:column}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #172033;padding-bottom:8px}.title{text-align:right}.title h1{font-size:23px;margin:0;letter-spacing:1.2px}.ref{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}.box{border:1px solid #d1d5db;padding:5px 7px;min-height:32px;overflow-wrap:anywhere}.lbl{font-size:7.5px;text-transform:uppercase;font-weight:700;letter-spacing:.45px;color:#6b7280;margin-bottom:4px}.parties{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}.party{border:1px solid #d1d5db;padding:6px 8px;min-height:0;overflow-wrap:anywhere}.section{margin-top:8px;background:#172033;color:#fff;padding:6px 8px;text-transform:uppercase;font-weight:700;letter-spacing:.6px}.ship{display:grid;grid-template-columns:repeat(4,1fr)}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #d1d5db;padding:7px;vertical-align:top}th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.right{text-align:right}.summary{margin-left:auto;width:45%;margin-top:8px}.summary div{display:flex;justify-content:space-between;border-bottom:1px solid #d1d5db;padding:6px 3px}.summary .total{font-size:13px;font-weight:800;border-top:2px solid #172033;border-bottom:2px solid #172033}.grid2{display:grid;grid-template-columns:1fr 1fr}.terms{border:1px solid #d1d5db;padding:9px;min-height:85px}.invoice-payment{grid-template-columns:3fr 2fr}.invoice-payment .terms{min-height:0;min-width:0;overflow-wrap:anywhere}.invoice-payment .terms+.terms{border-top:0}.invoice-containers{margin:0 0 5px;table-layout:fixed}.invoice-containers th,.invoice-containers td{padding:3px 4px}.invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:1fr 1fr;gap:5px}.invoice-seller-signature{width:48%;margin-top:54px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:5px}.footer{margin-top:auto;border-top:1px solid #d1d5db;padding-top:10px;display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;color:#4b5563}.footerLogo{max-width:100px;max-height:52px;object-fit:contain}.footerName{font-weight:800;color:#172033;font-size:10px}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:white;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
  <div class="page">
  <div class="top"><div><b style="font-size:17px">${esc(exp.company||'EXPORTER')}</b><div style="margin-top:4px">${exp.address?esc(exp.address):''}</div></div><div class="title"><h1>COMMERCIAL INVOICE</h1><div>International Trade Document</div></div></div>
  <div class="ref"><div class="box"><div class="lbl">Invoice / Order Reference</div><b>${esc(d.order)}</b></div>${road?shippingBox('Means of Transport','Road'):shippingBox('Booking',bookingNumber)}<div class="box"><div class="lbl">Shipment</div>${value(shipment)}</div><div class="box"><div class="lbl">Currency</div><b>${value(currency)}</b></div></div>
@@ -11662,7 +11744,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #containerRecordsTable .oc-terminal-delivery{white-space:nowrap}
 #containerRecordsTable .oc-terminal-delivery input{width:auto;margin-right:4px}
 #containerRecordsTable .oc-container-tare{white-space:nowrap}
-#containerRecordsTable .oc-container-tare input{width:86px;margin-right:4px}
+#containerRecordsTable .oc-container-tare input,#containerRecordsTable .oc-container-bags input{width:86px;margin-right:4px}
+#containerRecordsTable .oc-container-bags{white-space:nowrap}
+#containerRecordsTable .oc-container-net input,#containerRecordsTable .oc-container-gross input{width:92px}
 #ordercontainers .oc-table-card{padding:6px}
 #orderContainersTable{table-layout:fixed;width:100%;min-width:1080px;font-size:11px}
 #orderContainersTable :is(th,td){padding:3px 5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
