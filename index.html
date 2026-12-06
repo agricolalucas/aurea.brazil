@@ -1914,8 +1914,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <th>Pending Containers</th>
             <th>Container(s)</th>
             <th>Detention Risk</th>
-            <th>Free Time Restante</th>
-            <th>Data prevista transferência</th>
+            <th class="oc-short-heading" title="Prazo livre restante" aria-label="Prazo livre restante">Livre<br>rest.</th>
+            <th class="oc-short-heading" title="Data prevista de transferência" aria-label="Data prevista de transferência">Prev.<br>transf.</th>
             <th>Status</th>
             <th>Ação</th>
           </tr>
@@ -6706,7 +6706,7 @@ function generateOrderContainersPdf(){
   const rows=[...table.tBodies[0].querySelectorAll('tr[data-order]:not([hidden])')]
     .map(row=>Array.from(row.cells).slice(0,14).map(cell=>cell.textContent.trim()||'—'));
   if(!rows.length)return notify('Nenhuma ordem visível para gerar o PDF.');
-  const headings=Array.from(table.tHead.rows[0].cells).slice(0,14).map(cell=>cell.textContent.trim());
+  const headings=Array.from(table.tHead.rows[0].cells).slice(0,14).map(cell=>cell.getAttribute('aria-label')||cell.textContent.trim());
   const tab=document.querySelector('#ocViews [aria-pressed="true"]');
   const view=tab?.textContent.trim().replace(/\s+/g,' ')||'Todas';
   return window.aesPreviewPdf('Contêineres da ordem',['conteineres-da-ordem',tab?.dataset.viewFilter],Pdf=>{
@@ -11751,6 +11751,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #orderContainersTable{table-layout:fixed;width:100%;min-width:1080px;font-size:11px}
 #orderContainersTable :is(th,td){padding:3px 5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
 #orderContainersTable th{font-size:10px;letter-spacing:0}
+#orderContainersTable th.oc-short-heading{white-space:nowrap}
 #orderContainersTable th:nth-child(1){width:6%}
 #orderContainersTable th:nth-child(2){width:9%}
 #orderContainersTable th:is(:nth-child(3),:nth-child(4)){width:11%}
