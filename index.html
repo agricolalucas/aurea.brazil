@@ -8501,60 +8501,111 @@ function generateBLDirect(){
 }
 
 
-function generateCarrierStyleBL(){
-  const d=brokerOrderData();
-  const exp=d.exporter||{}, imp=d.importer||{};
-  const esc=escContract;
-  const party=p=>[p.company,p.address,p.country,p.tax?'Tax ID: '+p.tax:'',p.email,p.phone].filter(Boolean).map(esc).join('<br>');
-  const rows=(d.containers||[]).map((c,i)=>`<tr><td>${esc(c.container||c.number||'')}</td><td>${esc(c.seal||c.carrierSeal||'')}</td><td>${esc(c.sizeType||d.containerType||'')}</td><td>${esc(c.items||'')}</td><td>${esc(c.grossWeight||'')}</td><td>${esc(c.cbm||'')}</td></tr>`).join('');
-  const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Draft BL.');return;}
-  aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Draft BL ${esc(d.order)}</title><style>
-  @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111827;margin:28px;font-size:10px;line-height:1.35}.page{min-height:270mm;position:relative}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #111827;padding-bottom:12px}.carrier{font-size:24px;font-weight:800;letter-spacing:2px}.doc{text-align:right}.doc h1{font-size:16px;margin:0 0 4px;letter-spacing:.7px}.draft{display:inline-block;border:2px solid #111827;padding:3px 9px;font-weight:800;letter-spacing:2px;margin-top:5px}.grid2{display:grid;grid-template-columns:1fr 1fr}.cell{border:1px solid #9ca3af;padding:7px;min-height:64px}.lbl{font-size:8px;text-transform:uppercase;font-weight:700;color:#4b5563;letter-spacing:.35px;margin-bottom:4px}.route{display:grid;grid-template-columns:repeat(4,1fr)}.route .cell{min-height:49px}.section{background:#111827;color:#fff;font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:6px 8px;margin-top:8px}.cargo{display:grid;grid-template-columns:16% 17% 39% 14% 14%}.cargo>div{border:1px solid #9ca3af;padding:7px;min-height:185px}.cargo .head{min-height:auto;background:#f3f4f6;font-weight:700;font-size:8px}.cargoText{white-space:pre-wrap;font-weight:600}.summary{display:grid;grid-template-columns:2fr 1fr}.legal{font-size:7px;color:#4b5563;padding:8px;border:1px solid #9ca3af}.charges{border:1px solid #9ca3af;padding:8px;min-height:75px}.bottom{display:grid;grid-template-columns:1fr 1fr 1fr}.bottom .cell{min-height:52px}.watermark{position:absolute;left:34%;top:46%;font-size:76px;font-weight:800;color:rgba(17,24,39,.055);transform:rotate(-28deg);pointer-events:none}.footer{margin-top:10px;display:flex;justify-content:space-between;font-size:8px;color:#6b7280}.noprint{text-align:right;margin-top:14px}.noprint button{padding:9px 14px;background:#111827;color:#fff;border:0;border-radius:4px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #9ca3af;padding:6px;text-align:left}th{background:#f3f4f6;font-size:8px;text-transform:uppercase}.pagebreak{page-break-before:always}@media print{body{margin:0}.noprint{display:none}.page{min-height:273mm}}</style></head><body>
-  <div class="page"><div class="watermark">DRAFT</div>
-  <div class="top"><div><div class="carrier">AUREA</div><div style="font-size:8px;letter-spacing:1px">INTERNATIONAL SHIPPING DOCUMENT</div></div><div class="doc"><h1>BILL OF LADING</h1><div>FOR OCEAN / MULTIMODAL TRANSPORT</div><div class="draft">DRAFT</div></div></div>
-  <div class="grid2" style="margin-top:10px">
-   <div class="cell"><div class="lbl">Shipper</div>${party(exp)}</div>
-   <div class="cell"><div class="lbl">B/L No.</div><b></b><br><br><span class="lbl">Booking No.</span><br><b>${esc(d.booking)}</b></div>
-   <div class="cell"><div class="lbl">Consignee</div>${party(imp)}</div>
-   <div class="cell"><div class="lbl">Notify Party</div>${party(imp)}</div>
-  </div>
-  <div class="route">
-   <div class="cell"><div class="lbl">Place of Receipt</div>${esc(d.origin)}</div>
-   <div class="cell"><div class="lbl">Port of Loading</div>${esc(d.origin)}</div>
-   <div class="cell"><div class="lbl">Port of Discharge</div>${esc(d.destiny)}</div>
-   <div class="cell"><div class="lbl">Place of Delivery</div>${esc(d.destiny)}</div>
-  </div>
-  <div class="grid2"><div class="cell" style="min-height:48px"><div class="lbl">Ocean Vessel / Voyage No.</div></div><div class="cell" style="min-height:48px"><div class="lbl">Freight Terms</div>PREPAID</div></div>
-  <div class="section">Particulars Furnished by Shipper — Carrier Not Responsible</div>
-  <div class="cargo">
-   <div class="head">Marks & Numbers</div><div class="head">No. / Kind of Packages</div><div class="head">Description of Goods</div><div class="head">Gross Weight</div><div class="head">Measurement</div>
-   <div>X</div><div>${d.totalBags?esc(d.totalBags)+' BAGS':esc(d.packing)}</div>
-   <div class="cargoText">${esc(d.containerQty)} X ${esc(d.containerType)}
-${esc(d.description||d.product)}
-
-${d.totalBags?esc(d.totalBags)+' BAGS':''} ${esc(d.packing)}
-
-PO ${esc(d.order)}
-
-CLEAN ON BOARD
-SHIPPED ON BOARD
-FREIGHT PREPAID
-
-14 DAYS FREE DEMURRAGE AT DESTINATION PORT
-
-NOTE: EXPORTER'S INSURANCE POLICY RESTRICTION FOR LOADING CONTAINERS ON VESSEL DECK.</div>
-   <div>${d.totalKg?Number(d.totalKg).toLocaleString('en-US')+' KGS':''}</div><div></div>
-  </div>
-  <div class="summary"><div class="charges"><div class="lbl">Total Number of Containers or Packages</div><b>${esc(d.containerQty)} CONTAINERS ${d.totalBags?' / '+esc(d.totalBags)+' BAGS':''}</b></div><div class="charges"><div class="lbl">Freight & Charges</div><b>PREPAID</b></div></div>
-  <div class="legal">RECEIVED by the Carrier the Goods as specified above in apparent good order and condition unless otherwise stated, for transportation subject to the terms and conditions of the applicable contract of carriage. The particulars, weight, measure, quantity, condition, contents and value of the Goods are furnished by the Shipper.</div>
-  <div class="bottom"><div class="cell"><div class="lbl">Freight Payable At</div></div><div class="cell"><div class="lbl">Place and Date of Issue</div></div><div class="cell"><div class="lbl">Number of Original B/L(s)</div></div></div>
-  <div class="bottom"><div class="cell"><div class="lbl">Laden on Board the Vessel / Date</div></div><div class="cell"><div class="lbl">Signed for the Carrier</div></div><div class="cell"><div class="lbl">Carrier / Agent Signature</div></div></div>
-  <div class="footer"><span>DRAFT FOR REVIEW ONLY — NOT A NEGOTIABLE TRANSPORT DOCUMENT</span><span>Order ${esc(d.order)}</span></div></div>
-  <div class="page pagebreak"><div class="top"><div class="carrier">AUREA</div><div class="doc"><h1>CONTAINER PARTICULARS</h1><div class="draft">DRAFT</div></div></div>
-  <table><thead><tr><th>Container No.</th><th>Carrier Seal No.</th><th>Size / Type</th><th>No. of Items</th><th>Gross Weight</th><th>CBM</th></tr></thead><tbody>${rows||'<tr><td>&nbsp;</td><td></td><td>'+esc(d.containerType)+'</td><td></td><td></td><td></td></tr>'}</tbody></table>
-  <div class="footer"><span>Container particulars furnished by shipper.</span><span>Order ${esc(d.order)}</span></div></div>
-  <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
-  w.document.close();
+async function generateCarrierStyleBL(){
+  const d=brokerOrderData(), esc=escContract;
+  const w=window.open('','_blank');
+  if(!w){notify('Permita pop-ups para visualizar o Draft BL.');return;}
+  w.document.body.textContent='Carregando Bill of Lading…';
+  try{
+    const [registered,shipment]=await Promise.all([loadBrokerRegisteredContainers(d.order),loadPackingShipment(d)]);
+    if(w.closed)return;
+    const {details,booked,savedBL}=shipment;
+    const exp=d.exporter||{};
+    const shipper=details.siShipper?.trim()?lookupUserDetails(details.siShipper.trim()):exp;
+    const consignee=({to_order:'TO ORDER',bank:'TO ORDER OF BANK'})[savedBL.blf_consignee_type]
+      ||(shipment.consignee.company?shipment.consignee:lookupUserDetails(savedBL.blf_importer||d.importer?.company));
+    const logo=aesExporterLogo(exp.company);
+    const value=(text)=>esc(text==null||text===''?'—':text);
+    const multiline=text=>value(text).replace(/\r?\n/g,'<br>');
+    const party=p=>typeof p==='string'?multiline(p):[p?.company,p?.address,p?.country,p?.tax?'Tax ID: '+p.tax:'',p?.email,p?.phone].filter(Boolean).map(multiline).join('<br>')||'—';
+    const field=(label,content)=>`<div class="field"><div class="label">${label}</div>${content}</div>`;
+    const text=(label,content)=>field(label,multiline(content));
+    const portOfLoading=booked.brPOL||savedBL.blf_port_loading||d.origin;
+    const portOfDischarge=booked.brPOD||savedBL.blf_port_discharge||d.destiny;
+    const voyage=booked.brVoyage||booked.voyage||savedBL.blf_voyage;
+    const freightQuote=(booked.quotes||[]).find(quote=>quote.status==='Accepted');
+    const containers=(registered.length?registered:d.containers||[]).filter(c=>c.number||c.container).map(c=>({
+      number:c.number||c.container,
+      seal:c.seal||c.carrierSeal,
+      type:c.sizeType||c.containerType||d.containerType,
+      bags:c.bagCount??c.items,
+      net:c.netWeightKg??c.netWeight,
+      gross:c.grossWeightKg??c.grossWeight,
+      cbm:c.cbm
+    }));
+    const number=entry=>typeof entry==='number'?entry:Number(String(entry??'').trim().match(/^\d+(?:[.,]\d+)?$/)?.[0].replace(',','.'));
+    const sum=key=>{
+      const values=containers.map(c=>number(c[key]));
+      return values.length&&values.every(value=>Number.isFinite(value)&&value>0)?values.reduce((total,value)=>total+value,0):null;
+    };
+    const measure=(entry,unit='')=>{
+      const parsed=number(entry);
+      return Number.isFinite(parsed)?value(parsed.toLocaleString('en-US',{maximumFractionDigits:3})+unit):value(entry);
+    };
+    const bags=containers.length?sum('bags'):d.totalBags||null;
+    const net=containers.length?sum('net'):d.totalKg||null;
+    const gross=sum('gross'), cbm=sum('cbm');
+    const count=containers.length||d.containerQty;
+    const marks=[savedBL.blf_shipping_marks,...containers.map(c=>[c.number,c.seal].filter(Boolean).join(' / '))].filter(Boolean).map(multiline).join('<br>')||'—';
+    const description=[
+      count&&d.containerType?[count,d.containerType].join(' × '):'',
+      details.siGoods||d.description||d.product,
+      details.contractHsCode?'HS Code: '+details.contractHsCode:'',
+      savedBL.blf_crop?'Crop: '+savedBL.blf_crop:'',
+      d.packing
+    ].filter(Boolean).map(multiline).join('<br>')||'—';
+    const rows=containers.map(c=>`<tr><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${measure(c.bags)}</td><td>${measure(c.net,' KG')}</td><td>${measure(c.gross,' KG')}</td><td>${measure(c.cbm,' CBM')}</td></tr>`).join('');
+    aesWriteOrderPdf(w.document,`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Draft BL ${esc(d.order)}</title><style>
+    @page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;color:#172033;background:#fff;font:10px/1.35 Arial,Helvetica,sans-serif}.page{max-width:1120px;margin:22px auto;padding:0 16px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #172033;padding:0 0 10px;margin-bottom:6px}.logo{max-width:125px;max-height:52px;object-fit:contain}.shipper-name{font-size:14px;font-weight:700}.title{text-align:right}.title h1{margin:0;font-size:21px}.draft{font-weight:800;letter-spacing:.09em;border:1px solid #172033;padding:2px 6px;display:inline-block}.section{margin:8px 0 0;background:#172033;color:#fff;font-weight:700;padding:4px 6px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #a3adba;border-left:1px solid #a3adba}.field{min-width:0;padding:4px 6px;border-right:1px solid #a3adba;border-bottom:1px solid #a3adba;overflow-wrap:anywhere;break-inside:avoid}.label{color:#475569;font-size:8px;font-weight:700;margin-bottom:2px}.party-row{display:grid;grid-template-columns:1fr 1fr;break-inside:avoid}.party-row .grid{border-top:0;border-left:0}.party-row .grid>.field:last-child:nth-child(odd){grid-column:1/-1}.party-row .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.note{margin:6px 0 0;color:#475569;font-size:8px;font-weight:700}.numeric{text-align:right}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #a3adba;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f1f4f7;font-size:8px}tr{break-inside:avoid}.noprint{margin-top:10px;text-align:right}.noprint button{background:#172033;color:white;border:0;border-radius:4px;padding:7px 10px}@media print{.page{margin:0;padding:0;max-width:none}.noprint{display:none}}
+    </style></head><body><main class="page">
+    <header class="top">
+      <div>${logo?`<img class="logo" alt="Exporter logo" src="${logo}">`:`<div class="shipper-name">${value(exp.company)}</div>`}</div>
+      <div class="title"><span class="draft">DRAFT</span><h1>BILL OF LADING</h1><div>Port-to-port or combined transport</div></div>
+    </header>
+    <div class="grid party-row">
+      ${field('1. Shipper',party(shipper))}
+      <div class="grid">${text('Booking No.',shipment.booking)}${text('Bill of Lading No.',booked.brBLNo||booked.blNumber||details.bl_number||details.blNumber||savedBL.blf_bl_number)}${text('Export References',d.order)}</div>
+    </div>
+    <div class="grid party-row">
+      ${field('2. Consignee',party(consignee))}
+      <div class="grid">${text('Forwarding Agent and References',freightQuote?.company||booked.forwarder)}${text('Point and Country of Origin',shipper.country)}</div>
+    </div>
+    <div class="grid party-row">
+      ${field('3. Notify Party',party(shipment.notify1.company?shipment.notify1:savedBL.blf_notify))}
+      ${field('Also Notify Party / Routing &amp; Instructions',party(shipment.notify2))}
+    </div>
+    <div class="section">Routing</div>
+    <div class="grid">
+      ${text('4. Pre-Carriage By',savedBL.blf_pre_carriage||booked.preCarriage)}
+      ${text('5. Place of Receipt',savedBL.blf_place_receipt||booked.placeOfReceipt||portOfLoading)}
+      ${text('6. Ocean Vessel / Voyage No.',[shipment.vessel,voyage].filter(Boolean).join(' / '))}
+      ${text('7. Port of Loading',portOfLoading)}
+      ${text('8. Port of Discharge',portOfDischarge)}
+      ${text('9. Place of Delivery',savedBL.blf_place_delivery||booked.placeOfDelivery||portOfDischarge)}
+      ${text('Service Contract No.',booked.serviceContractNo)}
+      ${text('Doc. Form No.',booked.docFormNo)}
+      ${text('Type of Movement',booked.movementType||savedBL.blf_movement_type)}
+      ${text('Freight Terms',savedBL.blf_freight_status||booked.freightStatus)}
+      ${text('Laden on Board Date',savedBL.blf_onboard_date||savedBL.blf_laden)}
+      ${text('Place and Date of Issue',savedBL.blf_place_date_issue)}
+    </div>
+    <div class="section">Particulars Furnished by Shipper</div>
+    <table><colgroup><col style="width:22%"><col style="width:14%"><col style="width:36%"><col style="width:14%"><col style="width:14%"></colgroup>
+      <thead><tr><th>Marks &amp; Nos. / Container &amp; Seal</th><th>No. of Containers or Packages</th><th>Description of Goods</th><th>Gross Weight</th><th>Measurement</th></tr></thead>
+      <tbody><tr><td>${marks}</td><td>${measure(count,' containers')}<br>${measure(bags,' bags')}</td><td>${description}<br><b>Net Weight Total:</b> ${measure(net,' KG')}</td><td class="numeric">${measure(gross,' KG')}</td><td class="numeric">${measure(cbm,' CBM')}</td></tr></tbody>
+    </table>
+    <div class="section">Container Particulars</div>
+    <table><colgroup><col style="width:19%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
+      <thead><tr><th>Container No.</th><th>Carrier Seal No.</th><th>Size / Type</th><th>No. of Bags</th><th>Net Weight</th><th>Gross Weight</th><th>CBM</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="7">No containers registered for this order.</td></tr>'}</tbody>
+    </table>
+    <div class="note">DRAFT FOR REVIEW ONLY — Order ${esc(d.order)}</div>
+    <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div>
+    </main></body></html>`);
+    w.document.close();
+  }catch(error){
+    if(!w.closed)w.document.body.textContent='Não foi possível abrir o Draft BL. '+error.message;
+  }
 }
 
 
@@ -8596,6 +8647,7 @@ async function loadPackingShipment(d){
  const savedBL=window.aesBLDraftSaved?.[d.order]?.fields||{};
  const issueDate=String(savedBL.blf_place_date_issue||'').match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/)?.[0];
  return {
+  details,booked,savedBL,
   ...brokerShipmentParties(details,d.importer),
   incoterm:resolveContractIncoterm(details),
   hsCode:details.contractHsCode,
