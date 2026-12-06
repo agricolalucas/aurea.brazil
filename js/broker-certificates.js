@@ -1,0 +1,296 @@
+(() => {
+  const esc = value => escContract(value ?? '');
+  const lines = (...values) => values.filter(value => value != null && String(value).trim()).join('\n');
+  const labeled = (label, value) => value ? label + ': ' + value : '';
+  const party = (company = {}, ...extra) => lines(
+    company.company, company.address, company.country, labeled('TAX ID', company.tax),
+    labeled('TEL.', company.phone), labeled('EMAIL', company.email), labeled('CONTACT', company.contact), ...extra
+  );
+  const number = new Intl.NumberFormat('en-US', {maximumFractionDigits: 3});
+  const format = value => Number(value) > 0 ? number.format(value) : '';
+  const date = value => {
+    const match = String(value ?? '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+  };
+
+  async function certificateData(order) {
+    const [shipment, registered] = await Promise.all([
+      loadPackingShipment(order), loadBrokerRegisteredContainers(order.order)
+    ]);
+    const {details, booked, savedBL, program} = shipment;
+    const containers = (registered.length ? registered : order.containers || [])
+      .filter(item => item.number || item.container);
+    const sum = (keys, fallback) => {
+      if (!containers.length) return format(fallback);
+      const values = containers.map(item => Number(keys.map(key => item[key]).find(value => value != null && value !== '')));
+      return values.every(value => Number.isFinite(value) && value > 0)
+        ? format(values.reduce((total, value) => total + value, 0))
+        : '';
+    };
+    const acid = details.siAcid;
+    const permit = details.siImportPermit || details.phytosanitary_import_permit || details.import_permit;
+    const exporter = details.siShipper?.trim() ? lookupUserDetails(details.siShipper.trim()) : order.exporter;
+    const consigneeType = savedBL.blf_consignee_type;
+    const bags = sum(['bagCount', 'items', 'bags'], order.totalBags);
+    const loading = booked.brPOL || order.origin;
+    const discharge = booked.brPOD || order.destiny;
+    return {
+      order, details, program: program || {}, exporter, importer: order.importer,
+      consigneeName: consigneeType === 'to_order' ? 'TO ORDER' : consigneeType === 'bank' ? 'TO ORDER OF BANK' : party(shipment.consignee),
+      notify: party(shipment.notify1, labeled('ACID NO.', acid), labeled('IMPORT PERMIT', permit)),
+      alsoNotify: party(shipment.notify2), acid, permit, loading, discharge,
+      originCountry: details.country_of_origin || exporter?.country,
+      destinationCountry: order.importer?.country,
+      vessel: [shipment.vessel, booked.brVoyage || booked.voyage || savedBL.blf_voyage].filter(Boolean).join(' '),
+      bill: booked.brBLNo || booked.blNumber || details.bl_number || details.blNumber || savedBL.blf_bl_number,
+      product: order.description || order.product || details.siGoods,
+      hsCode: shipment.hsCode || savedBL.blf_ncm,
+      packages: [bags && bags + ' BAGS', order.packing].filter(Boolean).join(' · '),
+      containerCount: containers.length || order.containerQty,
+      containerList: containers.map(item => item.number || item.container).join(' / '),
+      gross: sum(['grossWeightKg', 'grossWeight', 'gross'], savedBL.blf_gross),
+      net: sum(['netWeightKg', 'netWeight', 'net'], savedBL.blf_net || order.totalKg),
+      lpco: details.lpco_key || details.lpco_number || details.lpco || savedBL.blf_lpco
+    };
+  }
+
+  const field = (label, value, className = '') => `<div class="field ${className}"><b>${label}</b><div>${esc(value)}</div></div>`;
+  const band = label => `<div class="band">${label}</div>`;
+  const kg = value => value && value + ' KG';
+  const row = (label, value) => `<tr><th scope="row">${label}</th><td>${esc(value)}</td></tr>`;
+  const rows = values => values.map(([label, value]) => row(label, value)).join('');
+
+  function origin(d) {
+    const {details, order} = d;
+    const issuer = 'Federação das Indústrias do Estado do Paraná\nAv. Cândido de Abreu, 200 Térreo\nPARANAGUÁ PR BRAZIL\nZip Code: 80530-902\nPhone: 41 32719112\nFax: 41 32719121';
+    const remarks = [
+      labeled('PORT OF LOADING', d.loading), labeled('PORT OF DISCHARGE', d.discharge), d.vessel,
+      labeled('B/L', d.bill), labeled('ACID NO.', d.acid), labeled('IMPORT PERMIT', d.permit),
+      labeled('TOTAL NUMBER OF BAGS', d.packages), labeled('TOTAL NET WEIGHT', kg(d.net)),
+      labeled('TOTAL GROSS WEIGHT', kg(d.gross)), labeled('LIST OF CONTAINERS', d.containerList), order.notes
+    ].filter(Boolean).join(' / ');
+    return `<main class="origin">
+      <h1>MERCOSUR - EGYPT CERTIFICATE OF ORIGIN</h1>
+      <div class="form">
+        <div class="origin-watermark" aria-hidden="true">NÃO VÁLIDO</div>
+        <div class="grid two origin-shipper">
+          ${field('1. Exporter (name, address, country)', party(d.exporter))}
+          ${field('Certificate #', details.origin_certificate_number)}
+        </div>
+        <div class="grid two origin-importer">
+          ${field('2. Importer (name, address, country)', party(d.importer))}
+          ${field('Certifying Authority', issuer)}
+        </div>
+        <div class="grid two origin-routing">
+          ${field('3. Port of Shipment (Optional)', d.loading)}
+          <div>
+            <div class="grid two">
+              ${field('4. Country of Origin', d.originCountry)}
+              ${field('5. Country of Destination', d.destinationCountry)}
+            </div>
+            ${field('6. Commercial Invoice', [labeled('Number', details.commercial_invoice_number || order.order),
+              labeled('Date', date(details.commercial_invoice_date))].filter(Boolean).join('     '))}
+          </div>
+        </div>
+        <table class="origin-goods">
+          <colgroup><col style="width:10%"><col style="width:62%"><col style="width:11%"><col style="width:17%"></colgroup>
+          <thead><tr><th>7. Tariff item number</th><th>8. Goods Description</th><th>9. Origin Criteria</th><th>10. Gross Mass (Kg) or other Measure (litres, m³, etc)</th></tr></thead>
+          <tbody><tr><td>${esc(String(d.hsCode || '').replace(/\D/g, '').slice(0, 6))}</td><td>${esc(lines(d.product, labeled('NCM / H.S. CODE', d.hsCode)))}</td><td>${esc(details.origin_criterion)}</td><td>${esc(kg(d.gross))}</td></tr></tbody>
+        </table>
+        ${field('11. Remarks:', remarks, 'origin-remarks')}
+        ${band('CERTIFICATE OF ORIGIN')}
+        <div class="grid two signatures">
+          <div class="field"><b>12. Statement by exporter:</b><p>I, the undersigned, declare that the goods described above meet the conditions required for the issuance of this Certificate of Origin.</p><p>Place and Date:</p><span>Stamp and Signature</span></div>
+          <div class="field"><b>13. Certification Authority certifies that:</b><p>This is to certify the authenticity of the preceding statement in accordance with the applicable regulations.</p><p>Place and Date:</p><span>Stamp and Signature</span></div>
+        </div>
+      </div>
+    </main>`;
+  }
+
+  function phyto(d) {
+    const {details, program} = d;
+    const fumigationDuration = [program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / ');
+    return `<main class="phyto">
+      <div class="form government">
+        <h1>CERTIFICADO FITOSSANITÁRIO<br><strong>PHYTOSANITARY CERTIFICATE</strong></h1>
+        <div class="serial">Nº ${esc(d.lpco)}</div>
+        <p>MINISTÉRIO DA AGRICULTURA, PECUÁRIA E ABASTECIMENTO<br>DEPARTAMENTO DE SANIDADE VEGETAL<br>
+          ORGANIZAÇÃO NACIONAL DE PROTEÇÃO FITOSSANITÁRIA DO BRASIL<br><b>PLANT PROTECTION ORGANIZATION OF BRAZIL</b></p>
+      </div>
+      <div class="form">${field('1. Para: Organização Nacional de Proteção Fitossanitária de: / To: Plant Protection Organization(s) of', d.destinationCountry)}</div>
+      ${band('DESCRIÇÃO DO ENVIO / DESCRIPTION OF CONSIGNMENT')}
+      <div class="form">
+        <div class="grid two phyto-parties">
+          ${field('2. Nome e endereço do exportador / Name and address of exporter', party(d.exporter))}
+          ${field('3. Nome e endereço do destinatário declarado / Declared name and address of consignee', party(d.importer, labeled('ACID NO.', d.acid)))}
+        </div>
+        <div class="grid three">
+          ${field('4. Lugar de Origem / Place of Origin', details.place_of_origin || d.originCountry)}
+          ${field('5. Meios de transporte declarados / Declared means of conveyance', details.transport_mode || (d.containerCount || d.vessel ? 'MARITIME' : ''))}
+          ${field('6. Ponto de ingresso declarado / Declared point of entry', d.discharge)}
+        </div>
+        <div class="grid two consignments">
+          ${field('7. Número e descrição dos volumes / Number and description of packages', d.packages)}
+          ${field('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.product, labeled('PESO LÍQUIDO / NET WEIGHT', kg(d.net))))}
+          ${field('9. Marcas distintivas / Distinguishing marks', lines([labeled('NAVIO / VESSEL', d.vessel), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled('CONTAINERS', d.containerList)))}
+          ${field('10. Nome científico dos vegetais / Botanical name of plants', details.botanical_name)}
+        </div>
+        <div class="field phyto-statement"><b>11. Declaração / Statement</b>
+          Pelo presente certifica-se que os vegetais, seus produtos ou outros artigos regulamentados aqui descritos foram inspecionados e/ou analisados de acordo com os procedimentos oficiais adequados e cumprem os requisitos fitossanitários da parte contratante importadora.<br>
+          This is to certify that the plants, plant products or other regulated articles described herein have been inspected and/or tested according to appropriate official procedures and conform with the current phytosanitary requirements of the importing contracting party.
+        </div>
+      </div>
+      ${band('DECLARAÇÃO ADICIONAL / ADDITIONAL DECLARATION')}
+      <div class="form phyto-declaration">${field('', lines(details.siAdditionalDeclaration, labeled('Licença de Importação / Import Permit', d.permit)))}</div>
+      ${band('TRATAMENTO DE DESINFESTAÇÃO E/OU DESINFECÇÃO / DISINFESTATION AND/OR DISINFECTION TREATMENT')}
+      <div class="form">
+        <div class="grid treatment">
+          ${field('12. Data do tratamento / Date of treatment', date(program.fumigationDate))}
+          ${field('13. Produto Químico (ingrediente ativo) / Chemical (active ingredient)', details.fumigation_active_ingredient || program.fumigationTreatment)}
+          ${field('14. Concentração / Concentration', program.fumigationDosage)}
+          ${field('15. Duração e Temperatura / Duration and Temperature', fumigationDuration)}
+        </div>
+        <div class="grid two">
+          ${field('16. Tratamento / Treatment', program.fumigationTreatment ? 'FUMIGAÇÃO / FUMIGATION' : '')}
+          ${field('17. Informação Adicional / Additional Information', details.fumigation_additional_information)}
+        </div>
+      </div>
+      <div class="form phyto-issue">
+        ${field('18. Carimbo da Organização / Stamp of Organization', '', 'stamp')}
+        ${field('19. Lugar de Expedição / Place of Issue', '')}
+        ${field('20. Data de Emissão / Date of Issue', '')}
+        ${field('21. Nome do Fiscal Federal Agropecuário Autorizado / Name of Authorized Officer', '', 'officer')}
+        ${field('22. Assinatura do Fiscal Federal Agropecuário Autorizado / Signature of Authorized Officer', '')}
+        ${field('23. Nº de Registro COSAVE / COSAVE Registration Number', '')}
+        <div class="field phyto-legal">O Departamento de Sanidade Vegetal, seus funcionários e representantes isentam-se de responsabilidade econômica e/ou comercial resultante deste certificado.<br><b>No financial liability with respect to this certificate shall attach to Departamento de Sanidade Vegetal or to any of its officers or representatives.</b></div>
+      </div>
+    </main>`;
+  }
+
+  function fumigation(d) {
+    const {details, order, program} = d;
+    const treatmentLocation = details.fumigation_location || program.fumigationLocation;
+    const endDate = program.conclusionDate || program.fumigationConclusionDate;
+    const endTime = program.conclusionTime || program.fumigationConclusionTime;
+    const conclusion = [endDate !== program.fumigationDate ? date(endDate) : '', endTime].filter(Boolean).join(' ');
+    const timeRow = (start, end) => `<tr class="times"><th scope="row">START TIME</th><td>${esc(start)}</td><th scope="row">CONCLUSION</th><td>${esc(end)}</td></tr>`;
+    const treatmentRow = (label, value) => `<tr><th scope="row">${label}</th><td colspan="3">${esc(value)}</td></tr>`;
+    return `<main class="fumigation">
+      <h1>FUMIGATION / FUMIGAÇÃO</h1>
+      <p class="fumigation-number"><b>No ${esc(details.fumigation_certificate_number)}</b></p>
+      <p><b>We hereby certify that the undermentioned goods, installations or accommodations are treated according to international regulations and under the supervision of the Ministry of Agriculture.</b></p>
+      <table class="fumigation-shipment"><tbody>${rows([
+        ['VESSEL', d.vessel], ['SHIPPER', party(d.exporter)], ['DESCRIPTION OF GOODS', d.product],
+        ['QUANTITY OF PACKAGES', [d.packages, d.containerCount && 'IN ' + d.containerCount + ' CONTAINERS'].filter(Boolean).join(', ')],
+        ['GROSS WEIGHT', kg(d.gross)], ['NET WEIGHT', kg(d.net)], ['PORT OF LOADING', d.loading],
+        ['PORT OF DISCHARGE', d.discharge], ['CONSIGNEE', d.consigneeName], ['NOTIFY', d.notify],
+        ['ALSO NOTIFY', d.alsoNotify], ['HOUSE BILL OF LADING', d.bill], ['LOT NUMBER', order.order], ['H.S. CODE', d.hsCode]
+      ])}</tbody></table>
+      <table class="fumigation-treatment"><colgroup><col style="width:27.5%"><col style="width:26%"><col style="width:20%"><col style="width:26.5%"></colgroup><tbody>
+        ${treatmentRow('DATE OF FUMIGATION', date(program.fumigationDate))}
+        ${timeRow(program.fumigationTime, conclusion)}
+        ${treatmentRow('DATE OF VENTILATION', date(details.fumigation_ventilation_date || program.fumigationVentilationDate))}
+        ${timeRow(details.fumigation_ventilation_start || program.fumigationVentilationTime, details.fumigation_ventilation_end || program.fumigationVentilationConclusionTime)}
+        ${treatmentRow('LOCAL OF TREATMENT', treatmentLocation)}
+        ${treatmentRow('PLACE', details.fumigation_address || program.fumigationAddress)}
+        ${treatmentRow('TYPE OF FUMIGANT', program.fumigationTreatment)}
+        ${treatmentRow('DOSAGE', program.fumigationDosage)}
+        ${treatmentRow('TEMPERATURE', program.fumigationTemperature)}
+        ${treatmentRow('EXPOSURE TIME', program.fumigationExposureTime)}
+        ${treatmentRow('CONTAINERS NUMBERS', d.containerList)}
+      </tbody></table>
+      <p class="fumigation-issue">Place and date: ${esc([details.fumigation_issue_place, date(details.fumigation_issue_date)].filter(Boolean).join(', '))}</p>
+    </main>`;
+  }
+
+  function certificateHtml(title, markup, paper) {
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      @page{size:${paper};margin:8mm 10mm}
+      *{box-sizing:border-box}
+      body{margin:12px auto;width:min(190mm,calc(100% - 24px));font:9px/1.22 Arial,Helvetica,sans-serif;color:#111}
+      h1{font-size:12px;text-align:center;margin:0 0 4px}
+      p{margin:6px 0}
+      table{border-collapse:collapse;width:100%;table-layout:fixed}
+      th,td{border:1px solid #111;padding:3px 5px;overflow-wrap:anywhere}
+      td,.field>div{white-space:pre-wrap;overflow-wrap:anywhere}
+      .form{border:1px solid #111}
+      .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+      .grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .grid>.field+.field{border-left:1px solid #111}
+      .field{min-width:0;padding:4px 7px}
+      .field>b{display:block;font-size:8px;margin-bottom:3px}
+      .field>b:empty{display:none}
+      .band{text-align:center;font:bold 9px/1.3 Arial}
+      .origin{font-size:8px;padding-top:12px}
+      .origin .form{position:relative;outline:1px solid #111}
+      .origin-watermark{position:absolute;top:44%;left:8%;right:8%;text-align:center;font:bold 72px/1 Arial;color:rgba(190,35,45,.23);transform:rotate(-40deg);pointer-events:none}
+      .origin-shipper{min-height:83px}
+      .origin-importer{min-height:128px}
+      .origin-routing{min-height:80px}
+      .origin .grid,.origin-remarks,.origin .band{border-bottom:1px solid #111}
+      .origin .grid>div+div{border-left:1px solid #111}
+      .origin .field>b{font-style:italic}
+      .origin-goods th,.origin-goods td{text-align:center}
+      .origin-goods td{height:320px;vertical-align:top;padding-top:7px}
+      .origin-goods td:nth-child(2){text-align:left}
+      .origin-goods :is(th,td):first-child{border-left:0}
+      .origin-goods :is(th,td):last-child{border-right:0}
+      .origin-goods th{border-top:0}
+      .origin-remarks{min-height:72px}
+      .origin .signatures{border-bottom:0}
+      .signatures .field{position:relative;min-height:251px;padding-bottom:23px}
+      .signatures span{position:absolute;bottom:5px;left:22%;right:22%;text-align:center;border-top:1px dotted #111;padding-top:2px}
+      .phyto .form{border-radius:8px;overflow:hidden;margin-bottom:3px}
+      .government{position:relative;text-align:center;padding:8px 0 4px;letter-spacing:1.3px}
+      .government h1{font:15px/1.1 'Courier New',monospace}
+      .government p{margin:6px 0 1px}
+      .serial{position:absolute;right:10px;top:25px;letter-spacing:.6px}
+      .phyto .grid{border-bottom:1px solid #111}
+      .phyto-parties .field{min-height:120px}
+      .consignments .field{min-height:48px}
+      .consignments .field:nth-child(3){border-left:0}
+      .consignments .field:nth-child(n+3){border-top:1px solid #111}
+      .phyto-statement,.phyto-legal{font-size:7.5px}
+      .phyto-declaration{min-height:145px}
+      .treatment{grid-template-columns:17% 33% 17% 33%;min-height:46px}
+      .phyto-issue{display:grid;grid-template-columns:18% 49% 33%}
+      .phyto-issue>.field{min-height:58px;border-bottom:1px solid #111}
+      .phyto-issue>.field:not(.stamp,.phyto-legal){border-left:1px solid #111}
+      .phyto-issue .stamp{grid-row:span 3}
+      .phyto-issue .officer{grid-column:span 2}
+      .phyto-issue .phyto-legal{grid-column:1/-1;min-height:0;border-bottom:0}
+      .fumigation{padding:12mm 2mm 0;font-size:10px}
+      .fumigation h1{font-size:11px;font-weight:400}
+      .fumigation-number{text-align:center;margin:22px 0 14px}
+      .fumigation th{text-align:left;vertical-align:middle}
+      .fumigation-shipment th{width:27.5%}
+      .fumigation th,.fumigation td{padding:2px 5px}
+      .fumigation-treatment{margin-top:14px}
+      .fumigation-treatment .times th{font-weight:400}
+      .fumigation-issue{text-align:right;font-size:8px;margin-top:12px}
+      .print{margin-top:10px;text-align:right}
+      @media print{body{width:auto;margin:0}.print{display:none}thead{display:table-header-group}tr{break-inside:avoid}}
+    </style></head><body>${markup}<div class="print"><button type="button" onclick="window.print()">Print / Save PDF</button></div></body></html>`;
+  }
+
+  async function showCertificate(title, render, paper = 'A4') {
+    const order = brokerOrderData();
+    if (!order.order) return notify('Selecione uma ordem para gerar o certificado.');
+    const preview = window.open('', '_blank');
+    if (!preview) return notify('Permita pop-ups para visualizar o certificado.');
+    preview.document.body.textContent = 'Carregando certificado…';
+    try {
+      const data = await certificateData(order);
+      if (preview.closed) return;
+      preview.document.open();
+      preview.document.write(certificateHtml(title + ' ' + order.order, render(data), paper));
+      preview.document.close();
+    } catch (error) {
+      if (!preview.closed) preview.document.body.textContent = 'Não foi possível gerar o certificado. ' + error.message;
+    }
+  }
+
+  window.generateFiepOriginDraft = () => showCertificate('Certificate of Origin', origin);
+  window.generateMapaPhytoDraft = () => showCertificate('Phytosanitary Certificate', phyto);
+  window.generateFumigationCertificate = () => showCertificate('Fumigation Certificate', fumigation, 'letter');
+})();

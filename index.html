@@ -4453,7 +4453,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td><input id="draftResp-bl" placeholder="Responsável"></td>
               <td id="draftDate-bl">—</td>
               <td>
-                <button class="btn primary" onclick="generateCarrierStyleBL()">Gerar Draft</button>
+                <button class="btn primary" onclick="generateCarrierStyleBL()">Gerar PDF</button>
                 <button class="btn" onclick="generateCarrierStyleBL()">Visualizar</button>
               </td>
               <td></td>
@@ -4464,7 +4464,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td><input id="draftResp-origin" placeholder="Responsável"></td>
               <td id="draftDate-origin">—</td>
               <td>
-                <button class="btn primary" onclick="generateFiepOriginDraft()">Gerar Draft</button>
+                <button class="btn primary" onclick="generateFiepOriginDraft()">Gerar PDF</button>
                 <button class="btn" onclick="generateFiepOriginDraft()">Visualizar</button>
               </td>
               <td></td>
@@ -4475,8 +4475,17 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td><input id="draftResp-phyto" placeholder="Responsável"></td>
               <td id="draftDate-phyto">—</td>
               <td>
-                <button class="btn primary" onclick="generateMapaPhytoDraft()">Gerar Draft</button>
+                <button class="btn primary" onclick="generateMapaPhytoDraft()">Gerar PDF</button>
                 <button class="btn" onclick="generateMapaPhytoDraft()">Visualizar</button>
+              </td>
+              <td></td>
+            </tr>
+            <tr>
+              <td><b>Fumigation Certificate</b></td>
+              <td colspan="3"></td>
+              <td>
+                <button class="btn primary" onclick="generateFumigationCertificate()">Gerar PDF</button>
+                <button class="btn" onclick="generateFumigationCertificate()">Visualizar</button>
               </td>
               <td></td>
             </tr>
@@ -8504,12 +8513,12 @@ function generateBLDirect(){
 async function generateCarrierStyleBL(){
   const order = brokerOrderData();
   if (!order.order) {
-    notify('Selecione uma ordem para gerar o Draft BL.');
+    notify('Selecione uma ordem para gerar a minuta do BL.');
     return;
   }
   const preview = window.open('', '_blank');
   if (!preview) {
-    notify('Permita pop-ups para visualizar o Draft BL.');
+    notify('Permita pop-ups para visualizar a minuta do BL.');
     return;
   }
   preview.document.body.textContent = 'Carregando Bill of Lading…';
@@ -8562,14 +8571,17 @@ async function generateCarrierStyleBL(){
     const packages = total('bags', order.totalBags || '');
     const marks = [
       savedBL.blf_shipping_marks,
-      ...containers.slice(0, 4).map(container => [container.number, container.seal].filter(Boolean).join(' / ')),
-      containers.length > 4 ? 'See Packing Details for remaining containers.' : ''
+      ...containers.slice(0, 6).map(container => [container.number, container.seal].filter(Boolean).join(' / ')),
+      containers.length > 6 ? 'See Packing Details for remaining containers.' : ''
     ].filter(Boolean).join('\n');
     const description = [
       count && order.containerType ? count + ' × ' + order.containerType : '',
       details.siGoods || order.description || order.product,
       order.packing
     ].filter(Boolean).join('\n');
+    const cargoPackages = packages ? packages + ' ' + (savedBL.blf_package_type || 'Packages') : '';
+    const grossWeight = total('gross', savedBL.blf_gross);
+    const volume = total('cbm', savedBL.blf_cbm);
     const party = item => typeof item === 'string' ? item : [
       item?.company, item?.address, item?.country, item?.tax ? 'Tax ID: ' + item.tax : '', item?.email, item?.phone
     ].filter(Boolean).join('\n');
@@ -8577,24 +8589,24 @@ async function generateCarrierStyleBL(){
     const field = (label, entry) => `<div class="field"><b>${label}</b><div>${value(entry)}</div></div>`;
     const group = (title, content) => `<section><h2>${title}</h2>${content}</section>`;
     const grid = (fields, columns = 3) => `<div class="grid cols-${columns}">${fields.map(([label, entry]) => field(label, entry)).join('')}</div>`;
-    const header = (title, subtitle) => `<header><div><h1>${title}</h1><div class="subtitle">${subtitle}</div></div><strong class="draft">DRAFT</strong></header>`;
-    const footer = `<footer>DRAFT FOR REVIEW ONLY · Order ${escContract(order.order)}</footer>`;
+    const header = (title, subtitle) => `<header><h1>${title}</h1><div class="subtitle">${subtitle}</div></header>`;
+    const footer = `<footer>FOR REVIEW ONLY · Order ${escContract(order.order)}</footer>`;
     const rows = containers.map(container => `<tr>${[
       container.number, container.seal, container.type, displayNumber(container.bags),
       displayNumber(container.net), displayNumber(container.gross), displayNumber(container.cbm)
     ].map(entry => `<td>${value(entry)}</td>`).join('')}</tr>`).join('');
 
-    aesWriteOrderPdf(preview.document, `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Draft BL ${escContract(order.order)}</title>
+    preview.document.open();
+    preview.document.write(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bill of Lading ${escContract(order.order)}</title>
 <style>
-@page{size:A4;margin:10mm}
+@page{size:A4;margin:10mm 13mm}
 *{box-sizing:border-box}
 body{margin:0;background:#eef2f6;color:#142639;font:10px/1.32 Arial,Helvetica,sans-serif}
-.sheet{width:min(190mm,100%);margin:12px auto;background:white;padding:10px}
+.sheet{width:min(184mm,100%);margin:12px auto;background:white;padding:10px}
 header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:9px}
 h1{margin:0;font-size:24px;line-height:1.1}
 .subtitle{margin-top:3px;color:#40576c}
-.draft{font-size:19px;color:#a13132}
 section{margin-top:7px}
 h2{margin:0;padding:4px 6px;background:#e6eef5;border:1px solid #a8b9c8;font-size:9px;text-transform:uppercase;break-after:avoid}
 .grid{display:grid;border-left:1px solid #a8b9c8}
@@ -8608,12 +8620,28 @@ h2{margin:0;padding:4px 6px;background:#e6eef5;border:1px solid #a8b9c8;font-siz
 .field{padding:4px 6px;background:#f5f8fb;border:solid #a8b9c8;border-width:0 1px 1px 0;min-width:0;overflow-wrap:anywhere}
 .field>b{display:block;color:#40576c;font-size:8.5px;margin-bottom:2px}
 .field>div{white-space:pre-line}
-.cargo{grid-template-columns:32% 68%}
 table{border-collapse:collapse;width:100%;table-layout:fixed}
 th,td{padding:4px 6px;border:1px solid #a8b9c8;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 th{background:#e6eef5;color:#40576c;font-size:8.5px}
 thead{display:table-header-group}
 tr,.field{break-inside:avoid}
+.bl-face{font-size:8px;line-height:1.15}
+.bl-face h1{font-size:20px}
+.bl-face header{margin-bottom:5px}
+.bl-face section{margin-top:4px}
+.bl-face h2{padding:3px 6px}
+.bl-face .field{padding:2px 5px}
+.bl-face .field>b{font-size:7.5px;margin-bottom:1px}
+.bl-cargo col:nth-child(1){width:22%}
+.bl-cargo col:nth-child(2){width:12.7%}
+.bl-cargo col:nth-child(3){width:36.2%}
+.bl-cargo col:nth-child(4){width:14.8%}
+.bl-cargo col:nth-child(5){width:14.3%}
+.bl-cargo th{text-align:center;vertical-align:middle}
+.bl-cargo td{height:120mm;padding:2.5mm 1.7mm;text-align:center;font-size:8px;line-height:2.45mm;white-space:pre-wrap}
+.bl-cargo td.bl-description{text-align:left}
+.bl-cargo tr{break-inside:auto}
+.bl-face-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:start}
 footer{border-top:1px solid #a8b9c8;margin-top:12px;padding-top:5px;color:#a13132;font-weight:bold;font-size:8px}
 .print-button{margin:10px auto;text-align:center}
 button{border:0;border-radius:4px;background:#142639;color:white;padding:7px 12px;cursor:pointer}
@@ -8624,8 +8652,8 @@ button{border:0;border-radius:4px;background:#142639;color:white;padding:7px 12p
   .print-button{display:none}
 }
 </style></head><body>
-<main class="sheet">
-  ${header('BILL OF LADING', 'Port-to-port or combined transport')}
+<main class="sheet bl-face">
+  ${header('HOUSE BILL OF LADING', 'For review only · Order ' + escContract(order.order))}
   <section class="parties"><h2>Parties and References</h2>
     ${field('Shipper', party(shipper))}
     ${grid([
@@ -8647,24 +8675,26 @@ button{border:0;border-radius:4px;background:#142639;color:white;padding:7px 12p
     ['Service Contract No.', booked.serviceContractNo], ['Doc. Form No.', booked.docFormNo],
     ['Type of Movement / Service Terms', [booked.movementType || savedBL.blf_movement_type, booked.serviceTerms].filter(Boolean).join(' / ')]
   ]))}
-  ${group('Cargo Particulars', `<div class="grid cargo">${field('Marks &amp; Nos. / Container &amp; Seal Nos.', marks)}${field('Description of Goods', description)}</div>`
-    + grid([
-      ['Containers / Packages', [count && count + ' containers', packages && packages + ' packages'].filter(Boolean).join(' / ')],
-      ['Gross Weight (kg)', total('gross', savedBL.blf_gross)], ['Net Weight (kg)', total('net', savedBL.blf_net || order.totalKg || '')],
-      ['Measurement (m³)', total('cbm', savedBL.blf_cbm)]
-    ], 4)
-    + grid([['Total Containers / Packages in Words', savedBL.blf_packages_in_words], ['Declared Cargo Value / Currency', savedBL.blf_declared_value]], 2))}
+  ${group('Particulars Furnished by Shipper', `<table class="bl-cargo">
+    <colgroup><col><col><col><col><col></colgroup>
+    <thead><tr><th scope="col">Marks and Numbers</th><th scope="col">Quantity and Type of Packages</th><th scope="col">Description of Goods</th><th scope="col">Gross Weight</th><th scope="col">Measurement</th></tr></thead>
+    <tbody><tr><td>${value(marks)}</td><td>${value(cargoPackages)}</td><td class="bl-description">${value(description)}</td><td>${value(grossWeight && grossWeight + ' KG')}</td><td>${value(volume && volume + ' CBM')}</td></tr></tbody>
+  </table>` + grid([
+      ['Containers', count], ['Net Weight (kg)', total('net', savedBL.blf_net || order.totalKg || '')],
+      ['Total Containers / Packages in Words', savedBL.blf_packages_in_words], ['Declared Cargo Value / Currency', savedBL.blf_declared_value]
+    ], 4))}
+  <div class="bl-face-details">
   ${group('Freight &amp; Charges', grid([
     ['Description', savedBL.blf_freight_info], ['Revenue Tons', savedBL.blf_revenue_tons], ['Rate / Per', savedBL.blf_freight_rate],
     ['Amount / Currency', savedBL.blf_freight_amount ? [savedBL.blf_freight_amount, savedBL.blf_freight_currency].filter(Boolean).join(' ') : ''],
     ['Prepaid / Collect', savedBL.blf_freight_status || booked.freightStatus], ['Freight &amp; Charges Payable at / by', savedBL.blf_freight_payable]
-  ]))}
+  ], 2))}
   ${group('Issue Details', grid([
     ['Date of Receipt', savedBL.blf_receipt_date || booked.receiptDate], ['Date Laden on Board', savedBL.blf_onboard_date || booked.onBoardDate],
     ['Date of Issue', shipment.blDate], ['Place of Issue', savedBL.blf_original_issue_place || booked.placeOfIssue || savedBL.blf_place_date_issue],
     ['No. of Originals', savedBL.blf_original_bls], ['Issuing Agent / Carrier Representative', savedBL.blf_carrier_signature]
-  ]))}
-  ${footer}
+  ], 2))}
+  </div>
 </main>
 <section class="sheet packing-sheet">
   ${header('PACKING DETAILS', 'Bill of Lading continuation sheet')}
@@ -8691,7 +8721,7 @@ button{border:0;border-radius:4px;background:#142639;color:white;padding:7px 12p
 </body></html>`);
     preview.document.close();
   } catch (error) {
-    if (!preview.closed) preview.document.body.textContent = 'Não foi possível abrir o Draft BL. ' + error.message;
+    if (!preview.closed) preview.document.body.textContent = 'Não foi possível abrir a minuta do BL. ' + error.message;
   }
 }
 
@@ -8735,6 +8765,7 @@ async function loadPackingShipment(d){
  const issueDate=String(savedBL.blf_place_date_issue||'').match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/)?.[0];
  return {
   details,booked,savedBL,
+  program:{...localProgram,...schedule?.payload},
   ...brokerShipmentParties(details,d.importer),
   incoterm:resolveContractIncoterm(details),
   hsCode:details.contractHsCode,
@@ -8804,30 +8835,6 @@ async function generateModernPackingDraft(){
   }catch(error){
     if(!w.closed)w.document.body.textContent='Não foi possível abrir o Packing List. '+error.message;
   }
-}
-
-
-function generateFiepOriginDraft(){
- const d=brokerOrderData(), exp=d.exporter||{}, imp=d.importer||{}, esc=escContract;
- const logo=aesExporterLogo(exp.company);
- const party=p=>[p.company,p.address,p.country,p.tax?'CNPJ / TAX ID: '+p.tax:'',p.email,p.phone].filter(Boolean).map(esc).join('<br>');
- const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Certificate of Origin.');return;}
- aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Certificate of Origin ${esc(d.order)}</title><style>
- @page{size:A4;margin:11mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:25px;font-size:9px;line-height:1.35}.head{display:grid;grid-template-columns:25% 50% 25%;align-items:center;border:1.5px solid #111;padding:10px}.logo{max-width:105px;max-height:55px}.title{text-align:center}.title h1{font-size:19px;margin:0;letter-spacing:.7px}.title div{font-size:9px;margin-top:3px}.draft{text-align:right;font-weight:800;font-size:13px}.issuer{margin-top:7px;border:1px solid #111;padding:7px;text-align:center;font-weight:700}.grid2{display:grid;grid-template-columns:1fr 1fr}.cell{border:1px solid #111;padding:7px;min-height:76px}.label{font-size:7.5px;text-transform:uppercase;font-weight:700;margin-bottom:4px}.meta{display:grid;grid-template-columns:repeat(4,1fr)}.meta .cell{min-height:48px}.section{border:1px solid #111;background:#f1f3f5;padding:5px 7px;font-weight:700;text-transform:uppercase;margin-top:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #111;padding:6px;vertical-align:top}th{font-size:7.5px;background:#f1f3f5;text-transform:uppercase}.goods td{height:160px}.obs{border:1px solid #111;padding:8px;min-height:55px}.cert{display:grid;grid-template-columns:1fr 1fr;margin-top:7px}.cert>div{border:1px solid #111;padding:10px;min-height:125px}.sign{margin-top:50px;border-top:1px solid #111;padding-top:4px;text-align:center}.footer{margin-top:8px;text-align:center;font-size:7px;color:#555}.watermark{position:fixed;left:32%;top:45%;font-size:72px;font-weight:800;color:rgba(0,0,0,.045);transform:rotate(-30deg)}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:#fff;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
- <div class="watermark">DRAFT</div>
- <div class="head"><div>${logo?`<img class="logo" src="${logo}">`:`<b>${esc(exp.company||'EXPORTER')}</b>`}</div><div class="title"><h1>CERTIFICATE OF ORIGIN</h1><div>Certificado de Origem</div></div><div class="draft">DRAFT</div></div>
- <div class="issuer">DRAFT FOR SUBMISSION TO AUTHORIZED CERTIFYING ENTITY – BRAZIL</div>
- <div class="grid2"><div class="cell"><div class="label">1. Exporter / Exportador</div>${party(exp)}</div><div class="cell"><div class="label">2. Importer / Importador</div>${party(imp)}</div></div>
- <div class="grid2"><div class="cell"><div class="label">3. Consignee / Consignatário</div>${party(imp)}</div><div class="cell"><div class="label">4. Country of Destination / País de Destino</div><b>${esc(imp.country||d.destiny)}</b></div></div>
- <div class="meta"><div class="cell"><div class="label">Commercial Invoice</div>${esc(d.order)}</div><div class="cell"><div class="label">Invoice Date</div></div><div class="cell"><div class="label">Means of Transport</div>MARITIME</div><div class="cell"><div class="label">Port / Destination</div>${esc(d.destiny)}</div></div>
- <div class="section">5. Goods Originating in Brazil / Mercadorias Originárias do Brasil</div>
- <table class="goods"><thead><tr><th>Item</th><th>Marks / Packages</th><th>NCM / HS Code</th><th>Description of Goods</th><th>Quantity / Net Weight</th><th>Origin Criterion</th></tr></thead><tbody><tr><td>1</td><td>${esc(d.totalBags||'')} ${esc(d.packing)}</td><td></td><td><b>${esc(d.description||d.product)}</b><br>Crop / Harvest: <br>Product of Brazil<br>Order / Reference: ${esc(d.order)}</td><td>${d.totalKg?Number(d.totalKg).toLocaleString('en-US')+' KG':esc(d.quantityTon)+' MT'}</td><td></td></tr></tbody></table>
- <div class="section">6. Additional Information / Observações</div><div class="obs">Booking: ${esc(d.booking)}<br>Port of Loading: ${esc(d.origin)}<br>Port of Discharge: ${esc(d.destiny)}<br>Containers: ${esc(d.containerQty)} × ${esc(d.containerType)}</div>
- <div class="cert"><div><div class="label">7. Declaration by the Exporter / Declaração do Exportador</div>We declare that the goods described above originate in Brazil and that the information provided in this draft is true and correct to the best of our knowledge.<div class="sign"><b>${esc(exp.company||'EXPORTER')}</b><br>Authorized Signature / Name / Position / Date</div></div>
- <div><div class="label">8. Certification by Authorized Entity / Certificação da Entidade Habilitada</div>Reserved exclusively for validation, signature, stamp, QR code or other authentication by the authorized issuing entity.<div class="sign">Authorized Certifying Entity<br>Signature / Stamp / Date</div></div></div>
- <div class="footer">DRAFT ONLY – This document is not an official Certificate of Origin until validated by an authorized issuing entity.</div>
- <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
- w.document.close();
 }
 
 
@@ -8998,31 +9005,6 @@ async function generateModernCommercialInvoiceDraft(){
  }catch(error){
   if(!w.closed)w.document.body.textContent='Não foi possível abrir a Commercial Invoice. '+error.message;
  }
-}
-
-
-function generateMapaPhytoDraft(){
- const d=brokerOrderData(), exp=d.exporter||{}, imp=d.importer||{}, esc=escContract;
- const party=p=>[p.company,p.address,p.country,p.tax?'CNPJ / TAX ID: '+p.tax:'',p.email,p.phone].filter(Boolean).map(esc).join('<br>');
- const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Phytosanitary Certificate.');return;}
- aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Phytosanitary Certificate ${esc(d.order)}</title><style>
- @page{size:A4;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:22px;font-size:8.6px;line-height:1.25}.sheet{border:1.5px solid #111;padding:0}.gov{display:grid;grid-template-columns:20% 60% 20%;align-items:center;border-bottom:1px solid #111;padding:7px 9px}.govmark{text-align:center;font-weight:800;font-size:11px}.govtitle{text-align:center}.govtitle h1{font-size:14px;margin:0}.govtitle h2{font-size:11px;margin:3px 0 0}.draft{text-align:right;font-size:13px;font-weight:800}.certno{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #111}.certno>div{padding:6px;border-right:1px solid #111}.certno>div:last-child{border-right:0}.intro{padding:7px 9px;border-bottom:1px solid #111;text-align:center;font-size:8px}.sectiontitle{background:#eee;border-bottom:1px solid #111;padding:4px 7px;text-align:center;font-weight:700}.grid2{display:grid;grid-template-columns:1fr 1fr}.cell{padding:6px 7px;border-right:1px solid #111;border-bottom:1px solid #111;min-height:62px}.grid2 .cell:nth-child(2n){border-right:0}.label{font-size:7px;font-weight:700;margin-bottom:3px}.route{display:grid;grid-template-columns:1fr 1fr 1fr}.route .cell{min-height:46px}.route .cell:last-child{border-right:0}.goods{display:grid;grid-template-columns:27% 43% 30%}.goods>div{border-right:1px solid #111;border-bottom:1px solid #111;padding:6px;min-height:120px}.goods>div:last-child{border-right:0}.decl{padding:8px;border-bottom:1px solid #111;min-height:75px}.treat{display:grid;grid-template-columns:repeat(4,1fr)}.treat>div{border-right:1px solid #111;border-bottom:1px solid #111;padding:6px;min-height:48px}.treat>div:nth-child(4n){border-right:0}.issue{display:grid;grid-template-columns:1fr 1fr}.issue>div{padding:8px;min-height:105px;border-right:1px solid #111}.issue>div:last-child{border-right:0}.sign{margin-top:45px;border-top:1px solid #111;text-align:center;padding-top:3px}.foot{padding:5px 8px;border-top:1px solid #111;font-size:7px;text-align:center}.watermark{position:fixed;left:30%;top:46%;font-size:68px;font-weight:800;color:rgba(0,0,0,.045);transform:rotate(-30deg)}.noprint{text-align:right;margin-top:10px}.noprint button{padding:9px 14px;background:#172033;color:white;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
- <div class="watermark">DRAFT</div><div class="sheet">
- <div class="gov"><div class="govmark">BRASIL</div><div class="govtitle"><h1>MINISTÉRIO DA AGRICULTURA E PECUÁRIA</h1><h2>CERTIFICADO FITOSSANITÁRIO / PHYTOSANITARY CERTIFICATE</h2></div><div class="draft">DRAFT</div></div>
- <div class="certno"><div><b>No. / Nº:</b> DRAFT</div><div><b>Export Order / Reference:</b> ${esc(d.order)}</div></div>
- <div class="intro">Plant Protection Organization of Brazil / Organização Nacional de Proteção Fitossanitária do Brasil<br><b>TO: PLANT PROTECTION ORGANIZATION(S) OF THE DECLARED COUNTRY OF IMPORT</b></div>
- <div class="sectiontitle">DESCRIPTION OF CONSIGNMENT / DESCRIÇÃO DA REMESSA</div>
- <div class="grid2"><div class="cell"><div class="label">1. Name and address of exporter / Nome e endereço do exportador</div>${party(exp)}</div><div class="cell"><div class="label">2. Declared name and address of consignee / Nome e endereço declarado do consignatário</div>${party(imp)}</div></div>
- <div class="route"><div class="cell"><div class="label">3. Place of origin / Local de origem</div>BRAZIL<br>${esc(d.origin)}</div><div class="cell"><div class="label">4. Declared means of conveyance / Meio de transporte declarado</div>MARITIME<br>Booking: ${esc(d.booking)}</div><div class="cell"><div class="label">5. Declared point of entry / Ponto de entrada declarado</div>${esc(d.destiny)}</div></div>
- <div class="goods"><div><div class="label">6. Distinguishing marks; number and description of packages / Marcas; número e descrição das embalagens</div>${esc(d.containerQty)} × ${esc(d.containerType)}<br><br>${esc(d.totalBags||'')} ${esc(d.packing)}<br><br>PO / LOT: ${esc(d.order)}</div><div><div class="label">7. Name of produce and quantity declared / Nome do produto e quantidade declarada</div><b>${esc(d.description||d.product)}</b><br><br>${d.totalKg?Number(d.totalKg).toLocaleString('en-US')+' KG':esc(d.quantityTon)+' MT'}<br><br>PRODUCT OF BRAZIL</div><div><div class="label">8. Botanical name of plants / Nome botânico das plantas</div><br><br><div class="label">Containers / Contêineres</div>${(d.containers||[]).map(c=>esc(c.container||c.number||'')).filter(Boolean).join('<br>')}</div></div>
- <div class="sectiontitle">DISINFESTATION AND/OR DISINFECTION TREATMENT / TRATAMENTO</div>
- <div class="treat"><div><div class="label">Date / Data</div></div><div><div class="label">Treatment / Tratamento</div></div><div><div class="label">Chemical / Ingrediente ativo</div></div><div><div class="label">Concentration / Concentração</div></div><div><div class="label">Duration / Duração</div></div><div><div class="label">Temperature / Temperatura</div></div><div><div class="label">Additional information / Informação adicional</div></div><div><div class="label">Fumigation company / Empresa</div></div></div>
- <div class="sectiontitle">ADDITIONAL DECLARATION / DECLARAÇÃO ADICIONAL</div><div class="decl">Additional Declaration to be populated from the Shipping Instruction / Import Permit requirements registered for this Order.</div>
- <div class="sectiontitle">CERTIFICATION / CERTIFICAÇÃO</div><div class="decl">This draft reproduces the operational fields required for preparation of a phytosanitary certificate. Official certification, statements, validation, signature, stamp and issuance are reserved exclusively for the competent Brazilian plant protection authority.</div>
- <div class="issue"><div><b>Place of issue / Local de emissão</b><br><br>Date / Data:<br><br>Additional reference:<div class="sign">Prepared for official submission</div></div><div><b>Authorized officer / Fiscal Federal Agropecuário</b><div class="sign">RESERVED FOR OFFICIAL MAPA SIGNATURE / STAMP</div></div></div>
- <div class="foot">DRAFT ONLY — NÃO VÁLIDO COMO CERTIFICADO FITOSSANITÁRIO OFICIAL — Official issuance must be performed by the competent authority.</div>
- </div><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
- w.document.close();
 }
 
 
@@ -10889,6 +10871,7 @@ Packing|Embalagem
 50 kg bags|Sacos de 50 kg
 Origin Certificate|Certificado de origem
 Phyto Certificate|Certificado fitossanitário
+Fumigation Certificate|Certificado de fumigação
 Phyto|Fitossanitário
 Fumigation|Fumigação
 Insurance|Seguro
@@ -16590,5 +16573,6 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 }
 
 </style>
+<script src="js/broker-certificates.js?v=20261206"></script>
 </body>
 </html>
