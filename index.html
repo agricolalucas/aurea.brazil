@@ -4423,7 +4423,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td><input id="draftResp-invoice" placeholder="Responsável"></td>
               <td id="draftDate-invoice">—</td>
               <td>
-                <button class="btn primary" onclick="generateModernCommercialInvoiceDraft()">Gerar Draft</button>
+                <button class="btn primary" onclick="generateModernCommercialInvoiceDraft()">Gerar Invoice</button>
                 <button class="btn" onclick="generateModernCommercialInvoiceDraft()">Visualizar</button>
               </td>
             </tr>
@@ -8521,6 +8521,27 @@ function generateFiepOriginDraft(){
 }
 
 
+async function commercialInvoiceAdvanceCents(order,currency){
+ const client=window.aesSharedClient;
+ if(!client)throw Error('Financeiro indisponível para consultar o adiantamento.');
+ const invoiceCurrency=String(currency).trim().toUpperCase();
+ let advanceCents=0;
+ const pageSize=500;
+ for(let offset=0;;offset+=pageSize){
+  const {data,error}=await client.from('aes_finance_order_movements')
+   .select('amount,currency,payment_type').eq('order_number',order)
+   .eq('movement_type','receipt').order('id').range(offset,offset+pageSize-1);
+  if(error)throw Error('Não foi possível consultar o adiantamento no Financeiro.');
+  for(const receipt of data){
+   if(String(receipt.currency||'').trim().toUpperCase()===invoiceCurrency&&
+      /^(advance payment|adiantamento)$/i.test(String(receipt.payment_type||'').trim())){
+    advanceCents+=Math.round(Number(receipt.amount)*100);
+   }
+  }
+  if(data.length<pageSize)return advanceCents;
+ }
+}
+
 async function commercialInvoiceData(order,localTrucks){
  const client=window.aesSharedClient;
  const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===order);
@@ -8578,7 +8599,10 @@ async function generateModernCommercialInvoiceDraft(){
  const savedPrice=Number(contract.unit_price);
  const unit=contract.unit_price!=null&&Number.isFinite(savedPrice)&&savedPrice>0?savedPrice:null;
  const total=qty!=null&&unit!=null?qty*unit:null;
- const currency=contract.currency||details.contractCurrency||'';
+ const currency=contract.currency||details.contractCurrency||'USD';
+ const advanceCents=await commercialInvoiceAdvanceCents(d.order,currency);
+ if(w.closed)return;
+ const balance=total==null?null:(Math.round(total*100)-advanceCents)/100;
  const number=(n,digits=6)=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:digits});
  const money=(n,digits=2)=>n==null?'—':[esc(currency),n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:digits})].filter(Boolean).join(' ');
  const weight=n=>n==null?'—':number(n,3)+' kg';
@@ -8595,9 +8619,9 @@ async function generateModernCommercialInvoiceDraft(){
      +shippingBox('Vessel',vessel)+shippingBox('Bill of Lading',blNumber);
  w.document.open();
  aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Commercial Invoice ${esc(d.order)}</title><style>
- @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:28px;font-size:9.5px;line-height:1.38}.page{min-height:270mm;display:flex;flex-direction:column}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #172033;padding-bottom:8px}.title{text-align:right}.title h1{font-size:23px;margin:0;letter-spacing:1.2px}.draft{display:inline-block;border:1px solid #172033;padding:3px 9px;margin-top:5px;font-weight:800;letter-spacing:1.5px}.ref{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}.box{border:1px solid #d1d5db;padding:5px 7px;min-height:32px;overflow-wrap:anywhere}.lbl{font-size:7.5px;text-transform:uppercase;font-weight:700;letter-spacing:.45px;color:#6b7280;margin-bottom:4px}.parties{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}.party{border:1px solid #d1d5db;padding:6px 8px;min-height:0;overflow-wrap:anywhere}.section{margin-top:8px;background:#172033;color:#fff;padding:6px 8px;text-transform:uppercase;font-weight:700;letter-spacing:.6px}.ship{display:grid;grid-template-columns:repeat(4,1fr)}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #d1d5db;padding:7px;vertical-align:top}th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.right{text-align:right}.summary{margin-left:auto;width:45%;margin-top:8px}.summary div{display:flex;justify-content:space-between;border-bottom:1px solid #d1d5db;padding:6px 3px}.summary .total{font-size:13px;font-weight:800;border-top:2px solid #172033;border-bottom:2px solid #172033}.grid2{display:grid;grid-template-columns:1fr 1fr}.terms{border:1px solid #d1d5db;padding:9px;min-height:85px}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:24px}.line{border-top:1px solid #172033;padding-top:5px}.footer{margin-top:auto;border-top:1px solid #d1d5db;padding-top:10px;display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;color:#4b5563}.footerLogo{max-width:100px;max-height:52px;object-fit:contain}.footerName{font-weight:800;color:#172033;font-size:10px}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:white;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
+ @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:28px;font-size:9.5px;line-height:1.38}.page{min-height:270mm;display:flex;flex-direction:column}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #172033;padding-bottom:8px}.title{text-align:right}.title h1{font-size:23px;margin:0;letter-spacing:1.2px}.ref{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}.box{border:1px solid #d1d5db;padding:5px 7px;min-height:32px;overflow-wrap:anywhere}.lbl{font-size:7.5px;text-transform:uppercase;font-weight:700;letter-spacing:.45px;color:#6b7280;margin-bottom:4px}.parties{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}.party{border:1px solid #d1d5db;padding:6px 8px;min-height:0;overflow-wrap:anywhere}.section{margin-top:8px;background:#172033;color:#fff;padding:6px 8px;text-transform:uppercase;font-weight:700;letter-spacing:.6px}.ship{display:grid;grid-template-columns:repeat(4,1fr)}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #d1d5db;padding:7px;vertical-align:top}th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.right{text-align:right}.summary{margin-left:auto;width:45%;margin-top:8px}.summary div{display:flex;justify-content:space-between;border-bottom:1px solid #d1d5db;padding:6px 3px}.summary .total{font-size:13px;font-weight:800;border-top:2px solid #172033;border-bottom:2px solid #172033}.grid2{display:grid;grid-template-columns:1fr 1fr}.terms{border:1px solid #d1d5db;padding:9px;min-height:85px}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:24px}.line{border-top:1px solid #172033;padding-top:5px}.footer{margin-top:auto;border-top:1px solid #d1d5db;padding-top:10px;display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;color:#4b5563}.footerLogo{max-width:100px;max-height:52px;object-fit:contain}.footerName{font-weight:800;color:#172033;font-size:10px}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:white;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
  <div class="page">
- <div class="top"><div><b style="font-size:17px">${esc(exp.company||'EXPORTER')}</b><div style="margin-top:4px">${exp.address?esc(exp.address):''}</div></div><div class="title"><h1>COMMERCIAL INVOICE</h1><div>International Trade Document</div><div class="draft">DRAFT</div></div></div>
+ <div class="top"><div><b style="font-size:17px">${esc(exp.company||'EXPORTER')}</b><div style="margin-top:4px">${exp.address?esc(exp.address):''}</div></div><div class="title"><h1>COMMERCIAL INVOICE</h1><div>International Trade Document</div></div></div>
  <div class="ref"><div class="box"><div class="lbl">Invoice / Order Reference</div><b>${esc(d.order)}</b></div>${road?shippingBox('Means of Transport','Road'):shippingBox('Booking',bookingNumber)}<div class="box"><div class="lbl">Shipment</div>${value(shipment)}</div><div class="box"><div class="lbl">Currency</div><b>${value(currency)}</b></div></div>
  <div class="parties"><div class="party"><div class="lbl">Exporter / Seller</div>${party(exp)}</div><div class="party"><div class="lbl">Importer / Buyer</div>${party(imp)}</div>
  <div class="party"><div class="lbl">Consignee</div>${party(consignee)}</div>
@@ -8607,7 +8631,7 @@ async function generateModernCommercialInvoiceDraft(){
  <div class="box"><div class="lbl">Incoterm</div>${value(incoterm)}</div><div class="box"><div class="lbl">Packing</div>${value(packing)}</div><div class="box"><div class="lbl">Net Weight</div>${weight(netKg>0?netKg:null)}</div><div class="box"><div class="lbl">Gross Weight</div>${weight(grossKg)}</div></div>
  <div class="section">Goods & Values</div>
  <table><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b><br>Origin: Brazil<br>Order / PO: ${esc(d.order)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
- <div class="summary"><div><span>Subtotal</span><b>${money(total)}</b></div><div><span>Additional Charges</span><span>${money(total==null?null:0)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
+ <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
  <div class="section">Payment & Banking Information</div>
  <div class="grid2"><div class="terms"><div class="lbl">Payment Terms / Order</div>${paymentAdvance}${multiline(details.contractPaymentDescription)}</div><div class="terms"><div class="lbl">Bank Details</div>${bank}</div></div>
  <div class="section">Remarks</div><div class="terms" style="min-height:58px">Goods of Brazilian origin.<br>${esc(d.notes||'')}${road?'':'<br>Containers: '+value(containers)}</div>
