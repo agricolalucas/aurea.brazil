@@ -8502,109 +8502,196 @@ function generateBLDirect(){
 
 
 async function generateCarrierStyleBL(){
-  const d=brokerOrderData(), esc=escContract;
-  const w=window.open('','_blank');
-  if(!w){notify('Permita pop-ups para visualizar o Draft BL.');return;}
-  w.document.body.textContent='Carregando Bill of Lading…';
-  try{
-    const [registered,shipment]=await Promise.all([loadBrokerRegisteredContainers(d.order),loadPackingShipment(d)]);
-    if(w.closed)return;
-    const {details,booked,savedBL}=shipment;
-    const exp=d.exporter||{};
-    const shipper=details.siShipper?.trim()?lookupUserDetails(details.siShipper.trim()):exp;
-    const consignee=({to_order:'TO ORDER',bank:'TO ORDER OF BANK'})[savedBL.blf_consignee_type]
-      ||(shipment.consignee.company?shipment.consignee:lookupUserDetails(savedBL.blf_importer||d.importer?.company));
-    const logo=aesExporterLogo(exp.company);
-    const value=(text)=>esc(text==null||text===''?'—':text);
-    const multiline=text=>value(text).replace(/\r?\n/g,'<br>');
-    const party=p=>typeof p==='string'?multiline(p):[p?.company,p?.address,p?.country,p?.tax?'Tax ID: '+p.tax:'',p?.email,p?.phone].filter(Boolean).map(multiline).join('<br>')||'—';
-    const field=(label,content)=>`<div class="field"><div class="label">${label}</div>${content}</div>`;
-    const text=(label,content)=>field(label,multiline(content));
-    const portOfLoading=booked.brPOL||savedBL.blf_port_loading||d.origin;
-    const portOfDischarge=booked.brPOD||savedBL.blf_port_discharge||d.destiny;
-    const voyage=booked.brVoyage||booked.voyage||savedBL.blf_voyage;
-    const freightQuote=(booked.quotes||[]).find(quote=>quote.status==='Accepted');
-    const containers=(registered.length?registered:d.containers||[]).filter(c=>c.number||c.container).map(c=>({
-      number:c.number||c.container,
-      seal:c.seal||c.carrierSeal,
-      type:c.sizeType||c.containerType||d.containerType,
-      bags:c.bagCount??c.items,
-      net:c.netWeightKg??c.netWeight,
-      gross:c.grossWeightKg??c.grossWeight,
-      cbm:c.cbm
-    }));
-    const number=entry=>typeof entry==='number'?entry:Number(String(entry??'').trim().match(/^\d+(?:[.,]\d+)?$/)?.[0].replace(',','.'));
-    const sum=key=>{
-      const values=containers.map(c=>number(c[key]));
-      return values.length&&values.every(value=>Number.isFinite(value)&&value>0)?values.reduce((total,value)=>total+value,0):null;
+  const order = brokerOrderData();
+  if (!order.order) {
+    notify('Selecione uma ordem para gerar o Draft BL.');
+    return;
+  }
+  const preview = window.open('', '_blank');
+  if (!preview) {
+    notify('Permita pop-ups para visualizar o Draft BL.');
+    return;
+  }
+  preview.document.body.textContent = 'Carregando Bill of Lading…';
+
+  try {
+    const [registered, shipment] = await Promise.all([
+      loadBrokerRegisteredContainers(order.order),
+      loadPackingShipment(order)
+    ]);
+    if (preview.closed) return;
+
+    const { details, booked, savedBL } = shipment;
+    const shipper = details.siShipper?.trim() ? lookupUserDetails(details.siShipper.trim()) : order.exporter;
+    const consignee = ({to_order:'TO ORDER',bank:'TO ORDER OF BANK'})[savedBL.blf_consignee_type]
+      || (shipment.consignee.company ? shipment.consignee : lookupUserDetails(savedBL.blf_importer || order.importer?.company));
+    const notifyParty = shipment.notify1.company ? shipment.notify1 : lookupUserDetails(savedBL.blf_notify);
+    const acceptedQuote = (booked.quotes || []).find(quote => quote.status === 'Accepted');
+    const loading = booked.brPOL || savedBL.blf_port_loading || order.origin;
+    const discharge = booked.brPOD || savedBL.blf_port_discharge || order.destiny;
+    const booking = shipment.booking;
+    const billNumber = booked.brBLNo || booked.blNumber || details.bl_number || details.blNumber || savedBL.blf_bl_number;
+    const vesselVoyage = [shipment.vessel, booked.brVoyage || booked.voyage || savedBL.blf_voyage].filter(Boolean).join(' / ');
+    const containers = (registered.length ? registered : order.containers || [])
+      .filter(container => container.number || container.container)
+      .map(container => ({
+        number: container.number || container.container,
+        seal: [container.seal || container.carrierSeal, container.otherSeal].filter(Boolean).join(' / '),
+        type: container.sizeType || container.containerType || order.containerType,
+        bags: container.bagCount ?? container.items,
+        net: container.netWeightKg ?? container.netWeight,
+        gross: container.grossWeightKg ?? container.grossWeight,
+        cbm: container.cbm
+      }));
+
+    const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+    const parse = entry => {
+      if (typeof entry === 'number') return entry;
+      const raw = String(entry ?? '').trim();
+      return /^\d+(?:[.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
     };
-    const measure=(entry,unit='')=>{
-      const parsed=number(entry);
-      return Number.isFinite(parsed)?value(parsed.toLocaleString('en-US',{maximumFractionDigits:3})+unit):value(entry);
+    const displayNumber = entry => Number.isFinite(parse(entry)) ? format.format(parse(entry)) : entry;
+    const total = (key, noContainers) => {
+      if (!containers.length) return displayNumber(noContainers);
+      const values = containers.map(container => parse(container[key]));
+      return values.every(value => Number.isFinite(value) && value > 0)
+        ? format.format(values.reduce((sum, value) => sum + value, 0))
+        : '';
     };
-    const bags=containers.length?sum('bags'):d.totalBags||null;
-    const net=containers.length?sum('net'):d.totalKg||null;
-    const gross=sum('gross'), cbm=sum('cbm');
-    const count=containers.length||d.containerQty;
-    const marks=[savedBL.blf_shipping_marks,...containers.map(c=>[c.number,c.seal].filter(Boolean).join(' / '))].filter(Boolean).map(multiline).join('<br>')||'—';
-    const description=[
-      count&&d.containerType?[count,d.containerType].join(' × '):'',
-      details.siGoods||d.description||d.product,
-      details.contractHsCode?'HS Code: '+details.contractHsCode:'',
-      savedBL.blf_crop?'Crop: '+savedBL.blf_crop:'',
-      d.packing
-    ].filter(Boolean).map(multiline).join('<br>')||'—';
-    const rows=containers.map(c=>`<tr><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${measure(c.bags)}</td><td>${measure(c.net,' KG')}</td><td>${measure(c.gross,' KG')}</td><td>${measure(c.cbm,' CBM')}</td></tr>`).join('');
-    aesWriteOrderPdf(w.document,`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Draft BL ${esc(d.order)}</title><style>
-    @page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;color:#172033;background:#fff;font:10px/1.35 Arial,Helvetica,sans-serif}.page{max-width:1120px;margin:22px auto;padding:0 16px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #172033;padding:0 0 10px;margin-bottom:6px}.logo{max-width:125px;max-height:52px;object-fit:contain}.shipper-name{font-size:14px;font-weight:700}.title{text-align:right}.title h1{margin:0;font-size:21px}.draft{font-weight:800;letter-spacing:.09em;border:1px solid #172033;padding:2px 6px;display:inline-block}.section{margin:8px 0 0;background:#172033;color:#fff;font-weight:700;padding:4px 6px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #a3adba;border-left:1px solid #a3adba}.field{min-width:0;padding:4px 6px;border-right:1px solid #a3adba;border-bottom:1px solid #a3adba;overflow-wrap:anywhere;break-inside:avoid}.label{color:#475569;font-size:8px;font-weight:700;margin-bottom:2px}.party-row{display:grid;grid-template-columns:1fr 1fr;break-inside:avoid}.party-row .grid{border-top:0;border-left:0}.party-row .grid>.field:last-child:nth-child(odd){grid-column:1/-1}.party-row .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.note{margin:6px 0 0;color:#475569;font-size:8px;font-weight:700}.numeric{text-align:right}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #a3adba;padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f1f4f7;font-size:8px}tr{break-inside:avoid}.noprint{margin-top:10px;text-align:right}.noprint button{background:#172033;color:white;border:0;border-radius:4px;padding:7px 10px}@media print{.page{margin:0;padding:0;max-width:none}.noprint{display:none}}
-    </style></head><body><main class="page">
-    <header class="top">
-      <div>${logo?`<img class="logo" alt="Exporter logo" src="${logo}">`:`<div class="shipper-name">${value(exp.company)}</div>`}</div>
-      <div class="title"><span class="draft">DRAFT</span><h1>BILL OF LADING</h1><div>Port-to-port or combined transport</div></div>
-    </header>
-    <div class="grid party-row">
-      ${field('1. Shipper',party(shipper))}
-      <div class="grid">${text('Booking No.',shipment.booking)}${text('Bill of Lading No.',booked.brBLNo||booked.blNumber||details.bl_number||details.blNumber||savedBL.blf_bl_number)}${text('Export References',d.order)}</div>
-    </div>
-    <div class="grid party-row">
-      ${field('2. Consignee',party(consignee))}
-      <div class="grid">${text('Forwarding Agent and References',freightQuote?.company||booked.forwarder)}${text('Point and Country of Origin',shipper.country)}</div>
-    </div>
-    <div class="grid party-row">
-      ${field('3. Notify Party',party(shipment.notify1.company?shipment.notify1:savedBL.blf_notify))}
-      ${field('Also Notify Party / Routing &amp; Instructions',party(shipment.notify2))}
-    </div>
-    <div class="section">Routing</div>
-    <div class="grid">
-      ${text('4. Pre-Carriage By',savedBL.blf_pre_carriage||booked.preCarriage)}
-      ${text('5. Place of Receipt',savedBL.blf_place_receipt||booked.placeOfReceipt||portOfLoading)}
-      ${text('6. Ocean Vessel / Voyage No.',[shipment.vessel,voyage].filter(Boolean).join(' / '))}
-      ${text('7. Port of Loading',portOfLoading)}
-      ${text('8. Port of Discharge',portOfDischarge)}
-      ${text('9. Place of Delivery',savedBL.blf_place_delivery||booked.placeOfDelivery||portOfDischarge)}
-      ${text('Service Contract No.',booked.serviceContractNo)}
-      ${text('Doc. Form No.',booked.docFormNo)}
-      ${text('Type of Movement',booked.movementType||savedBL.blf_movement_type)}
-      ${text('Freight Terms',savedBL.blf_freight_status||booked.freightStatus)}
-      ${text('Laden on Board Date',savedBL.blf_onboard_date||savedBL.blf_laden)}
-      ${text('Place and Date of Issue',savedBL.blf_place_date_issue)}
-    </div>
-    <div class="section">Particulars Furnished by Shipper</div>
-    <table><colgroup><col style="width:22%"><col style="width:14%"><col style="width:36%"><col style="width:14%"><col style="width:14%"></colgroup>
-      <thead><tr><th>Marks &amp; Nos. / Container &amp; Seal</th><th>No. of Containers or Packages</th><th>Description of Goods</th><th>Gross Weight</th><th>Measurement</th></tr></thead>
-      <tbody><tr><td>${marks}</td><td>${measure(count,' containers')}<br>${measure(bags,' bags')}</td><td>${description}<br><b>Net Weight Total:</b> ${measure(net,' KG')}</td><td class="numeric">${measure(gross,' KG')}</td><td class="numeric">${measure(cbm,' CBM')}</td></tr></tbody>
-    </table>
-    <div class="section">Container Particulars</div>
-    <table><colgroup><col style="width:19%"><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
-      <thead><tr><th>Container No.</th><th>Carrier Seal No.</th><th>Size / Type</th><th>No. of Bags</th><th>Net Weight</th><th>Gross Weight</th><th>CBM</th></tr></thead>
-      <tbody>${rows||'<tr><td colspan="7">No containers registered for this order.</td></tr>'}</tbody>
-    </table>
-    <div class="note">DRAFT FOR REVIEW ONLY — Order ${esc(d.order)}</div>
-    <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div>
-    </main></body></html>`);
-    w.document.close();
-  }catch(error){
-    if(!w.closed)w.document.body.textContent='Não foi possível abrir o Draft BL. '+error.message;
+    const count = containers.length || order.containerQty;
+    const packages = total('bags', order.totalBags || '');
+    const marks = [
+      savedBL.blf_shipping_marks,
+      ...containers.slice(0, 4).map(container => [container.number, container.seal].filter(Boolean).join(' / ')),
+      containers.length > 4 ? 'See Packing Details for remaining containers.' : ''
+    ].filter(Boolean).join('\n');
+    const description = [
+      count && order.containerType ? count + ' × ' + order.containerType : '',
+      details.siGoods || order.description || order.product,
+      order.packing
+    ].filter(Boolean).join('\n');
+    const party = item => typeof item === 'string' ? item : [
+      item?.company, item?.address, item?.country, item?.tax ? 'Tax ID: ' + item.tax : '', item?.email, item?.phone
+    ].filter(Boolean).join('\n');
+    const value = entry => escContract(entry == null || entry === '' ? '—' : entry);
+    const field = (label, entry) => `<div class="field"><b>${label}</b><div>${value(entry)}</div></div>`;
+    const group = (title, content) => `<section><h2>${title}</h2>${content}</section>`;
+    const grid = (fields, columns = 3) => `<div class="grid cols-${columns}">${fields.map(([label, entry]) => field(label, entry)).join('')}</div>`;
+    const header = (title, subtitle) => `<header><div><h1>${title}</h1><div class="subtitle">${subtitle}</div></div><strong class="draft">DRAFT</strong></header>`;
+    const footer = `<footer>DRAFT FOR REVIEW ONLY · Order ${escContract(order.order)}</footer>`;
+    const rows = containers.map(container => `<tr>${[
+      container.number, container.seal, container.type, displayNumber(container.bags),
+      displayNumber(container.net), displayNumber(container.gross), displayNumber(container.cbm)
+    ].map(entry => `<td>${value(entry)}</td>`).join('')}</tr>`).join('');
+
+    aesWriteOrderPdf(preview.document, `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Draft BL ${escContract(order.order)}</title>
+<style>
+@page{size:A4;margin:10mm}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f6;color:#142639;font:10px/1.32 Arial,Helvetica,sans-serif}
+.sheet{width:min(190mm,100%);margin:12px auto;background:white;padding:10px}
+header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:9px}
+h1{margin:0;font-size:24px;line-height:1.1}
+.subtitle{margin-top:3px;color:#40576c}
+.draft{font-size:19px;color:#a13132}
+section{margin-top:7px}
+h2{margin:0;padding:4px 6px;background:#e6eef5;border:1px solid #a8b9c8;font-size:9px;text-transform:uppercase;break-after:avoid}
+.grid{display:grid;border-left:1px solid #a8b9c8}
+.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.parties{display:grid;grid-template-columns:53% 47%;break-inside:avoid}
+.parties>.field{border-left:1px solid #a8b9c8}
+.parties>.grid{border-left:0}
+.parties h2,.parties .grid>.field:only-child{grid-column:1/-1}
+.field{padding:4px 6px;background:#f5f8fb;border:solid #a8b9c8;border-width:0 1px 1px 0;min-width:0;overflow-wrap:anywhere}
+.field>b{display:block;color:#40576c;font-size:8.5px;margin-bottom:2px}
+.field>div{white-space:pre-line}
+.cargo{grid-template-columns:32% 68%}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{padding:4px 6px;border:1px solid #a8b9c8;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#e6eef5;color:#40576c;font-size:8.5px}
+thead{display:table-header-group}
+tr,.field{break-inside:avoid}
+footer{border-top:1px solid #a8b9c8;margin-top:12px;padding-top:5px;color:#a13132;font-weight:bold;font-size:8px}
+.print-button{margin:10px auto;text-align:center}
+button{border:0;border-radius:4px;background:#142639;color:white;padding:7px 12px;cursor:pointer}
+@media print{
+  body{background:white}
+  .sheet{width:auto;padding:0;margin:0}
+  .packing-sheet{break-before:page}
+  .print-button{display:none}
+}
+</style></head><body>
+<main class="sheet">
+  ${header('BILL OF LADING', 'Port-to-port or combined transport')}
+  <section class="parties"><h2>Parties and References</h2>
+    ${field('Shipper', party(shipper))}
+    ${grid([
+      ['Booking No.', booking], ['Bill of Lading No.', billNumber],
+      ['Carrier', booked.brCarrierLegalName || booked.brLine || booked.carrier], ['Export References', order.order]
+    ], 2)}
+    ${field('Consignee', party(consignee))}
+    ${grid([
+      ['Forwarding Agent / References', booked.forwarder || acceptedQuote?.company],
+      ['Point and Country of Origin', shipper?.country]
+    ], 2)}
+    ${field('Notify Party', party(notifyParty))}
+    ${grid([['Also Notify Party / Routing Instructions', [party(shipment.notify2), booked.routingInstructions].filter(Boolean).join('\n')]], 2)}
+  </section>
+  ${group('Transport', grid([
+    ['Pre-Carriage by', savedBL.blf_pre_carriage || booked.preCarriage], ['Place of Receipt', savedBL.blf_place_receipt || booked.placeOfReceipt || loading],
+    ['Ocean Vessel / Voyage No.', vesselVoyage], ['Port of Loading', loading], ['Port of Discharge', discharge],
+    ['Place of Delivery', savedBL.blf_place_delivery || booked.placeOfDelivery || discharge],
+    ['Service Contract No.', booked.serviceContractNo], ['Doc. Form No.', booked.docFormNo],
+    ['Type of Movement / Service Terms', [booked.movementType || savedBL.blf_movement_type, booked.serviceTerms].filter(Boolean).join(' / ')]
+  ]))}
+  ${group('Cargo Particulars', `<div class="grid cargo">${field('Marks &amp; Nos. / Container &amp; Seal Nos.', marks)}${field('Description of Goods', description)}</div>`
+    + grid([
+      ['Containers / Packages', [count && count + ' containers', packages && packages + ' packages'].filter(Boolean).join(' / ')],
+      ['Gross Weight (kg)', total('gross', savedBL.blf_gross)], ['Net Weight (kg)', total('net', savedBL.blf_net || order.totalKg || '')],
+      ['Measurement (m³)', total('cbm', savedBL.blf_cbm)]
+    ], 4)
+    + grid([['Total Containers / Packages in Words', savedBL.blf_packages_in_words], ['Declared Cargo Value / Currency', savedBL.blf_declared_value]], 2))}
+  ${group('Freight &amp; Charges', grid([
+    ['Description', savedBL.blf_freight_info], ['Revenue Tons', savedBL.blf_revenue_tons], ['Rate / Per', savedBL.blf_freight_rate],
+    ['Amount / Currency', savedBL.blf_freight_amount ? [savedBL.blf_freight_amount, savedBL.blf_freight_currency].filter(Boolean).join(' ') : ''],
+    ['Prepaid / Collect', savedBL.blf_freight_status || booked.freightStatus], ['Freight &amp; Charges Payable at / by', savedBL.blf_freight_payable]
+  ]))}
+  ${group('Issue Details', grid([
+    ['Date of Receipt', savedBL.blf_receipt_date || booked.receiptDate], ['Date Laden on Board', savedBL.blf_onboard_date || booked.onBoardDate],
+    ['Date of Issue', shipment.blDate], ['Place of Issue', savedBL.blf_original_issue_place || booked.placeOfIssue || savedBL.blf_place_date_issue],
+    ['No. of Originals', savedBL.blf_original_bls], ['Issuing Agent / Carrier Representative', savedBL.blf_carrier_signature]
+  ]))}
+  ${footer}
+</main>
+<section class="sheet packing-sheet">
+  ${header('PACKING DETAILS', 'Bill of Lading continuation sheet')}
+  ${grid([['Bill of Lading No.', billNumber], ['Booking No.', booking], ['Ocean Vessel / Voyage No.', vesselVoyage]])}
+  ${group('Container Details', `<table>
+    <colgroup><col style="width:17%"><col style="width:17%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
+    <thead><tr><th>Container No.</th><th>Seal No.</th><th>Type / Size</th><th>Packages</th><th>Net (kg)</th><th>Gross (kg)</th><th>Volume (m³)</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="7">No containers registered for this order.</td></tr>'}</tbody>
+  </table>`)}
+  ${group('Customs and Cargo References', grid([
+    ['NCM / HS Code / NALADI', [savedBL.blf_ncm || shipment.hsCode, details.naladi].filter(Boolean).join(' / ')],
+    ['Crop Year', savedBL.blf_crop || details.crop_year], ['Wood Packaging', details.wood_packaging],
+    ['DU-E', details.due_number || details.due || savedBL.blf_due], ['LPCO', details.lpco_key || details.lpco_number || details.lpco || savedBL.blf_lpco],
+    ['RUC', details.ruc || savedBL.blf_ruc], ['Phytosanitary Import Permit / Reference No.', details.phytosanitary_import_permit || details.import_permit],
+    ['Other Customs References', savedBL.blf_po]
+  ]))}
+  ${group('Additional Details', grid([
+    ['Contact Details / Routing Instructions', party(shipment.notify2)],
+    ['Remarks / Shipping Declarations', savedBL.blf_notes]
+  ], 2))}
+  ${footer}
+</section>
+<div class="print-button"><button type="button" onclick="window.print()">Print / Save PDF</button></div>
+</body></html>`);
+    preview.document.close();
+  } catch (error) {
+    if (!preview.closed) preview.document.body.textContent = 'Não foi possível abrir o Draft BL. ' + error.message;
   }
 }
 
