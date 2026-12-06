@@ -354,11 +354,10 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-stage-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @media(max-width:900px){#bookingrequest .br-hero{align-items:flex-start;flex-direction:column}#bookingrequest .br-flow{grid-template-columns:repeat(2,1fr)}#bookingrequest .br-section-head{flex-wrap:wrap}}
 </style><style>
-#finance .fin-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:600px;gap:5px;margin-bottom:6px}
-#finance .fin-summary-tile{min-width:0;padding:5px 8px;background:#fff;border:1px solid var(--line);border-radius:6px}
-#finance .fin-summary-label{font-size:11px;line-height:1.2;color:var(--muted)}
+#finance .fin-summary-grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px;margin-bottom:6px}
+#finance .fin-summary-tile{flex:0 0 auto;inline-size:max-content;max-inline-size:100%;min-inline-size:0;padding:5px 8px;background:#fff;border:1px solid var(--line);border-radius:6px}
+#finance .fin-summary-label{contain:inline-size;overflow-wrap:anywhere;font-size:11px;line-height:1.2;color:var(--muted)}
 #finance .fin-summary-tile h2{margin:2px 0 0;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-@media(max-width:700px){#finance .fin-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #finance #financeOrderList{padding:7px 10px}
 #finance #financeOrderListHeader{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0 0 5px}
 #finance #financeOrderListHeader h2{margin:0;font-size:16px;line-height:1.2}
