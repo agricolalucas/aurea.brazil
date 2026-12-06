@@ -8785,7 +8785,7 @@ async function generateModernCommercialInvoiceDraft(){
  <div class="ship">${routeFields}
  ${shippingBox('Incoterm',incoterm)}${shippingBox('Packing',packing,!showForecast)}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
  <div class="section">Goods & Values</div>
- <table class="goods"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
+ <table class="goods"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil<br>Incoterm: ${value(incoterm)}<br>Packing: ${value(packing)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
  <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
  <div class="section">Shipment Weights & Payment</div>
  <div class="grid2 invoice-payment">
