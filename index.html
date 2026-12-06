@@ -356,7 +356,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 </style><style>
 #finance .fin-summary-grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px;margin-bottom:6px}
 #finance .fin-summary-tile{flex:0 0 auto;inline-size:max-content;max-inline-size:100%;min-inline-size:0;padding:5px 8px;background:#fff;border:1px solid var(--line);border-radius:6px}
-#finance .fin-summary-label{contain:inline-size;overflow-wrap:anywhere;font-size:11px;line-height:1.2;color:var(--muted)}
+#finance .fin-summary-label{overflow-wrap:anywhere;font-size:11px;line-height:1.2;color:var(--muted)}
 #finance .fin-summary-tile h2{margin:2px 0 0;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #finance #financeOrderList{padding:7px 10px}
 #finance #financeOrderListHeader{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0 0 5px}
@@ -4200,13 +4200,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="fin-summary-tile"><div class="fin-summary-label">Câmbio Fechado</div><h2 id="finFxClosed">USD 0.00</h2></div>
   </div>
 
-  <div class="card">
-    <div class="grid4">
-      <div><div class="sub">ACC em Aberto</div><h3 id="finAccOpen" style="margin:5px 0">USD 0.00</h3></div>
-      <div><div class="sub">Travas em Aberto</div><h3 id="finLocksOpen" style="margin:5px 0">USD 0.00</h3></div>
-      <div><div class="sub">NDF em Aberto</div><h3 id="finNdfOpen" style="margin:5px 0">USD 0.00</h3></div>
-      <div><div class="sub">Resultado Hedge</div><h3 id="finHedgeResultTotal" style="margin:5px 0">USD 0.00</h3></div>
-    </div>
+  <div class="fin-summary-grid">
+    <div class="fin-summary-tile"><div class="fin-summary-label">ACC em Aberto</div><h2 id="finAccOpen">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label">Travas em Aberto</div><h2 id="finLocksOpen">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label">NDF em Aberto</div><h2 id="finNdfOpen">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label">Resultado Hedge</div><h2 id="finHedgeResultTotal">USD 0.00</h2></div>
   </div>
 
   <div class="card" style="padding:10px 14px"><div class="toolbar" style="margin:0;gap:8px;flex-wrap:wrap" id="financeTabs"><button class="btn primary" onclick="switchFinanceTab('orders')" data-tab="orders">Orders e lançamentos</button><button class="btn" onclick="switchFinanceTab('ACC')" data-tab="ACC">ACC</button><button class="btn" onclick="switchFinanceTab('Trava de Câmbio')" data-tab="Trava de Câmbio">Trava de Câmbio</button><button class="btn" onclick="switchFinanceTab('NDF')" data-tab="NDF">NDF</button><button class="btn" onclick="switchFinanceTab('cash')" data-tab="cash">Expenses / Financial Cash Control</button></div></div>
