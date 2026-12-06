@@ -1888,7 +1888,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="card">
     <div class="grid3">
       <div><label>Order</label><input id="ocFilterOrder" placeholder="Buscar Order"></div>
-      <div><label>Booking</label><input id="ocFilterBooking" placeholder="Buscar Booking"></div>
+      <div><label for="ocFilterBooking">Booking</label><input id="ocFilterBooking" type="search" placeholder="Buscar Booking" oninput="filterOrderContainers()"></div>
       <div><label>Shipping Line</label><input id="ocFilterLine" placeholder="Buscar Shipping Line"></div>
     </div>
     <div class="toolbar" style="margin-top:12px">
@@ -6671,7 +6671,8 @@ function filterOrderContainers(){
   document.getElementById('ocNoMatches')?.remove();
   const view=document.querySelector('#ocViews [aria-pressed="true"]')?.dataset.viewFilter||'all';
   const order=getVal('ocFilterOrder').toLowerCase();
-  const booking=getVal('ocFilterBooking').toLowerCase();
+  const normalizeBooking=value=>value.toLowerCase().replace(/[\s\p{Dash_Punctuation}]+/gu,'');
+  const booking=normalizeBooking(getVal('ocFilterBooking'));
   const line=getVal('ocFilterLine').toLowerCase();
   const rows=[...body.querySelectorAll('tr[data-order]')];
   let hasMatches=false;
@@ -6687,7 +6688,7 @@ function filterOrderContainers(){
     const registered=records.filter(record=>record.number).length;
     const containerPending=registered===0||registered<Number(row.dataset.containerTotal);
     const matchesView=view==='all'||(view==='booking-confirmed'&&bookingConfirmed&&containerPending)||(terminalPending&&listed.length>0);
-    const matches=matchesView&&rowOrder.toLowerCase().includes(order)&&rowBooking.toLowerCase().includes(booking)&&rowLine.toLowerCase().includes(line);
+    const matches=matchesView&&rowOrder.toLowerCase().includes(order)&&normalizeBooking(rowBooking).includes(booking)&&rowLine.toLowerCase().includes(line);
     row.hidden=!matches;
     hasMatches=hasMatches||matches;
   }
