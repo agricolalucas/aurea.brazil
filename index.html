@@ -8734,7 +8734,7 @@ async function generateModernCommercialInvoiceDraft(){
  const advance=Number(details.contractAdvancePercent);
  const paymentAdvance=details.contractAdvanceRequired==='yes'&&advance>0?'<b>Advance payment</b> '+esc(advance)+'%<br>':'';
  const bank=details._selectedBankData?renderPdfBankDetails(details._selectedBankData):value(details.contractBankData);
- const shippingBox=(label,text,wide=false)=>`<div class="box${wide?' ship-wide':''}"><div class="lbl">${label}</div>${value(text)}</div>`;
+ const shippingBox=(label,text)=>`<div class="box"><div class="lbl">${label}</div>${value(text)}</div>`;
  const showForecast=Boolean(forecast&&forecast!=='—');
  const routeFields=road
    ? shippingBox('Place of Loading',details.contractRoadLoading||contract.port_of_loading||roadValues('loadingPlace')||schedule.loadingPlace||schedule.programLoadingPlace||schedule.origin)
@@ -8742,7 +8742,7 @@ async function generateModernCommercialInvoiceDraft(){
      +shippingBox('Road Carrier',roadValues('carrier'))
      +shippingBox('Truck Plate(s)',roadValues('plate'))+shippingBox('Shipment Date',shipmentDate)
    : shippingBox('Port of Loading',portOfLoading)+shippingBox('Port of Discharge',portOfDischarge)
-     +shippingBox('Vessel',vessel)+shippingBox('ETD',etd)+shippingBox('Bill of Lading',blNumber);
+     +shippingBox('Bill of Lading',blNumber)+shippingBox('Vessel',vessel)+shippingBox('ETD',etd);
  w.document.open();
  aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Commercial Invoice ${esc(d.order)}</title><style>
  @page{size:A4;margin:10mm}
@@ -8757,7 +8757,7 @@ async function generateModernCommercialInvoiceDraft(){
  .parties,.grid2{display:grid;grid-template-columns:1fr 1fr}.parties{margin-top:5px}
  .notify-secondary{margin-top:3px}
  .section{margin-top:5px;background:#172033;color:#fff;padding:3px 5px;text-transform:uppercase;font-weight:700;letter-spacing:.35px}
- .ship{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.ship-wide{grid-column:span 2}
+ .ship{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) repeat(3,minmax(0,1fr))}
  table{width:100%;border-collapse:collapse;margin-top:4px}
  th,td{border:1px solid #d1d5db;padding:3px 5px;vertical-align:top}
  th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.goods th:first-child{width:46%;text-align:left}
@@ -8784,8 +8784,7 @@ async function generateModernCommercialInvoiceDraft(){
  <div class="party"><div class="lbl">Consignee</div>${party(consignee)}</div>
  <div class="party"><div class="lbl">Notify Party</div>${notify1.company||!notify2.company?party(notify1):''}${notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br>'+party(notify2)+'</div>':''}</div></div>
  <div class="section">Shipment & Commercial Terms</div>
- <div class="ship">${routeFields}
- ${shippingBox('Incoterm',incoterm)}${shippingBox('Packing',packing,!showForecast)}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
+ <div class="ship">${routeFields}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
  <div class="section">Goods & Values</div>
  <table class="goods"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil<br>Incoterm: ${value(incoterm)}<br>Packing: ${value(packing)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
  <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
