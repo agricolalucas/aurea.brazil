@@ -11,7 +11,17 @@ for(const m of all){const receipt=m.movement_type==='receipt';html+=`<tr><td>${r
 if(!all.length)html+='<tr><td colspan="18">Nenhum pagamento registrado nesta ordem.</td></tr>';
 html+=`<tr class="subtotal"><td colspan="8">SALDO DA ORDEM · ${esc(o.order)}</td><td></td><td></td>${cell(balance)}<td colspan="7"></td></tr>`;}
 html+=Object.entries(groups).map(([k,g])=>`<tr class="grand"><td colspan="8">TOTAL GERAL · ${esc(k)} · ${g.count} ordens</td>${cell(g.total)}${cell(g.paid)}${cell(g.balance)}<td colspan="7"></td></tr>`).join('');return {html,groups};}
-const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Excel · Ordens e pagamentos detalhados';const bar=document.createElement('div');bar.className='toolbar';bar.style.margin='8px 0';bar.append(button);table.closest('.tablewrap').before(bar);
+const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Excel · Ordens e pagamentos detalhados';
+const header=document.getElementById('financeOrderListHeader');
+if(header){
+  header.append(button);
+}else{
+  const bar=document.createElement('div');
+  bar.className='toolbar';
+  bar.style.margin='8px 0';
+  bar.append(button);
+  table.closest('.tablewrap').before(bar);
+}
 button.onclick=async()=>{const orders=snapshot();if(!orders.length)return window.notify?.('Nenhuma ordem no filtro selecionado.');button.disabled=true;try{if(!window.aesSharedClient)throw Error('Entre no sistema para gerar o relatório.');const data=build(orders,await all()),headers=['Linha','Ordem / PO','Operação','Importador / Fornecedor','Produto','NF-e','Booking','Moeda','Valor total da ordem','Total pago / recebido','Saldo atual','Data do pagamento','Valor do lançamento','Banco','Tipo do pagamento','Referência / SWIFT','Movimento','Observação'];const filters=[...document.querySelectorAll('#financeFilters input,#financeFilters select')].map(e=>{const v=e.tagName==='SELECT'?e.selectedOptions[0]?.textContent:e.value;return v?(e.closest('div')?.querySelector('label')?.textContent||e.id)+': '+v:'';}).filter(Boolean).join(' · ');const html=`<!doctype html><html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>table{border-collapse:collapse}th,td{border:1px solid #ced9e1;padding:5px;font:11px Arial}th,.order{background:#dcefe3;font-weight:bold}.subtotal{background:#f4f7fa;font-weight:bold}.grand{background:#badcc9;font-weight:bold}</style></head><body><h2>Financeiro · Ordens e pagamentos detalhados</h2><p>${esc(filters)}</p><table><thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${data.html}</tbody></table><p>O valor total da ordem é apresentado uma vez na linha verde. Os lançamentos aparecem abaixo, com data e detalhes. Totais gerais separados por moeda e operação. Fechamentos de câmbio não compõem o total pago.</p></body></html>`;const url=URL.createObjectURL(new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='Ordens_Pagamentos_Detalhados_'+new Date().toLocaleDateString('en-CA',{timeZone:'America/Cuiaba'})+'.xls';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){window.notify?.('Não foi possível gerar o Excel: '+e.message);}finally{button.disabled=false;}};
 window.aesFinanceOrdersExcel={snapshot,build};
 })();
