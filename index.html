@@ -354,11 +354,16 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-stage-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @media(max-width:900px){#bookingrequest .br-hero{align-items:flex-start;flex-direction:column}#bookingrequest .br-flow{grid-template-columns:repeat(2,1fr)}#bookingrequest .br-section-head{flex-wrap:wrap}}
 </style><style>
-#finance .fin-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:740px;gap:6px;margin-bottom:8px}
-#finance .fin-summary-grid>.card{min-width:0;min-height:0;margin:0;padding:7px 10px;border-radius:8px}
-#finance .fin-summary-grid .sub{margin:0;font-size:11px;line-height:1.2}
-#finance .fin-summary-grid h2{margin:3px 0 0;font-size:15px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#finance .fin-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:600px;gap:5px;margin-bottom:6px}
+#finance .fin-summary-tile{min-width:0;padding:5px 8px;background:#fff;border:1px solid var(--line);border-radius:6px}
+#finance .fin-summary-label{font-size:11px;line-height:1.2;color:var(--muted)}
+#finance .fin-summary-tile h2{margin:2px 0 0;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:700px){#finance .fin-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#finance #financeOrderList{padding:7px 10px}
+#finance #financeOrderListHeader{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:0 0 5px}
+#finance #financeOrderListHeader h2{margin:0;font-size:16px;line-height:1.2}
+#finance #financeOrderListHeader .btn{min-height:28px;margin:0;padding:4px 8px;font-size:11px}
+#finance #financeOrderList>.tablewrap{margin-top:0}
 #finance .fin-inline-card{padding:12px 14px;margin-bottom:12px}
 #finance .fin-inline-card h2{font-size:14px;margin:0 0 8px;font-weight:700}
 #finance .fin-entry-line{width:100%;border-collapse:collapse}
@@ -4189,11 +4194,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
   </div>
 
-  <div class="grid4 fin-summary-grid">
-    <div class="card"><div class="sub">Total a Receber</div><h2 id="finTotalReceivable">USD 0.00</h2></div>
-    <div class="card"><div class="sub">Recebido</div><h2 id="finTotalReceived">USD 0.00</h2></div>
-    <div class="card"><div class="sub">Pendente de Receber</div><h2 id="finTotalPending">USD 0.00</h2></div>
-    <div class="card"><div class="sub">Câmbio Fechado</div><h2 id="finFxClosed">USD 0.00</h2></div>
+  <div class="fin-summary-grid">
+    <div class="fin-summary-tile"><div class="fin-summary-label">Total a Receber</div><h2 id="finTotalReceivable">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label">Recebido</div><h2 id="finTotalReceived">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label">Pendente de Receber</div><h2 id="finTotalPending">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label">Câmbio Fechado</div><h2 id="finFxClosed">USD 0.00</h2></div>
   </div>
 
   <div class="card">
@@ -4239,7 +4244,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
   </div>
 
-  <div class="card" id="financeOrderList"><h2 style="font-size:18px;margin-top:0">Orders · posição financeira</h2><p class="sub">Situação: Parcial · saldo a receber e a pagar mostra todos os saldos pendentes; Parcial · saldo a receber mostra exportações e revendas com saldo; Parcial · saldo a pagar mostra compras com saldo; Pago mostra ordens quitadas; Todas as ordens inclui pagas e com saldo.</p>
+  <div class="card" id="financeOrderList">
+    <div id="financeOrderListHeader"><h2>Ordens · posição financeira</h2></div>
     <div class="tablewrap">
       <table id="financeTable"><thead><tr><th>Order / PO</th><th>NF-e</th><th>Produto</th><th>Importer</th><th>Booking</th><th>Valor total</th><th>Recebido</th><th>Saldo atual</th><th>Disponível</th><th>Vencimento</th><th>ETA</th><th>Situação</th><th>Ação</th></tr></thead><tbody></tbody></table>
     </div>
@@ -15491,11 +15497,9 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    }
    await new Promise(resolve=>setTimeout(resolve,500));
   }
-  window.notify?.('Conexão ainda indisponível. Entre novamente e clique em Atualizar ordens.');
+  window.notify?.('Conexão ainda indisponível. Entre novamente para carregar as ordens.');
  }
  for(const view of ['finance','trader'])document.querySelectorAll('[data-view="'+view+'"]').forEach(button=>button.addEventListener('click',()=>{if(view==='finance'){const status=document.getElementById('finFilterStatus');if(status)status.value='Outstanding';window.filterFinance?.();}reloadOrders(view);}));
- const list=document.getElementById('financeOrderList');
- if(list){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Atualizar ordens';button.style.marginBottom='10px';button.onclick=async()=>{button.disabled=true;try{await reloadOrders('finance');}finally{button.disabled=false;}};list.querySelector('h2')?.after(button);}
  const gate=document.getElementById('aesAuthGate');if(gate)new MutationObserver(()=>{if(gate.style.display==='none'){const view=document.querySelector('#finance.active,#trader.active')?.id;if(view)reloadOrders(view);}}).observe(gate,{attributes:true,attributeFilter:['style']});
 })();
 </script>
@@ -15767,7 +15771,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #trAllDocumentsPane .tr-document-tasks>div>div input[type=checkbox]{width:12px!important;height:12px!important;min-height:0!important;margin:0!important;padding:0!important}
 #trAllDocumentsPane .tr-document-tasks form:not([hidden]){padding:3px;background:#f1f5f9;margin:2px 0}
 </style>
-<script src="js/finance-orders-payments-excel.js?v=20261028-1"></script>
+<script src="js/finance-orders-payments-excel.js?v=20261206-finance-header"></script>
 <script src="js/finance-dre.js?v=20261121-1"></script>
 <script src="js/claim-evidence.js?v=20261126-claim-pdf"></script>
 <script src="js/export-email-alerts.js?v=shipment-process-status"></script>
