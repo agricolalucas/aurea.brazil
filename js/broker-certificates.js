@@ -29,7 +29,9 @@
     };
     const acid = details.siAcid;
     const permit = details.siImportPermit || details.phytosanitary_import_permit || details.import_permit;
-    const exporter = details.siShipper?.trim() ? lookupUserDetails(details.siShipper.trim()) : order.exporter;
+    const exporter = details.siShipper?.trim()
+      ? lookupUserDetails(details.siShipper.trim())
+      : lookupUserDetails(details.cExporter || order.exporter?.company, shipment.exporterId);
     const consigneeType = savedBL.blf_consignee_type;
     const bags = sum(['bagCount', 'items', 'bags'], order.totalBags);
     const loading = booked.brPOL || order.origin;
@@ -40,7 +42,7 @@
       notify: party(shipment.notify1, labeled('ACID NO.', acid), labeled('IMPORT PERMIT', permit)),
       alsoNotify: party(shipment.notify2), acid, permit, loading, discharge,
       originCountry: details.country_of_origin || exporter?.country,
-      destinationCountry: order.importer?.country,
+      destinationCountry: details.country_of_destination || details.destination_country || details.contractDestinationCountry || order.importer?.country,
       vessel: [shipment.vessel, booked.brVoyage || booked.voyage || savedBL.blf_voyage].filter(Boolean).join(' '),
       bill: booked.brBLNo || booked.blNumber || details.bl_number || details.blNumber || savedBL.blf_bl_number,
       product: order.description || order.product || details.siGoods,
@@ -60,6 +62,16 @@
   const row = (label, value) => `<tr><th scope="row">${label}</th><td>${esc(value)}</td></tr>`;
   const rows = values => values.map(([label, value]) => row(label, value)).join('');
 
+  function originTitle(d) {
+    const explicitCountry = d.details.country_of_destination || d.details.destination_country || d.details.contractDestinationCountry;
+    const egypt = /(?:\b(?:egypt|egito|egy|damietta|alexandria|dekheila|port said)\b|\bEG\s?[A-Z]{3}\b|مصر)/i;
+    const port = String(d.discharge || '').trim();
+    const destination = explicitCountry || (egypt.test(port) ? port : '') || port.split(',').slice(1).pop()?.trim() || d.destinationCountry;
+    return egypt.test(destination || '') || /^eg$/i.test(destination || '')
+      ? 'MERCOSUR - EGYPT CERTIFICATE OF ORIGIN'
+      : 'CERTIFICATE OF ORIGIN';
+  }
+
   function origin(d) {
     const {details, order} = d;
     const issuer = 'Federação das Indústrias do Estado do Paraná\nAv. Cândido de Abreu, 200 Térreo\nPARANAGUÁ PR BRAZIL\nZip Code: 80530-902\nPhone: 41 32719112\nFax: 41 32719121';
@@ -70,7 +82,7 @@
       labeled('TOTAL GROSS WEIGHT', kg(d.gross)), labeled('LIST OF CONTAINERS', d.containerList), order.notes
     ].filter(Boolean).join(' / ');
     return `<main class="origin">
-      <h1>MERCOSUR - EGYPT CERTIFICATE OF ORIGIN</h1>
+      <h1>${originTitle(d)}</h1>
       <div class="form">
         <div class="origin-watermark" aria-hidden="true">NÃO VÁLIDO</div>
         <div class="grid two origin-shipper">
@@ -109,9 +121,11 @@
 
   function phyto(d) {
     const {details, program} = d;
+    const logo = aesExporterLogo(d.exporter?.company);
     const fumigationDuration = [program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / ');
     return `<main class="phyto">
       <div class="form government">
+        ${logo ? `<img class="phyto-logo" alt="Exporter logo" src="${esc(logo)}">` : ''}
         <h1>CERTIFICADO FITOSSANITÁRIO<br><strong>PHYTOSANITARY CERTIFICATE</strong></h1>
         <div class="serial">Nº ${esc(d.lpco)}</div>
         <p>MINISTÉRIO DA AGRICULTURA, PECUÁRIA E ABASTECIMENTO<br>DEPARTAMENTO DE SANIDADE VEGETAL<br>
@@ -241,7 +255,8 @@
       .signatures .field{position:relative;min-height:251px;padding-bottom:23px}
       .signatures span{position:absolute;bottom:5px;left:22%;right:22%;text-align:center;border-top:1px dotted #111;padding-top:2px}
       .phyto .form{border-radius:8px;overflow:hidden;margin-bottom:3px}
-      .government{position:relative;text-align:center;padding:8px 0 4px;letter-spacing:1.3px}
+      .government{position:relative;text-align:center;padding:8px 87px 4px;letter-spacing:1.3px}
+      .phyto-logo{position:absolute;left:10px;top:50%;width:62px;max-height:66px;object-fit:contain;transform:translateY(-50%)}
       .government h1{font:15px/1.1 'Courier New',monospace}
       .government p{margin:6px 0 1px}
       .serial{position:absolute;right:10px;top:25px;letter-spacing:.6px}
