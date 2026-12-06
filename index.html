@@ -4574,8 +4574,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
 
     <div class="grid3" style="margin-top:10px">
-      <div><label>Data Retirada Container</label><input id="containerPickupDateInput" type="date"></div>
-      <div><label>Data Limite Detention</label><input id="containerDetentionLimitInput" type="date" readonly></div>
+      <div><label for="containerPickupDateInput">Data Retirada Container</label><input id="containerPickupDateInput" type="date"></div>
+      <div><label for="containerDetentionLimitInput">Data Limite Detention</label><input id="containerDetentionLimitInput" type="date" readonly></div>
       <div><label for="containerTransferDateInput">Data prevista transferência</label><input id="containerTransferDateInput" type="date"><div class="sub">Carregada do Stage da Order.</div></div>
     </div>
 
@@ -6303,14 +6303,14 @@ window.detentionTariffMaster={
 
 function addDaysToDate(dateStr,days){
   if(!dateStr) return '';
-  const d=new Date(dateStr+'T00:00:00');
-  d.setDate(d.getDate()+Number(days||0));
-  return d.toISOString().slice(0,10);
+  const date=new Date(dateStr+'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate()+Number(days||0));
+  return Number.isFinite(date.getTime())?date.toISOString().slice(0,10):'';
 }
 function daysBetween(start,end){
   if(!start || !end) return null;
-  const a=new Date(start+'T00:00:00');
-  const b=new Date(end+'T00:00:00');
+  const a=new Date(start+'T00:00:00Z');
+  const b=new Date(end+'T00:00:00Z');
   return Math.floor((b-a)/(1000*60*60*24));
 }
 function todayISO(){
@@ -6327,16 +6327,16 @@ function money(v,currency){
 }
 function refreshDetentionLimit(){
   const pickup=getVal('containerPickupDateInput');
-  const free=getVal('containerFreeTimeInput')||0;
-  const limit=addDaysToDate(pickup,free);
-  const el=document.getElementById('containerDetentionLimitInput');
-  if(el) el.value=limit;
+  const free=document.getElementById('containerFreeTimeInput');
+  const limit=free.validity.valid?addDaysToDate(pickup,free.value):'';
+  document.getElementById('containerDetentionLimitInput').value=limit;
+  return limit;
 }
-document.addEventListener('change',function(e){
-  if(e.target && (e.target.id==='containerPickupDateInput' || e.target.id==='containerFreeTimeInput')){
-    refreshDetentionLimit();
-  }
-});
+for(const id of ['containerPickupDateInput','containerFreeTimeInput']){
+  const input=document.getElementById(id);
+  input.addEventListener('input',refreshDetentionLimit);
+  input.addEventListener('change',refreshDetentionLimit);
+}
 
 function openContainerModal(order,booking,total){
   window.currentContainerOrder=order;
@@ -6565,8 +6565,10 @@ async function saveContainerRecord(){
   const shippingLine=getVal('containerShippingLineInput');
   const pickupDate=getVal('containerPickupDateInput');
   const returnDate=getVal('containerReturnDateInput');
-  const freeTime=Number(getVal('containerFreeTimeInput')||0);
-  const detentionLimit=getVal('containerDetentionLimitInput') || addDaysToDate(pickupDate,freeTime);
+  const freeTimeInput=document.getElementById('containerFreeTimeInput');
+  if(!freeTimeInput.reportValidity())return;
+  const freeTime=Number(freeTimeInput.value);
+  const detentionLimit=refreshDetentionLimit();
   const tariffRate=Number(getVal('containerTariffInput')||0);
   const tariffCurrency=getVal('containerTariffCurrency')||'USD';
 
