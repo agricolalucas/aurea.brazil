@@ -4414,6 +4414,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <th>Responsável</th>
               <th>Última Atualização</th>
               <th>Ações</th>
+              <th scope="col">REMARK</th>
             </tr>
           </thead>
           <tbody>
@@ -4426,6 +4427,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <button class="btn primary" onclick="generateModernCommercialInvoiceDraft()">Gerar Invoice</button>
                 <button class="btn" onclick="generateModernCommercialInvoiceDraft()">Visualizar</button>
               </td>
+              <td><textarea id="brokerInvoiceRemark" aria-label="REMARK" rows="2" style="min-width:180px;margin:0;padding:4px 6px;resize:vertical" oninput="saveBrokerInvoiceRemark()"></textarea></td>
             </tr>
             <tr>
               <td><b>Packing List</b></td>
@@ -4436,6 +4438,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <button class="btn primary" onclick="generateModernPackingDraft()">Gerar Draft</button>
                 <button class="btn" onclick="generateModernPackingDraft()">Visualizar</button>
               </td>
+              <td></td>
             </tr>
             <tr>
               <td><b>Generate Draft Bill of Lading – BL</b></td>
@@ -4446,6 +4449,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <button class="btn primary" onclick="generateCarrierStyleBL()">Gerar Draft</button>
                 <button class="btn" onclick="generateCarrierStyleBL()">Visualizar</button>
               </td>
+              <td></td>
             </tr>
             <tr>
               <td><b>Origin Certificate</b></td>
@@ -4456,6 +4460,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <button class="btn primary" onclick="generateFiepOriginDraft()">Gerar Draft</button>
                 <button class="btn" onclick="generateFiepOriginDraft()">Visualizar</button>
               </td>
+              <td></td>
             </tr>
             <tr>
               <td><b>Phyto Certificate</b></td>
@@ -4466,6 +4471,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <button class="btn primary" onclick="generateMapaPhytoDraft()">Gerar Draft</button>
                 <button class="btn" onclick="generateMapaPhytoDraft()">Visualizar</button>
               </td>
+              <td></td>
             </tr>
           </tbody>
         </table>
@@ -6710,6 +6716,26 @@ function clearOrderContainersFilters(){
 
 window.currentBrokerOrder='';
 
+function brokerInvoiceRemarkKey(order){
+  return 'aes_commercial_invoice_remark:aurea.brazil:'+order;
+}
+
+function saveBrokerInvoiceRemark(){
+  const order=window.currentBrokerOrder;
+  if(!order)return;
+  const remark=document.getElementById('brokerInvoiceRemark').value;
+  try{
+    if(remark.trim())localStorage.setItem(brokerInvoiceRemarkKey(order),remark);
+    else localStorage.removeItem(brokerInvoiceRemarkKey(order));
+  }catch{
+    notify('Não foi possível salvar o REMARK neste navegador.');
+  }
+}
+
+function renderBrokerInvoiceRemark(remark){
+  return remark?'<div class="section">Remark</div><div class="terms" style="min-height:0;white-space:pre-wrap;overflow-wrap:anywhere">'+escContract(remark)+'</div>':'';
+}
+
 function openBrokerOrder(order,booking,importer,product,origin,destiny){
   window.currentBrokerOrder=order;
   document.getElementById('brokerOrdersList').style.display='none';
@@ -6718,6 +6744,9 @@ function openBrokerOrder(order,booking,importer,product,origin,destiny){
   document.getElementById('brokerBookingTitle').textContent=booking;
   document.getElementById('brokerImporterTitle').textContent=importer;
   document.getElementById('brokerOrder').value=order;
+  const remark=document.getElementById('brokerInvoiceRemark');
+  remark.value='';
+  try{remark.value=localStorage.getItem(brokerInvoiceRemarkKey(order))||'';}catch{}
   document.getElementById('brokerBooking').value=booking;
   document.getElementById('brokerImporter').value=importer;
   document.getElementById('brokerProduct').value=product;
@@ -6745,7 +6774,7 @@ function brokerOrderData(){
     packing:row?.children[4]?.innerText||'', containerType:row?.children[5]?.innerText||'',
     containerQty:row?.children[6]?.innerText||'', description:row?.children[7]?.innerText||product,
     quantityTon:row?.children[8]?.innerText||'', shipment:row?.children[14]?.innerText||'',
-    notes:getVal('brokerNotes')||''};
+    notes:getVal('brokerNotes')||'', invoiceRemark:(getVal('brokerInvoiceRemark')||'').trim()};
 }
 function brokerParty(title,p){
   return '<div class="party"><div class="lbl">'+title+'</div><b>'+escContract(p.company||'')+'</b><br>'+escContract(p.address||'')+
@@ -8634,7 +8663,7 @@ async function generateModernCommercialInvoiceDraft(){
  <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
  <div class="section">Payment & Banking Information</div>
  <div class="grid2"><div class="terms"><div class="lbl">Payment Terms / Order</div>${paymentAdvance}${multiline(details.contractPaymentDescription)}</div><div class="terms"><div class="lbl">Bank Details</div>${bank}</div></div>
- <div class="section">Remarks</div><div class="terms" style="min-height:58px">Goods of Brazilian origin.<br>${esc(d.notes||'')}${road?'':'<br>Containers: '+value(containers)}</div>
+ ${renderBrokerInvoiceRemark(d.invoiceRemark)}
  <div class="signatures"><div class="line"><b>EXPORTER / SELLER</b><br>${esc(exp.company||'')}</div><div class="line"><b>AUTHORIZED SIGNATURE / DATE</b></div></div>
  <div class="footer">${logo?`<img class="footerLogo" src="${logo}">`:'<div></div>'}<div><div class="footerName">${esc(exp.company||'')}</div>${exp.address?esc(exp.address)+'<br>':''}${exp.email?esc(exp.email):''}${exp.phone?' · '+esc(exp.phone):''}</div></div>
  </div><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
