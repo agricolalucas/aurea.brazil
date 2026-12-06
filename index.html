@@ -8685,14 +8685,16 @@ async function generateModernCommercialInvoiceDraft(){
  const value=text=>esc(text||'—');
  const multiline=text=>value(text).replace(/\r?\n/g,'<br>');
  const party=p=>[p.company,p.address,p.country,p.tax?'Tax ID: '+p.tax:'',p.email,p.phone,p.contact?'Contact: '+p.contact:''].filter(Boolean).map(multiline).join('<br>')||'—';
- const portOfLoading=contract.port_of_loading||d.origin;
- const portOfDischarge=contract.port_of_discharge||d.destiny;
+ const portOfLoading=contract.port_of_loading||details.contractPortOrigin||d.origin;
+ const portOfDischarge=contract.port_of_discharge||details.contractPortDestiny||d.destiny;
  const packing=details.contractPacking||d.packing;
- const product=contract.product||d.product;
+ const product=contract.product||details.contractProduct||d.product;
+ const description=String(details.contractDescription||'').trim();
  const incoterm=resolveContractIncoterm(details);
- const consignee=lookupUserDetails(details.siConsignee);
- const notify1=lookupUserDetails(details.siNotify1);
- const notify2=lookupUserDetails(details.siNotify2);
+ const consigneeName=details.siConsignee?.trim()||details.cConsignee?.trim();
+ const consignee=consigneeName?lookupUserDetails(consigneeName):details.consigneeSameAsImporter?imp:{};
+ const notify1=lookupUserDetails(details.siNotify1?.trim()||details.cNotify?.trim());
+ const notify2=lookupUserDetails(details.siNotify2?.trim());
  let localBooking;
  try{localBooking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')?.[d.order];}catch{}
  const booking={...details.booking_request,...localBooking,...cloudBooking?.payload};
@@ -8701,7 +8703,9 @@ async function generateModernCommercialInvoiceDraft(){
  const bookingNumber=cloudBooking?.booking_number||booking.brBookingNo||booking.booking_number||details.booking_number||d.booking;
  const vessel=booking.brVessel||schedule.vessel||savedBL.blf_vessel;
  const blNumber=booking.brBLNo||booking.blNumber||details.bl_number||details.blNumber||savedBL.blf_bl_number;
- const shipment=(road?schedule.date:(booking.brETD||schedule.etd||schedule.date))||aesShippingMonth(details.shippingForecastStart);
+ const etd=booking.brETD||booking.etd||schedule.etd;
+ const shipmentDate=road?schedule.date:etd;
+ const forecast=shipmentDate?'':aesShippingMonth(details.shippingForecastStart||details.shippingForecastEnd);
  const roadValues=key=>[...new Set(trucks.map(truck=>String(truck[key]??'').trim()).filter(Boolean))].join(' / ');
  const netKg=trucks.reduce((sum,truck)=>sum+shippedTruckKg(truck),0);
  const grossWeights=trucks.map(truck=>Number(String(truck.grossWeight??'').replace(',','.')));
@@ -8732,28 +8736,60 @@ async function generateModernCommercialInvoiceDraft(){
  const advance=Number(details.contractAdvancePercent);
  const paymentAdvance=details.contractAdvanceRequired==='yes'&&advance>0?'<b>Advance payment</b> '+esc(advance)+'%<br>':'';
  const bank=details._selectedBankData?renderPdfBankDetails(details._selectedBankData):value(details.contractBankData);
- const shippingBox=(label,text)=>`<div class="box"><div class="lbl">${label}</div>${value(text)}</div>`;
+ const shippingBox=(label,text,wide=false)=>`<div class="box${wide?' ship-wide':''}"><div class="lbl">${label}</div>${value(text)}</div>`;
+ const showForecast=Boolean(forecast&&forecast!=='—');
  const routeFields=road
-   ? shippingBox('Place of Loading',roadValues('loadingPlace')||schedule.loadingPlace||schedule.programLoadingPlace||schedule.origin||portOfLoading)
-     +shippingBox('Place of Delivery',roadValues('unloadingPlace')||schedule.destination||portOfDischarge)
+   ? shippingBox('Place of Loading',details.contractRoadLoading||contract.port_of_loading||roadValues('loadingPlace')||schedule.loadingPlace||schedule.programLoadingPlace||schedule.origin)
+     +shippingBox('Place of Delivery',details.contractRoadUnloading||contract.port_of_discharge||roadValues('unloadingPlace')||schedule.destination)
      +shippingBox('Road Carrier',roadValues('carrier'))
-     +shippingBox('Truck Plate(s)',roadValues('plate'))
+     +shippingBox('Truck Plate(s)',roadValues('plate'))+shippingBox('Shipment Date',shipmentDate)
    : shippingBox('Port of Loading',portOfLoading)+shippingBox('Port of Discharge',portOfDischarge)
-     +shippingBox('Vessel',vessel)+shippingBox('Bill of Lading',blNumber);
+     +shippingBox('Vessel',vessel)+shippingBox('ETD',etd)+shippingBox('Bill of Lading',blNumber);
  w.document.open();
  aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>Commercial Invoice ${esc(d.order)}</title><style>
- @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:28px;font-size:9.5px;line-height:1.38}.page{min-height:270mm;display:flex;flex-direction:column}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #172033;padding-bottom:8px}.title{text-align:right}.title h1{font-size:23px;margin:0;letter-spacing:1.2px}.ref{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}.box{border:1px solid #d1d5db;padding:5px 7px;min-height:32px;overflow-wrap:anywhere}.lbl{font-size:7.5px;text-transform:uppercase;font-weight:700;letter-spacing:.45px;color:#6b7280;margin-bottom:4px}.parties{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}.party{border:1px solid #d1d5db;padding:6px 8px;min-height:0;overflow-wrap:anywhere}.section{margin-top:8px;background:#172033;color:#fff;padding:6px 8px;text-transform:uppercase;font-weight:700;letter-spacing:.6px}.ship{display:grid;grid-template-columns:repeat(4,1fr)}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #d1d5db;padding:7px;vertical-align:top}th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.right{text-align:right}.summary{margin-left:auto;width:45%;margin-top:8px}.summary div{display:flex;justify-content:space-between;border-bottom:1px solid #d1d5db;padding:6px 3px}.summary .total{font-size:13px;font-weight:800;border-top:2px solid #172033;border-bottom:2px solid #172033}.grid2{display:grid;grid-template-columns:1fr 1fr}.terms{border:1px solid #d1d5db;padding:9px;min-height:85px}.invoice-payment{grid-template-columns:3fr 2fr}.invoice-payment .terms{min-height:0;min-width:0;overflow-wrap:anywhere}.invoice-payment .terms+.terms{border-top:0}.invoice-containers{margin:0 0 5px;table-layout:fixed}.invoice-containers th,.invoice-containers td{padding:3px 4px}.invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:1fr 1fr;gap:5px}.invoice-seller-signature{width:48%;margin-top:54px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:5px}.footer{margin-top:auto;border-top:1px solid #d1d5db;padding-top:10px;display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;color:#4b5563}.footerLogo{max-width:100px;max-height:52px;object-fit:contain}.footerName{font-weight:800;color:#172033;font-size:10px}.noprint{text-align:right;margin-top:12px}.noprint button{padding:9px 14px;background:#172033;color:white;border:0;border-radius:4px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
+ @page{size:A4;margin:10mm}
+ *{box-sizing:border-box}
+ body{font-family:Arial,Helvetica,sans-serif;color:#172033;margin:12px;font-size:9.5px;line-height:1.25}
+ .page{max-width:190mm;margin:0 auto}
+ .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #172033;padding-bottom:5px}
+ .title{text-align:right}.title h1{font-size:20px;margin:0;letter-spacing:.6px}
+ .ref{display:grid;grid-template-columns:1.1fr 1fr .6fr;margin-top:5px}
+ .box,.party{border:1px solid #d1d5db;padding:3px 5px;min-width:0;overflow-wrap:anywhere}
+ .lbl{font-size:7.5px;text-transform:uppercase;font-weight:700;letter-spacing:.3px;color:#59616e;margin-bottom:2px}
+ .parties,.grid2{display:grid;grid-template-columns:1fr 1fr}.parties{margin-top:5px}
+ .notify-secondary{margin-top:3px}
+ .section{margin-top:5px;background:#172033;color:#fff;padding:3px 5px;text-transform:uppercase;font-weight:700;letter-spacing:.35px}
+ .ship{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.ship-wide{grid-column:span 2}
+ table{width:100%;border-collapse:collapse;margin-top:4px}
+ th,td{border:1px solid #d1d5db;padding:3px 5px;vertical-align:top}
+ th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.goods th:first-child{width:46%;text-align:left}
+ .goods td:first-child{overflow-wrap:anywhere}.right{text-align:right}
+ .summary{margin:4px 0 0 auto;width:45%}
+ .summary div{display:flex;justify-content:space-between;gap:4px;border-bottom:1px solid #d1d5db;padding:3px}
+ .summary .total{font-size:11px;font-weight:800;border-top:2px solid #172033;border-bottom:2px solid #172033}
+ .terms{border:1px solid #d1d5db;padding:5px;min-width:0;overflow-wrap:anywhere}
+ .invoice-payment{grid-template-columns:3fr 2fr}.invoice-payment .terms+.terms{border-top:0}
+ .invoice-containers{margin:0 0 4px;table-layout:fixed}.invoice-containers th,.invoice-containers td{padding:2px 3px}
+ .invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .invoice-seller-signature{width:48%;margin-top:32px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:3px}
+ .footer{margin-top:8px;border-top:1px solid #d1d5db;padding-top:5px;display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;color:#4b5563;break-inside:avoid}
+ .footerLogo{max-width:82px;max-height:42px;object-fit:contain}.footerName{font-weight:800;color:#172033;font-size:9.5px}
+ .noprint{max-width:190mm;margin:8px auto 0;text-align:right}
+ .noprint button{padding:7px 12px;background:#172033;color:#fff;border:0;border-radius:4px}
+ @media screen and (max-width:560px){.ship{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media print{body{margin:0}.noprint{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+ </style></head><body>
  <div class="page">
- <div class="top"><div><b style="font-size:17px">${esc(exp.company||'EXPORTER')}</b><div style="margin-top:4px">${exp.address?esc(exp.address):''}</div></div><div class="title"><h1>COMMERCIAL INVOICE</h1><div>International Trade Document</div></div></div>
- <div class="ref"><div class="box"><div class="lbl">Invoice / Order Reference</div><b>${esc(d.order)}</b></div>${road?shippingBox('Means of Transport','Road'):shippingBox('Booking',bookingNumber)}<div class="box"><div class="lbl">Shipment</div>${value(shipment)}</div><div class="box"><div class="lbl">Currency</div><b>${value(currency)}</b></div></div>
+ <div class="top"><div><b style="font-size:17px">${esc(exp.company||'EXPORTER')}</b><div>${exp.address?esc(exp.address):''}</div></div><div class="title"><h1>COMMERCIAL INVOICE</h1><div>International Trade Document</div></div></div>
+ <div class="ref"><div class="box"><div class="lbl">Invoice / Order Reference</div><b>${esc(d.order)}</b></div>${road?shippingBox('Means of Transport','Road'):shippingBox('Booking',bookingNumber)}<div class="box"><div class="lbl">Currency</div><b>${value(currency)}</b></div></div>
  <div class="parties"><div class="party"><div class="lbl">Exporter / Seller</div>${party(exp)}</div><div class="party"><div class="lbl">Importer / Buyer</div>${party(imp)}</div>
  <div class="party"><div class="lbl">Consignee</div>${party(consignee)}</div>
- <div class="party"><div class="lbl">Notify Party</div>${party(notify1)}${notify2.company?'<br><br><b>Notify Party 2</b><br>'+party(notify2):''}</div></div>
+ <div class="party"><div class="lbl">Notify Party</div>${notify1.company||!notify2.company?party(notify1):''}${notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br>'+party(notify2)+'</div>':''}</div></div>
  <div class="section">Shipment & Commercial Terms</div>
  <div class="ship">${routeFields}
- <div class="box" style="grid-column:span 2"><div class="lbl">Incoterm</div>${value(incoterm)}</div><div class="box" style="grid-column:span 2"><div class="lbl">Packing</div>${value(packing)}</div></div>
+ ${shippingBox('Incoterm',incoterm)}${shippingBox('Packing',packing,!showForecast)}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
  <div class="section">Goods & Values</div>
- <table><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b><br>Origin: Brazil<br>Order / PO: ${esc(d.order)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
+ <table class="goods"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
  <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
  <div class="section">Shipment Weights & Payment</div>
  <div class="grid2 invoice-payment">
