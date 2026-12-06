@@ -4570,14 +4570,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <option value="Other">Other</option>
         </select>
       </div>
+      <div><label for="containerFreeTimeInput">Free Time Detention (dias)</label><input id="containerFreeTimeInput" type="number" min="0" value="14"></div>
     </div>
 
     <div class="grid3" style="margin-top:10px">
-      <div><label>Free Time Detention (dias)</label><input id="containerFreeTimeInput" type="number" min="0" value="14"></div>
       <div><label>Data Retirada Container</label><input id="containerPickupDateInput" type="date"></div>
       <div><label>Data Limite Detention</label><input id="containerDetentionLimitInput" type="date" readonly></div>
       <div><label for="containerTransferDateInput">Data prevista transferência</label><input id="containerTransferDateInput" type="date"><div class="sub">Carregada do Stage da Order.</div></div>
-      <div><label for="containerTerminalDeliveryDate">Data real de entrega no terminal</label><input id="containerTerminalDeliveryDate" type="date"></div>
     </div>
 
     <div class="grid3" style="margin-top:10px">
@@ -6345,10 +6344,9 @@ function openContainerModal(order,booking,total){
   window.currentContainerTotal=total;
   document.getElementById('containerOrderTitle').textContent=order;
   document.getElementById('containerBookingTitle').textContent=booking;
-  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
+  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
-  document.getElementById('containerTerminalDeliveryDate').max=todayISO();
   const ft=document.getElementById('containerFreeTimeInput'); if(ft) ft.value='14';
   const transfer=document.getElementById('containerTransferDateInput');
   if(transfer){
@@ -6567,8 +6565,6 @@ async function saveContainerRecord(){
   const shippingLine=getVal('containerShippingLineInput');
   const pickupDate=getVal('containerPickupDateInput');
   const returnDate=getVal('containerReturnDateInput');
-  const delivery=document.getElementById('containerTerminalDeliveryDate');
-  if(!delivery.reportValidity())return;
   const freeTime=Number(getVal('containerFreeTimeInput')||0);
   const detentionLimit=getVal('containerDetentionLimitInput') || addDaysToDate(pickupDate,freeTime);
   const tariffRate=Number(getVal('containerTariffInput')||0);
@@ -6585,7 +6581,7 @@ async function saveContainerRecord(){
 
   const savedContainer={
     number,seal,tareKg,...cargo,shippingLine,pickupDate,freeTime,detentionLimit,returnDate,
-    tariffRate,tariffCurrency,terminalDeliveryDate:delivery.value
+    tariffRate,tariffCurrency
   };
   const client=window.aesSharedClient;if(!client){notify('Conexão Supabase indisponível.');return;}
   const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user){notify('Faça login para salvar o contêiner.');return;}
@@ -6597,7 +6593,7 @@ async function saveContainerRecord(){
   renderContainerRecords(order);
   filterOrderContainers();
 
-  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerTerminalDeliveryDate','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
+  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.value='';
   });
   notify('Container adicionado ao '+order+' com controle de free time e detention.');
