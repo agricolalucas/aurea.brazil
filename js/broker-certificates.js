@@ -121,11 +121,11 @@
 
   function phyto(d) {
     const {details, program} = d;
-    const logo = aesExporterLogo(d.exporter?.company);
+    const emblem = new URL('assets/certificates/phyto-emblem.png', document.baseURI).href;
     const fumigationDuration = [program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / ');
     return `<main class="phyto">
       <div class="form government">
-        ${logo ? `<img class="phyto-logo" alt="Exporter logo" src="${esc(logo)}">` : ''}
+        <img class="phyto-logo" alt="Brasão do Brasil" src="${esc(emblem)}">
         <h1>CERTIFICADO FITOSSANITÁRIO<br><strong>PHYTOSANITARY CERTIFICATE</strong></h1>
         <div class="serial">Nº ${esc(d.lpco)}</div>
         <p>MINISTÉRIO DA AGRICULTURA, PECUÁRIA E ABASTECIMENTO<br>DEPARTAMENTO DE SANIDADE VEGETAL<br>

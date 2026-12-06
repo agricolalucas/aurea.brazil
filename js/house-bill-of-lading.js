@@ -1,5 +1,5 @@
 (() => {
-  const templateUrl = page => new URL(`assets/house-bl/house-bl-${page}.svg`, document.baseURI).href;
+  const templateUrl = page => new URL(`assets/house-bl/house-bl-${page}.svg?v=20261206-title`, document.baseURI).href;
   const esc = value => escContract(value ?? '');
   const lines = (...values) => values.filter(value => value != null && String(value).trim()).join('\n');
   const label = (title, value) => value ? title + ': ' + value : '';
@@ -107,7 +107,7 @@
   const field = (name, value, x, y, width, height, style = '') => value
     ? `<div class="field ${style}" data-field="${esc(name)}" style="left:${x}pt;top:${y}pt;width:${width}pt;height:${height}pt">${esc(value)}</div>` : '';
   const page = (index, body = '') => `<section class="sheet">
-    <img class="template" alt="House Bill of Lading template, page ${index}" src="${esc(templateUrl(index))}">${body}
+    <img class="template" alt="Bill of Lading template, page ${index}" src="${esc(templateUrl(index))}">${body}
   </section>`;
   const columns = [[40,108],[154,62],[221,183],[410,73],[487,69]];
   const continuationColumns = ['Marks and Numbers','Quantity and Type of Packages','Description of Goods','Gross Weight','Measurement'];
@@ -160,7 +160,7 @@
     const extraRows = d.containers.slice(18).map(container =>
       '<tr>' + rowValues(container, d).map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>'
     ).join('');
-    return `<section class="appendix" ${extraRows ? '' : 'hidden'}><h2>House Bill of Lading · Continuation</h2>
+    return `<section class="appendix" ${extraRows ? '' : 'hidden'}><h2>Bill of Lading · Continuation</h2>
       <p>${esc(d.bill || d.booking)}</p>${extraRows ?
       '<table><thead><tr>' + continuationColumns.map(title => '<th>' + title + '</th>').join('') + '</tr></thead><tbody>' + extraRows + '</tbody></table>' : ''}
       <div data-overflow-fields></div>
@@ -168,7 +168,7 @@
   }
 
   function billHtml(order, data) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>House Bill of Lading ${esc(order)}</title>
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bill of Lading ${esc(order)}</title>
     <style>
     @page{size:A4;margin:0}
     *{box-sizing:border-box}

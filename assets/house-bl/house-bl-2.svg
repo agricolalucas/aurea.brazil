@@ -1685,14 +1685,8 @@
 </clipPath>
 </defs>
 <g>
-<g clip-path="url(#clip_1)">
+<g clip-path="url(#clip_1)" transform="translate(26.85 0)">
 <g clip-path="url(#clip_2)">
-<use data-text="H" xlink:href="#font_3_41" transform="matrix(14.04,0,0,-14.04,167.78,49.559999)"/>
-<use data-text="O" xlink:href="#font_3_48" transform="matrix(14.04,0,0,-14.04,177.959,49.559999)"/>
-<use data-text="U" xlink:href="#font_3_54" transform="matrix(14.04,0,0,-14.04,188.75577,49.559999)"/>
-<use data-text="S" xlink:href="#font_3_52" transform="matrix(14.04,0,0,-14.04,198.93477,49.559999)"/>
-<use data-text="E" xlink:href="#font_3_38" transform="matrix(14.04,0,0,-14.04,208.29946,49.559999)"/>
-<use data-text=" " xlink:href="#font_3_1" transform="matrix(14.04,0,0,-14.04,217.53778,49.559999)"/>
 <use data-text="B" xlink:href="#font_3_35" transform="matrix(14.04,0,0,-14.04,221.48302,49.559999)"/>
 <use data-text="I" xlink:href="#font_3_42" transform="matrix(14.04,0,0,-14.04,231.56374,49.559999)"/>
 <use data-text="L" xlink:href="#font_3_45" transform="matrix(14.04,0,0,-14.04,235.41069,49.559999)"/>
