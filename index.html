@@ -1905,7 +1905,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <tr>
             <th>Order</th>
             <th>Booking</th>
-            <th>Importer</th>
             <th>Product</th>
             <th>Shipping Line</th>
             <th>Cntrs Type</th>
@@ -1922,20 +1921,23 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </thead>
         <tbody>
           <tr data-order="EX-1026" data-booking="BK001" data-line="MSC">
-            <td><b>EX-1026</b></td><td>BK001</td><td>Global Agro Foods</td><td>Sesame</td><td>MSC</td><td>40'HC</td>
-            <td>10</td><td id="ocAdded-EX-1026">4</td><td id="ocPending-EX-1026">6</td><td><span id="ocDetention-EX-1026" class="badge">No data</span></td>
+            <td><b>EX-1026</b></td><td>BK001</td><td>Sesame</td><td>MSC</td><td class="oc-container-type">40'HC</td>
+            <td>10</td><td id="ocAdded-EX-1026">4</td><td id="ocPending-EX-1026">6</td><td id="ocNumbers-EX-1026">—</td><td><span id="ocDetention-EX-1026" class="badge">No data</span></td>
+            <td id="ocRemaining-EX-1026">—</td><td id="ocTransferDate-EX-1026">—</td>
             <td><span id="ocStatus-EX-1026" class="badge warn">Container Pending</span></td>
             <td><button class="btn primary" onclick="openContainerModal('EX-1026','BK001',10)">+ Adicionar Container</button></td>
           </tr>
           <tr data-order="EX-1027" data-booking="BK9910" data-line="Maersk">
-            <td><b>EX-1027</b></td><td>BK9910</td><td>Nile Trading</td><td>Green Mung Beans</td><td>Maersk</td><td>20'DC</td>
-            <td>8</td><td id="ocAdded-EX-1027">2</td><td id="ocPending-EX-1027">6</td><td><span id="ocDetention-EX-1027" class="badge">No data</span></td>
+            <td><b>EX-1027</b></td><td>BK9910</td><td>Green Mung Beans</td><td>Maersk</td><td class="oc-container-type">20'DC</td>
+            <td>8</td><td id="ocAdded-EX-1027">2</td><td id="ocPending-EX-1027">6</td><td id="ocNumbers-EX-1027">—</td><td><span id="ocDetention-EX-1027" class="badge">No data</span></td>
+            <td id="ocRemaining-EX-1027">—</td><td id="ocTransferDate-EX-1027">—</td>
             <td><span id="ocStatus-EX-1027" class="badge warn">Container Pending</span></td>
             <td><button class="btn primary" onclick="openContainerModal('EX-1027','BK9910',8)">+ Adicionar Container</button></td>
           </tr>
           <tr data-order="EX-1028" data-booking="BK7714" data-line="OOCL">
-            <td><b>EX-1028</b></td><td>BK7714</td><td>Asia Foods Ltd.</td><td>Kidney Beans</td><td>OOCL</td><td>40'HC</td>
-            <td>5</td><td id="ocAdded-EX-1028">5</td><td id="ocPending-EX-1028">0</td><td><span id="ocDetention-EX-1028" class="badge">No data</span></td>
+            <td><b>EX-1028</b></td><td>BK7714</td><td>Kidney Beans</td><td>OOCL</td><td class="oc-container-type">40'HC</td>
+            <td>5</td><td id="ocAdded-EX-1028">5</td><td id="ocPending-EX-1028">0</td><td id="ocNumbers-EX-1028">—</td><td><span id="ocDetention-EX-1028" class="badge">No data</span></td>
+            <td id="ocRemaining-EX-1028">—</td><td id="ocTransferDate-EX-1028">—</td>
             <td><span id="ocStatus-EX-1028" class="badge good">Complete</span></td>
             <td><button class="btn" onclick="openContainerModal('EX-1028','BK7714',5)">Ver / Adicionar</button></td>
           </tr>
@@ -6374,9 +6376,8 @@ function closeContainerModal(){
 
 function getContainerTypeForOrder(order){
   const row=document.querySelector('#orderContainersTable tr[data-order="'+order+'"]');
-  if(!row) return '40HC';
-  const cells=row.querySelectorAll('td');
-  return cells[5] ? cells[5].innerText.replace(/['"]/g,'').trim() : '40HC';
+  const type=row?.querySelector('.oc-container-type')?.textContent;
+  return type ? type.replace(/['"]/g,'').trim() : '40HC';
 }
 
 function calcContainerDetention(record){
@@ -6704,14 +6705,14 @@ function filterOrderContainers(){
 function generateOrderContainersPdf(){
   const table=document.getElementById('orderContainersTable');
   const rows=[...table.tBodies[0].querySelectorAll('tr[data-order]:not([hidden])')]
-    .map(row=>Array.from(row.cells).slice(0,14).map(cell=>cell.textContent.trim()||'—'));
+    .map(row=>Array.from(row.cells).slice(0,-1).map(cell=>cell.textContent.trim()||'—'));
   if(!rows.length)return notify('Nenhuma ordem visível para gerar o PDF.');
-  const headings=Array.from(table.tHead.rows[0].cells).slice(0,14).map(cell=>cell.getAttribute('aria-label')||cell.textContent.trim());
+  const headings=Array.from(table.tHead.rows[0].cells).slice(0,-1).map(cell=>cell.getAttribute('aria-label')||cell.textContent.trim());
   const tab=document.querySelector('#ocViews [aria-pressed="true"]');
   const view=tab?.textContent.trim().replace(/\s+/g,' ')||'Todas';
   return window.aesPreviewPdf('Contêineres da ordem',['conteineres-da-ordem',tab?.dataset.viewFilter],Pdf=>{
     const doc=new Pdf({orientation:'landscape',format:'a4',compress:true,putOnlyUsedFonts:true});
-    const widths=[17,20,27,22,20,12,12,12,12,36,27,16,20,17];
+    const widths=[19,25,26,22,14,13,13,13,38,28,17,23,19];
     const left=13.5,bottom=193,lineHeight=3.25,padding=1.3;
     let y;
     doc.setProperties({title:'Contêineres da ordem',subject:view});
@@ -11748,19 +11749,18 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #containerRecordsTable .oc-container-bags{white-space:nowrap}
 #containerRecordsTable .oc-container-net input,#containerRecordsTable .oc-container-gross input{width:92px}
 #ordercontainers .oc-table-card{padding:6px}
-#orderContainersTable{table-layout:fixed;width:100%;min-width:1080px;font-size:11px}
+#orderContainersTable{table-layout:fixed;width:100%;min-width:960px;font-size:11px}
 #orderContainersTable :is(th,td){padding:3px 5px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
 #orderContainersTable th{font-size:10px;letter-spacing:0}
 #orderContainersTable th.oc-short-heading{white-space:nowrap}
-#orderContainersTable th:nth-child(1){width:6%}
-#orderContainersTable th:nth-child(2){width:9%}
-#orderContainersTable th:is(:nth-child(3),:nth-child(4)){width:11%}
-#orderContainersTable th:nth-child(5){width:8%}
-#orderContainersTable th:is(:nth-child(6),:nth-child(13),:nth-child(14)){width:5%}
-#orderContainersTable th:is(:nth-child(7),:nth-child(12)){width:4%}
-#orderContainersTable th:is(:nth-child(8),:nth-child(9),:nth-child(11)){width:6%}
-#orderContainersTable th:is(:nth-child(10),:nth-child(15)){width:7%}
-#orderContainersTable :is(th,td):is(:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(12)){text-align:center;font-variant-numeric:tabular-nums}
+#orderContainersTable th:is(:nth-child(1),:nth-child(10),:nth-child(13)){width:7%}
+#orderContainersTable th:nth-child(2){width:10%}
+#orderContainersTable th:nth-child(3){width:12%}
+#orderContainersTable th:is(:nth-child(4),:nth-child(9),:nth-child(14)){width:9%}
+#orderContainersTable th:is(:nth-child(5),:nth-child(7),:nth-child(8),:nth-child(11)){width:5%}
+#orderContainersTable th:nth-child(6){width:4%}
+#orderContainersTable th:nth-child(12){width:6%}
+#orderContainersTable :is(th,td):is(:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(11)){text-align:center;font-variant-numeric:tabular-nums}
 #orderContainersTable tbody .badge{display:inline-block;padding:1px 3px;white-space:normal;line-height:1.15}
 #orderContainersTable tbody .btn{min-height:22px;margin:0;padding:2px 4px;font-size:10px;white-space:normal;line-height:1.15}
 #orderContainersTable .aes-ft-warning{font-weight:700;color:#a55e00}#orderContainersTable .aes-ft-overdue{font-weight:700;color:#b3262d}
@@ -12100,9 +12100,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      tr.dataset.order=order;tr.dataset.booking=b.number;tr.dataset.line=b.line;tr.dataset.containerTotal=String(qty);
      const orderCell=cell(tr,order);orderCell.style.fontWeight='700';
      cell(tr,b.number||'Aguardando booking');
-     cell(tr,companies[c.importer_id]||'—');
      cell(tr,c.product||'—');
-     cell(tr,b.line||'—');cell(tr,b.brCntrType||d.contractContainerType||'—');cell(tr,qty||'—');
+     cell(tr,b.line||'—');
+     cell(tr,b.brCntrType||d.contractContainerType||'—').className='oc-container-type';
+     cell(tr,qty||'—');
      const added=cell(tr,records.length);added.id='ocAdded-'+order;
      const pending=cell(tr,Math.max(0,qty-records.length));pending.id='ocPending-'+order;
      const numbers=cell(tr,'—');numbers.id='ocNumbers-'+order;
@@ -12115,7 +12116,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      if(qty)window.updateOrderContainerRow?.(order,qty);
      else{stateBadge.textContent='Quantidade pendente';pending.textContent='—'}
    }
-   empty(body,15,'Nenhum contrato cadastrado em Contracts.');
+   empty(body,body.closest('table').tHead.rows[0].cells.length,'Nenhum contrato cadastrado em Contracts.');
    window.aesRefreshContainerOverview?.();
    window.filterOrderContainers?.();
  }
