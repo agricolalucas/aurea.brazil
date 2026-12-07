@@ -1351,7 +1351,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
               <div class="grid4">
                 <div><label for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
-                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option>Date Pick-up Container</option><option>Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
+                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option>Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
               </div><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
@@ -11981,11 +11981,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const $=id=>document.getElementById(id);
   const KEY='aes_schedule_tasks_v1';
   const loadingStage='Date Loading';
+  const pickupStage='Date Pick-up Container';
   const loadingDescription='LOCAL DE EMBARQUE :';
   const taskDescription=task=>task.stage===loadingStage&&task.description?loadingDescription+' '+task.description:task.description;
   const defs=[
     {name:'Date Loading',date:'shipDate',description:'programLoadingPlace',stored:'date'},
-    {name:'Date Pick-up Container',date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
+    {name:pickupStage,date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
     {name:'Date Unloading / Stuffing Container',date:'containerStuffingDate',description:'containerStuffingPlace',stored:'stuffingDate'},
     {name:'Date of Fumigation',date:'fumigationDate',description:'fumigationCompany',stored:'fumigationDate'},
     {name:'Date of Conclusion',date:'fumigationConclusionDate',description:'fumigationCompany',stored:'conclusionDate'},
@@ -12093,6 +12094,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     document.querySelectorAll('#s2ItemsBody input[list="s2ServiceDescriptionOptions"], #s2ItemsBody input').forEach(i=>{const v=(i.value||'').trim();if(v)names.add(v)});
     list.replaceChildren(...[...names].sort((a,b)=>a.localeCompare(b)).map(name=>{const o=document.createElement('option');o.value=name;return o}));
   }
+  let suggestedPickupDepot='';
   function syncTaskStage(){
     const stage=$('aesTaskStage').value,custom=stage==='__new__';
     $('aesTaskNewStage').hidden=!custom;
@@ -12102,6 +12104,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(description.readOnly!==isLoading){
       description.value=isLoading?loadingDescription:'';
       search.value='';
+    }
+    if(stage===pickupStage){
+      suggestedPickupDepot=$('containerPickupDepot').value.trim();
+      description.value=suggestedPickupDepot;
+    }else{
+      if(suggestedPickupDepot&&description.value===suggestedPickupDepot)description.value='';
+      suggestedPickupDepot='';
     }
     if(isLoading)description.value=loadingDescription;
     description.readOnly=isLoading;
@@ -12115,6 +12124,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const form=$('aesStageTaskForm'),stage=$('aesTaskStage');
     const description=$('aesTaskDescription'),search=$('aesTaskOwner');
     form.reset();
+    suggestedPickupDepot='';
     form.dataset.editId=task?.id||'';
     if(task){
       selected=task.date||selected;
