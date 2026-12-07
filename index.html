@@ -2110,51 +2110,22 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="card">
     <div class="tablewrap">
       <table id="afterShippingTable">
-        <thead>
-          <tr>
-            <th>Order Number</th>
-            <th>Product</th>
-            <th>Quantity Kg</th>
-            <th>Port of Discharge</th>
-            <th>Booking</th>
-            <th>Vessel</th>
-            <th>Shipping Line</th>
-            <th>Maritime Agency</th>
-            <th>Cntrs Type</th>
-            <th>Cntrs Amount</th>
-            <th>ETD</th>
-            <th>ETA</th>
-            <th>Docs Tracking</th>
-          </tr>
-        </thead>
+        <thead><tr>
+          <th>Order Number</th><th>Product</th><th>Quantity Kg</th><th>Booking</th>
+          <th>Vessel</th><th>Shipping Line</th><th>Maritime Agency</th><th>Cntrs Type</th><th>Cntrs Amount</th>
+          <th>ETD<small>Porto de origem</small></th><th>ETA<small>Porto de destino</small></th>
+          <th class="after-days-heading">Dias restantes</th><th>Courier Docs</th>
+        </tr></thead>
         <tbody>
           <tr data-booking="BK8831" data-shipping-line="OOCL" data-agency="Agent CN" data-port="Qingdao" data-product="Sesame" data-etd="2026-09-05" data-eta="2026-10-06">
+            <td><b>EX-1018</b></td><td>Sesame</td><td>540,000</td><td>BK8831</td><td>Ocean Star</td>
+            <td>OOCL</td><td>Agent CN</td><td>40'HC</td><td>10</td>
+            <td><strong id="etd-EX-1018">05/09/2026</strong></td>
+            <td><strong id="eta-EX-1018">06/10/2026</strong><small class="after-port">Qingdao</small></td>
+            <td data-after-countdown>—</td>
             <td>
-              <b>EX-1018</b>
-              <div id="awbAlert-EX-1018" class="badge bad" style="margin-top:6px">ATENÇÃO: AWB pendente / documentos não enviados</div>
-            </td>
-            <td>Sesame</td>
-            <td>540,000</td>
-            <td>Qingdao</td>
-            <td>BK8831</td>
-            <td>Ocean Star</td>
-            <td>OOCL</td>
-            <td>Agent CN</td>
-            <td>40'HC</td>
-            <td>10</td>
-            <td>
-              <div><b id="etd-EX-1018">05/09/2026</b></div>
-              <div class="sub">Auto via Booking</div>
-            </td>
-            <td>
-              <div><b id="eta-EX-1018">06/10/2026</b></div>
-              <div class="sub">Auto via Booking</div>
-            </td>
-            <td>
-              <button class="btn primary" onclick="openDocsTracking('EX-1018')">Docs Tracking</button>
-              <div id="docsTrackingSummary-EX-1018" class="sub" style="margin-top:6px">
-                Courier: — · AWB: — · Chegada Docs: —
-              </div>
+              <div id="docsTrackingSummary-EX-1018" class="after-tracking" title="AWB ainda não informada">AWB pendente</div>
+              <button class="btn" onclick="openDocsTracking('EX-1018')">Rastrear</button>
             </td>
           </tr>
         </tbody>
@@ -5255,6 +5226,8 @@ function go(id){
 
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+  if(id==='after')refreshAfterCountdown();
+  if(id==='contract')window.refreshContractListPresentation?.();
   if(id==='ordercontainers'){
     const view=document.querySelector('#ocViews [data-view-filter="booking-confirmed"]');
     if(view)selectOrderContainersView(view);
@@ -5496,6 +5469,18 @@ function showContractList(){
   document.getElementById('contractFormView').style.display='none';
   document.getElementById('contractListView').style.display='block';
 }
+function parseShippingForecast(value){
+  const text=String(value??"").trim();
+  const iso=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(text);
+  const br=/^(?:(\d{2})\/)?(\d{2})\/(\d{4})$/.exec(text);
+  if(!iso&&!br)return null;
+  const [year,month,day]=iso?iso.slice(1):[br[3],br[2],br[1]];
+  if(Number(year)<1000||Number(month)<1||Number(month)>12)return null;
+  const lastDay=new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate();
+  if(day&&(Number(day)<1||Number(day)>lastDay))return null;
+  const endDay=day||String(lastDay).padStart(2,"0");
+  return {start:year+"-"+month+"-"+(day||"01"),label:day?day+"/"+month+"/"+year:month+"/"+year,deadline:year+"-"+month+"-"+endDay,dateLabel:endDay+"/"+month+"/"+year};
+}
 function aesShippingForecastSortKey(value){
   const text=String(value??'').trim();
   const date=/^(\d{4})-(0[1-9]|1[0-2])(?:-(\d{2}))?$/.exec(text);
@@ -5530,6 +5515,7 @@ function filterContracts(){
   }
   document.getElementById('contractCount').textContent=count;
   window.refreshContractListTotals?.();
+  window.refreshContractListPresentation?.();
 }
 function clearContractFilters(){
   document.getElementById('contractOrderFilter').value='';
@@ -6134,11 +6120,7 @@ function saveDocsTracking(){
   const awb=getVal('docsAwb');
   const arrival=getVal('docsArrivalDate');
   window.docsTrackingData[order]={courier:courier,awb:awb,arrival:arrival};
-  const s=document.getElementById('docsTrackingSummary-'+order);
-  if(s){
-    s.textContent='Courier: '+(courier||'—')+' · AWB: '+(awb||'—')+' · Chegada Docs: '+(arrival||'—');
-  }
-  refreshAwbAlert(order,awb);
+  renderAfterDocsTracking(order,window.docsTrackingData[order]);
   closeDocsTracking();
   window.aesRefreshArrivals?.();
   notify('Docs Tracking salvo para '+order+'.');
@@ -6176,15 +6158,33 @@ function clearAfterFilters(){
   });
   document.querySelectorAll('#afterShippingTable tbody tr').forEach(row=>row.style.display='');
 }
-function refreshAwbAlert(order,awb){
-  const alert=document.getElementById('awbAlert-'+order);
-  if(!alert) return;
-  if(awb && awb.trim()){
-    alert.textContent='AWB informado / documentos enviados';
-    alert.className='badge good';
-  }else{
-    alert.textContent='ATENÇÃO: AWB pendente / documentos não enviados';
-    alert.className='badge bad';
+function renderAfterDocsTracking(order,{courier,awb,arrival}={}){
+  const summary=document.getElementById('docsTrackingSummary-'+order);
+  if(!summary)return;
+  const hasAwb=Boolean(String(awb||'').trim());
+  summary.classList.toggle('after-awb-pending',!hasAwb);
+  summary.textContent=hasAwb?[courier,awb].filter(Boolean).join(' · '):'AWB pendente';
+  summary.title=hasAwb?[courier,'AWB '+awb,arrival&&'Chegada dos documentos: '+arrival].filter(Boolean).join(' · '):'AWB ainda não informada';
+}
+function refreshAfterCountdown(){
+  const today=contractIssueDateInCuiaba();
+  for(const row of document.querySelectorAll('#afterShippingTable tbody tr[data-eta]')){
+    const cell=row.querySelector('[data-after-countdown]');
+    if(!cell)continue;
+    const eta=parseShippingForecast(row.dataset.eta);
+    if(!eta||eta.start!==eta.deadline){
+      cell.textContent='—';
+      continue;
+    }
+    const days=daysBetween(today,eta.deadline);
+    if(!Number.isFinite(days)){cell.textContent='—';continue;}
+    const badge=document.createElement('span'),number=document.createElement('strong'),label=document.createElement('small');
+    badge.className='after-days';
+    number.textContent=days===0?'Hoje':String(Math.abs(days));
+    label.textContent=days===0?'ETA':days>0?(days===1?'dia para chegar':'dias para chegar'):'d após ETA';
+    badge.title='Chegada prevista: '+eta.dateLabel;
+    badge.append(number,label);
+    cell.replaceChildren(badge);
   }
 }
 
@@ -9155,18 +9155,6 @@ function bookingFreightCatalogKey(road){
  const pendingStatuses=new Set(['Pending Quotation','Quoting','Freight Negotiation','Booking Requested','Booking Pending']);
 
  const forecastToday=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Cuiaba",year:"numeric",month:"2-digit",day:"2-digit"});
- function parseShippingForecast(value){
-   const text=String(value??"").trim();
-   const iso=/^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(text);
-   const br=/^(?:(\d{2})\/)?(\d{2})\/(\d{4})$/.exec(text);
-   if(!iso&&!br)return null;
-   const [year,month,day]=iso?iso.slice(1):[br[3],br[2],br[1]];
-   if(Number(year)<1000||Number(month)<1||Number(month)>12)return null;
-   const lastDay=new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate();
-   if(day&&(Number(day)<1||Number(day)>lastDay))return null;
-   const endDay=day||String(lastDay).padStart(2,"0");
-   return {label:day?day+"/"+month+"/"+year:month+"/"+year,deadline:year+"-"+month+"-"+endDay,dateLabel:endDay+"/"+month+"/"+year};
- }
  function renderBookingForecastPanel(orders){
    const body=document.getElementById("aesBookingForecastBody");
    const sorted=[...orders.values()].sort((a,b)=>(a.deadline?.deadline||"9999-99-99").localeCompare(b.deadline?.deadline||"9999-99-99")||a.order.localeCompare(b.order,"pt-BR",{numeric:true}));
@@ -11266,6 +11254,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const d=c.details||{}, row=body.insertRow();
       const incoterm=resolveContractIncoterm(d,incotermIndex)||'—';
       row.dataset.date=(c.created_at||'').slice(0,10);
+      row.dataset.registeredDate=c.created_at?contractIssueDateInCuiaba(c.created_at):'';
       row.dataset.cancelled=isCancelledExportContract(c)?'yes':'no';
       const booking=d.booking_request||{};
       row.dataset.bookingNumber=booking.brBookingNo||booking.booking_number||d.booking_number||'';
@@ -12327,27 +12316,43 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  }
  function renderAfter(){
    const body=$('afterShippingTable')?.tBodies[0];if(!body)return;body.replaceChildren();
+   const compact=(row,value)=>{
+     const td=cell(row,''),description=document.createElement('span');
+     description.className='after-compact-text';
+     description.textContent=value||'—';description.title=value||'';
+     td.replaceChildren(description);
+     return td;
+   };
+   const dateAndPort=(row,id,date,port)=>{
+     const td=row.insertCell(),value=document.createElement('strong'),place=document.createElement('small');
+     value.id=id;value.textContent=fmtDate(date);
+     place.className='after-port after-compact-text';place.textContent=port||'—';place.title=port;
+     td.append(value,place);
+   };
    for(const c of active()){
      const order=c.order_number,b=booking(order,c);if(!b.number)continue;
      const d=c.details||{},p=schedule(order),tr=body.insertRow();
      const etd=b.brETD||p.etd||'',eta=b.brETA||p.eta||'';
-     Object.assign(tr.dataset,{booking:b.number,shippingLine:b.line,agency:b.brAgency||'',port:c.port_of_discharge||'',
+     const origin=firstBookingPort(b.brPOL,c.port_of_loading,p.origin);
+     const destination=firstBookingPort(b.brPOD,c.port_of_discharge,p.destination);
+     Object.assign(tr.dataset,{booking:b.number,shippingLine:b.line,agency:b.brAgency||'',port:destination,
        product:c.product||'',etd,eta});
      const first=tr.insertCell(),strong=document.createElement('b');strong.textContent=order;first.append(strong);
-     const alert=document.createElement('div');alert.id='awbAlert-'+order;alert.className='badge bad';alert.style.marginTop='6px';first.append(alert);
-     cell(tr,c.product||'—');cell(tr,Math.round(num(c.quantity_mt)*1000).toLocaleString('en-US'));
-     cell(tr,c.port_of_discharge||'—');cell(tr,b.number);cell(tr,b.brVessel||p.vessel||'—');
-     cell(tr,b.line||'—');cell(tr,b.brAgency||'—');cell(tr,b.brCntrType||d.contractContainerType||'—');
+     compact(tr,c.product);cell(tr,Math.round(num(c.quantity_mt)*1000).toLocaleString('en-US'));
+     cell(tr,b.number);compact(tr,b.brVessel||p.vessel);
+     compact(tr,b.line);compact(tr,b.brAgency);cell(tr,b.brCntrType||d.contractContainerType||'—');
      cell(tr,b.brCntrAmount||d.contractQtyContainer||'—');
-     const etdCell=cell(tr,fmtDate(etd));etdCell.id='etd-'+order;
-     const etaCell=cell(tr,fmtDate(eta));etaCell.id='eta-'+order;
-     const action=tr.insertCell();action.append(button('Docs Tracking',()=>window.openDocsTracking(order)));
-     const summary=document.createElement('div');summary.id='docsTrackingSummary-'+order;summary.className='sub';summary.style.marginTop='6px';action.append(summary);
-     const tracking=window.docsTrackingData?.[order]||{};
-     summary.textContent='Courier: '+(tracking.courier||'—')+' · AWB: '+(tracking.awb||'—')+' · Chegada Docs: '+(tracking.arrival||'—');
-     window.refreshAwbAlert?.(order,tracking.awb||'');
+     dateAndPort(tr,'etd-'+order,etd,origin);
+     dateAndPort(tr,'eta-'+order,eta,destination);
+     tr.insertCell().setAttribute('data-after-countdown','');
+     const action=tr.insertCell(),track=button('Rastrear',()=>window.openDocsTracking(order));
+     track.className='btn';
+     const summary=document.createElement('div');summary.id='docsTrackingSummary-'+order;summary.className='after-tracking after-compact-text';
+     action.append(summary,track);
+     renderAfterDocsTracking(order,window.docsTrackingData?.[order]);
    }
    empty(body,13,'Nenhum contrato com número de Booking salvo.');
+   refreshAfterCountdown();
    window.applyAfterFilters?.();
    const action=$('after')?.querySelector('.card:last-child > .toolbar button');
    if(action){action.textContent='↻ Atualizar Orders com Booking';action.onclick=()=>refresh()}
@@ -16277,6 +16282,39 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     padding:2px 7px!important;
     border-radius:6px!important;
   }
+  #contractListView #contractsTable :is(th,td):last-child{width:1%;text-align:center}
+  #contractListView #contractsTable .contract-action-trigger{min-width:29px;margin:0!important;font-size:14px;line-height:1}
+  #contractListView #contractsTable .contract-action-menu{
+    position:fixed;inset:auto;margin:0;padding:4px;min-width:112px;max-width:calc(100vw - 16px);
+    max-height:calc(100vh - 16px);overflow:auto;border:1px solid #cdd8e4;border-radius:7px;
+    background:#fff;box-shadow:0 4px 16px #16345133
+  }
+  #contractListView #contractsTable .contract-action-menu .btn{
+    display:block;width:100%;margin:2px 0!important;text-align:left
+  }
+  #contractListView .contract-list-age,#contractListView .contract-list-deadline{
+    display:block;margin-top:2px;font-size:10px;font-weight:700;white-space:nowrap
+  }
+  #contractListView .contract-list-summary [hidden]{display:none}
+  #contractListView .contract-list-age{color:#43566b}
+  #contractListView .contract-list-deadline[data-state="started"],
+  #contractListView td.contract-forecast-started{color:#875000;background:#fff3d2}
+  #contractListView .contract-list-deadline[data-state="overdue"],
+  #contractListView td.contract-forecast-overdue{color:#9d2331;background:#ffe7ea}
+  #contractListView .contract-list-deadline[data-state="cancelled"]{color:#9d2331}
+  #afterShippingTable{min-width:920px}
+  #afterShippingTable :is(th,td){padding:3px 5px!important;line-height:1.15!important}
+  #afterShippingTable td:first-child,#afterShippingTable td:nth-child(4),#afterShippingTable td strong{white-space:nowrap}
+  #afterShippingTable th small,#afterShippingTable .after-port{display:block;font-size:10px;font-weight:400;color:#526b80;text-transform:none}
+  #afterShippingTable .after-compact-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+  #afterShippingTable .after-port{max-width:25ch;margin-top:2px}
+  #afterShippingTable .after-days-heading,#afterShippingTable .after-days{background:#ffef9c;color:#523800}
+  #afterShippingTable .after-days{display:inline-flex;align-items:baseline;gap:4px;padding:3px 5px;border-radius:4px;white-space:nowrap}
+  #afterShippingTable .after-days strong{font-size:14px}
+  #afterShippingTable .after-days small{font-size:9px}
+  #afterShippingTable .after-tracking{font-size:10px;max-width:20ch}
+  #afterShippingTable .after-awb-pending{color:#795100}
+  #afterShippingTable td .btn{min-height:20px;margin:2px 0 0;padding:1px 5px;font-size:10px}
   #contractListView .contract-list-footer{
     display:flex;
     flex-wrap:wrap;
@@ -16497,5 +16535,6 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   </form>
 </dialog>
 <script src="js/broker-vgm.js?v=20261207"></script>
+<script src="js/contract-list-presentation.js?v=20261207"></script>
 </body>
 </html>
