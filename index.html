@@ -9178,7 +9178,19 @@ function bookingFreightCatalogKey(road){
    document.querySelectorAll('#contractsTable > tbody > tr, #bookingPendencyTable > tbody > tr, #releasedContractsTable > tbody > tr, #orderContainersTable > tbody > tr, #loading tbody > tr[data-order], #releasing tbody > tr[data-order]').forEach(row=>{
      const order=row.dataset.order||clean(row.cells[0]?.textContent);
      row.classList.toggle('aes-booking-pending',pendingBookingOrders.has(order));
-     row.classList.toggle('aes-booking-overdue',Boolean(pendingBookingOrders.get(order)?.overdue));
+     const pending=pendingBookingOrders.get(order);
+     row.classList.toggle('aes-booking-overdue',Boolean(pending?.overdue));
+     if(row.closest('#contractsTable')&&row.cells[0]){
+       const cell=row.cells[0];
+       if(pending){
+         const note=pending.road?'CRT pendente':'Booking pendente';
+         cell.dataset.bookingNote=note;
+         cell.setAttribute('aria-label',order+' · '+note);
+       }else if(cell.dataset.bookingNote){
+         delete cell.dataset.bookingNote;
+         cell.removeAttribute('aria-label');
+       }
+     }
    });
    window.filterOrderContainers?.();
  };
@@ -9205,7 +9217,7 @@ function bookingFreightCatalogKey(road){
      const overdue=pending&&Boolean(deadline&&deadline.deadline<today);
      if(pending){
        const forecast=[...new Set([start?.label,end?.label].filter(Boolean))].join(" → ");
-       pendingBookingOrders.set(c.order,{order:c.order,importer:c.importer,product:c.product,forecast,deadline,overdue});
+       pendingBookingOrders.set(c.order,{order:c.order,importer:c.importer,product:c.product,forecast,deadline,overdue,road:c.road});
      }
      return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals,c.road)}</select><small class="br-quote-hint">${proposals.length} ${proposals.length===1?'proposta disponível':'propostas disponíveis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${c.road&&x==='Booking Confirmed'?'CRT confirmado':esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">'+(c.road?'CRT pendente':'Booking Pending')+'</span>':''}</td><td><div class="br-inline-actions">${bookingNumber?'<button class="btn" type="button" title="Visualizar e editar '+(c.road?'CRT':'booking')+'" aria-label="Visualizar e editar '+(c.road?'CRT':'booking')+'" onclick="aesOpenConfirmedBookingFromList(this)">✎</button>':'<button class="btn primary" type="button" data-no-translate onclick="aesOpenConfirmedBookingFromList(this)">ADD BKG / CRT</button>'}</div></td></tr>`;
    }).join('')+'<tr data-booking-empty hidden><td colspan="12" class="sub"></td></tr>';
@@ -16250,9 +16262,9 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     border:0;
     border-right:1px solid var(--contract-grid-line);
     border-bottom:1px solid var(--contract-grid-line);
-    padding:2px 5px!important;
+    padding:1px 4px!important;
     font-size:11px!important;
-    line-height:1.2!important;
+    line-height:1.08!important;
   }
   #contractListView #contractsTable thead th{background:var(--contract-grid-head);color:#193b5b;font-size:10px!important}
   #contractListView #contractsTable :is(th,td):first-child{
@@ -16283,7 +16295,8 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     border-radius:6px!important;
   }
   #contractListView #contractsTable :is(th,td):last-child{width:1%;text-align:center}
-  #contractListView #contractsTable .contract-action-trigger{min-width:29px;margin:0!important;font-size:14px;line-height:1}
+  #contractListView #contractsTable .contract-action-trigger{min-height:19px!important;min-width:23px;margin:0!important;padding:0 4px!important;font-size:13px;line-height:1}
+  #contractListView .contract-list-controls{display:flex;align-items:center;justify-content:center;gap:4px}
   #contractListView #contractsTable .contract-action-menu{
     position:fixed;inset:auto;margin:0;padding:4px;min-width:112px;max-width:calc(100vw - 16px);
     max-height:calc(100vh - 16px);overflow:auto;border:1px solid #cdd8e4;border-radius:7px;
@@ -16293,15 +16306,25 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     display:block;width:100%;margin:2px 0!important;text-align:left
   }
   #contractListView .contract-list-age,#contractListView .contract-list-deadline{
-    display:block;margin-top:2px;font-size:10px;font-weight:700;white-space:nowrap
+    display:block;font-size:9px;line-height:1.1;font-weight:700;white-space:nowrap
   }
   #contractListView .contract-list-summary [hidden]{display:none}
   #contractListView .contract-list-age{color:#43566b}
-  #contractListView .contract-list-deadline[data-state="started"],
+  #contractListView .contract-list-age::before{content:"Cadastro";display:block;font-weight:400}
+  #contractListView .contract-list-deadline{color:#9d2331}
+  #contractListView .contract-party-text{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal
+  }
+  #contractListView :is(.contract-product-text,.contract-product-text>span){
+    display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+  }
   #contractListView td.contract-forecast-started{color:#875000;background:#fff3d2}
-  #contractListView .contract-list-deadline[data-state="overdue"],
   #contractListView td.contract-forecast-overdue{color:#9d2331;background:#ffe7ea}
-  #contractListView .contract-list-deadline[data-state="cancelled"]{color:#9d2331}
+  #contractListView td[data-forecast-alert]::after,#contractListView td[data-booking-note]::after{
+    display:block;font-size:9px;line-height:1.1;font-weight:700;white-space:nowrap
+  }
+  #contractListView td[data-forecast-alert]::after{content:attr(data-forecast-alert)}
+  #contractListView td[data-booking-note]::after{content:attr(data-booking-note)}
   #afterShippingTable{min-width:920px}
   #afterShippingTable :is(th,td){padding:3px 5px!important;line-height:1.15!important}
   #afterShippingTable td:first-child,#afterShippingTable td:nth-child(4),#afterShippingTable td strong{white-space:nowrap}
@@ -16535,6 +16558,6 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   </form>
 </dialog>
 <script src="js/broker-vgm.js?v=20261207"></script>
-<script src="js/contract-list-presentation.js?v=20261207"></script>
+<script src="js/contract-list-presentation.js?v=20261207-compact"></script>
 </body>
 </html>

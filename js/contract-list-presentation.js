@@ -3,11 +3,6 @@
   let nextMenuId = 0;
   let openMenu;
   const dayMillis = 86400000;
-  const statusText = {
-    started: 'Início passou',
-    overdue: 'Prazo vencido',
-    cancelled: 'Cancelado'
-  };
 
   function dateMillis(date) {
     return /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? Date.parse(date + 'T00:00:00Z') : NaN;
@@ -66,8 +61,42 @@
       text.className = 'contract-list-' + name;
       summary.append(text);
     }
-    cell.replaceChildren(trigger, menu, summary);
+    const controls = document.createElement('div');
+    controls.className = 'contract-list-controls';
+    controls.append(trigger, summary);
+    cell.replaceChildren(controls, menu);
     return summary;
+  }
+
+  function compactDescription(cell, product = false) {
+    if (cell.firstElementChild) return;
+    const value = cell.textContent;
+    const lines = product ? /^(\S+(?:\s+\S+){2})(\s+)([\s\S]+)$/.exec(value) : null;
+    const description = document.createElement('span');
+    description.className = product ? 'contract-product-text' : 'contract-party-text';
+    description.title = value;
+    if (lines) {
+      const first = document.createElement('span');
+      const second = document.createElement('span');
+      first.textContent = lines[1];
+      second.textContent = lines[3];
+      description.append(first, lines[2], second);
+    } else {
+      description.textContent = value;
+    }
+    cell.replaceChildren(description);
+  }
+
+  function showForecastAlert(cell, active, label, explanation) {
+    if (active) {
+      cell.dataset.forecastAlert = label;
+      cell.title = explanation;
+      cell.setAttribute('aria-label', cell.textContent.trim() + ' · ' + explanation);
+    } else if (cell.dataset.forecastAlert) {
+      delete cell.dataset.forecastAlert;
+      cell.removeAttribute('title');
+      cell.removeAttribute('aria-label');
+    }
   }
 
   function refreshContractListPresentation() {
@@ -75,6 +104,7 @@
     const todayMillis = dateMillis(today);
     for (const row of table.tBodies[0].rows) {
       if (row.cells.length < 16) continue;
+      for (const index of [2, 3, 9]) compactDescription(row.cells[index], index === 9);
       const [startCell, endCell, actionCell] = Array.from(row.cells).slice(13, 16);
       const order = row.cells[0].textContent.trim();
       const summary = compactActions(actionCell, order);
@@ -83,8 +113,9 @@
       const days = Math.max(0, (todayMillis - dateMillis(registered)) / dayMillis);
       age.hidden = !Number.isFinite(days);
       if (!age.hidden) {
-        age.textContent = days === 0 ? 'Hoje' : days + (days === 1 ? ' dia' : ' dias');
-        age.title = days === 0 ? 'Contrato cadastrado hoje' : 'Contrato cadastrado há ' + age.textContent;
+        const elapsed = days === 0 ? 'Hoje' : days + (days === 1 ? ' dia' : ' dias');
+        age.textContent = elapsed;
+        age.title = days === 0 ? 'Contrato cadastrado hoje' : 'Contrato cadastrado há ' + elapsed;
         age.setAttribute('aria-label', age.title);
       }
 
@@ -93,14 +124,14 @@
       const cancelled = row.dataset.cancelled === 'yes';
       const started = !cancelled && Boolean(start && today > start.start);
       const overdue = !cancelled && Boolean(end && today > end.deadline);
-      const state = cancelled ? 'cancelled' : overdue ? 'overdue' : started ? 'started' : '';
       startCell.classList.toggle('contract-forecast-started', started);
       endCell.classList.toggle('contract-forecast-overdue', overdue);
-      deadline.hidden = !state;
-      deadline.dataset.state = state;
-      deadline.textContent = statusText[state] || '';
-      deadline.title = overdue ? 'Data final prevista: ' + end.dateLabel
-        : started ? 'Data inicial prevista: ' + start.label : '';
+      showForecastAlert(startCell, started && !overdue, 'Início já passou',
+        started ? 'A data inicial prevista para o embarque já passou: ' + start.label : '');
+      showForecastAlert(endCell, overdue, 'Prazo de embarque vencido',
+        overdue ? 'O prazo final previsto para o embarque venceu em ' + end.dateLabel : '');
+      deadline.hidden = !cancelled;
+      deadline.textContent = cancelled ? 'Cancelado' : '';
     }
   }
 
