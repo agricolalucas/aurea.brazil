@@ -2007,7 +2007,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <td>Paranaguá</td>
             <td>
               <button class="btn primary" onclick="openTruckModal('EX-1026')">+ Lançar Caminhão</button>
-              <div id="truckSummary-EX-1026" class="sub" style="margin-top:6px">0 caminhões lançados</div>
+              <div id="truckSummary-EX-1026" class="truck-control-summary">0 caminhões lançados</div>
             </td>
           </tr>
         </tbody>
@@ -5909,23 +5909,56 @@ function shippedTruckKg(truck){
   return parseFloat(String(truck.weight||0).replace(',','.'))||0;
 }
 
+function renderTruckControl(summary,contract,trucks){
+  summary.replaceChildren();
+  if(!trucks.length){
+    summary.textContent='0 caminhões lançados';
+    return;
+  }
+  const table=document.createElement('table');
+  table.className='truck-control-table';
+  table.setAttribute('aria-label','Caminhões da ordem '+contract);
+  const header=table.createTHead().insertRow();
+  const columns=['Peso (kg)','Data / hora da descarga','Motorista','Placa','NF-e','Sacas','Kg/saco','Local de embarque','Local de descarga','Transportadora','Ação'];
+  for(const label of columns){
+    const th=document.createElement('th');
+    th.scope='col';th.textContent=label;header.append(th);
+  }
+  const body=table.createTBody();
+  const decimals=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+  function number(value){
+    const raw=String(value??'').trim();
+    const amount=Number(raw.replace(',','.'));
+    return raw&&Number.isFinite(amount)?decimals.format(amount):raw;
+  }
+  trucks.forEach((truck,index)=>{
+    const row=body.insertRow();
+    const date=[formatDateBR(truck.date),truck.time].filter(value=>value&&value!=='—').join(' ');
+    const invoice=truck.remessa?.xml?.number||truck.remessa?.invoiceNumber||truck.remessa?.number;
+    const values=[number(truck.weight),date,truck.driver,truck.plate,invoice,number(truck.bagTotal),
+      number(truck.bagWeight),truck.loadingPlace,truck.unloadingPlace,truck.carrier];
+    for(const value of values){
+      const text=document.createElement('span');
+      text.textContent=value||'—';
+      if(value)text.title=text.textContent;
+      row.insertCell().append(text);
+    }
+    const actions=row.insertCell();
+    for(const [label,handler] of [['Editar',openTruckModal],['Excluir',deleteTruck]]){
+      const action=document.createElement('button');
+      action.className='btn';action.type='button';action.textContent=label;
+      action.setAttribute('aria-label',label+' caminhão '+(index+1)+' da ordem '+contract);
+      action.addEventListener('click',()=>handler(contract,index));
+      actions.append(action);
+    }
+  });
+  summary.append(table);
+}
+
 function refreshTruckControl(contract,refreshViews=true){
   const list=window.truckRecordsByContract[contract]||[];
   const summary=document.getElementById('truckSummary-'+contract);
-  if(summary){
-    if(!list.length){
-      summary.innerHTML='0 caminhões lançados';
-    }else{
-      summary.innerHTML=list.map((r,i)=>
-        '<div style="padding:8px 0;border-bottom:1px solid #e7ebf0">'+
-        '<b>Caminhão '+(i+1)+'</b> · '+escHtml(r.weight)+' KG · '+escHtml(r.bagWeight)+' KG/saco · <b>'+escHtml(r.bagTotal)+' sacos</b><br>'+
-        '<span>'+escHtml(r.date)+' '+escHtml(r.time)+' · '+escHtml(r.loadingPlace)+' · '+escHtml(r.driver)+' · '+escHtml(r.plate)+'</span><br>'+
-        '<button class="btn" style="margin-top:5px" onclick="openTruckModal(\''+contract+'\','+i+')">Editar</button> '+
-        '<button class="btn" style="margin-top:5px" onclick="deleteTruck(\''+contract+'\','+i+')">Excluir</button>'+
-        '</div>'
-      ).join('');
-    }
-  }
+  if(summary)renderTruckControl(summary,contract,list);
 
   // Shipped total = soma exata do Peso Total Carregado (KG) de todos os caminhões.
   const shipped=list.reduce((sum,truck)=>sum+shippedTruckKg(truck),0);
@@ -12224,7 +12257,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      const place=cell(tr,p.loadingPlace||p.programLoadingPlace||c.port_of_loading||'—');place.id='loadingPlace-'+order;
      cell(tr,p.stuffingPlace||p.containerStuffingPlace||'—');
      const actions=tr.insertCell();actions.append(button('+ Lançar Caminhão',()=>window.openTruckModal(order)));
-     const summary=document.createElement('div');summary.id='truckSummary-'+order;summary.className='sub';summary.style.marginTop='6px';actions.append(summary);
+     const summary=document.createElement('div');summary.id='truckSummary-'+order;summary.className='truck-control-summary';actions.append(summary);
      window.refreshTruckControl?.(order,false);
    }
    if(body.rows.length){
@@ -13569,6 +13602,7 @@ async function aesExportInvoiceParty(id){
     const xml={number,series,key,weightKg,path,fileName:file.name,authorized,attachedAt:new Date().toISOString()};const updated={...truck,remessa:{...truck.remessa,number,series,invoiceNumber:number,accessKey:key,xmlWeightKg:weightKg,xml}};
     await persist(order,updated);Object.assign(truck,updated);uploadedPath='';
     if(current?.order===order&&current?.id===id){$('aesRemessaXMLNumber').value=number;$('aesRemessaXMLKey').value=key;$('aesRemessaXMLWeight').value=weightKg||'';$('aesRemessaDownload').hidden=false}
+    window.refreshTruckControl?.(order,false);
     render();msg('XML salvo: NF-e '+number+' · chave '+key+(weightKg?' · '+weightKg.toLocaleString('pt-BR')+' kg':' · peso não informado em kg no XML')+'.');
   }catch(e){if(uploadedPath)await client().storage.from('aes-nfe-xml').remove([uploadedPath]);msg('XML não salvo: '+e.message)}finally{if(button)button.disabled=false}
  };
@@ -16083,6 +16117,25 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 }
 #aesLoadingTrucks .aes-loading-filters > div { display:flex; align-items:center; gap:7px; }
 #aesLoadingTrucks .aes-loading-filters label { margin:0; white-space:nowrap; }
+#aesLoadingTrucks .truck-control-summary{margin-top:3px;font-size:10px;line-height:1.1}
+#aesLoadingTrucks .tablewrap .truck-control-table{
+  width:620px;min-width:620px;table-layout:fixed;border-collapse:collapse;font-size:10px
+}
+#aesLoadingTrucks .truck-control-table :is(th,td){
+  padding:2px 3px;line-height:1.1;max-width:none;font-size:10px;border:1px solid #dce5ef
+}
+#aesLoadingTrucks .truck-control-table th{background:#edf3fa;color:#244463;text-transform:none;letter-spacing:0}
+#aesLoadingTrucks .truck-control-table td span{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
+}
+#aesLoadingTrucks .truck-control-table :is(th,td):is(:nth-child(1),:nth-child(6),:nth-child(7)){
+  text-align:right;font-variant-numeric:tabular-nums
+}
+#aesLoadingTrucks .truck-control-table th:nth-child(2){width:67px}
+#aesLoadingTrucks .truck-control-table th:nth-child(3){width:77px}
+#aesLoadingTrucks .truck-control-table th:last-child{width:75px}
+#aesLoadingTrucks .truck-control-table td:last-child{white-space:nowrap}
+#aesLoadingTrucks .truck-control-table td .btn{font-size:9px;min-height:18px;padding:1px 3px;margin-right:2px}
 #aesLoadingTrucks .aes-loading-filters :is(select,input) { width:auto; min-height:28px; padding:3px 7px; }
 #aesLoadingSearch { max-width:52vw; }
 #aesLoadingTrucks tr[hidden] { display:none; }
