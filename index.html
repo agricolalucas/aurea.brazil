@@ -4500,6 +4500,12 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td></td>
             </tr>
             <tr>
+              <td><b>Declaração VGM</b></td>
+              <td colspan="3"></td>
+              <td><button class="btn primary" type="button" onclick="openBrokerVgm()">Gerar PDF</button></td>
+              <td></td>
+            </tr>
+            <tr>
               <td><b>Fumigation Certificate</b></td>
               <td colspan="3"></td>
               <td>
@@ -16464,5 +16470,32 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 <script src="js/broker-certificates.js?v=20261206-phyto-emblem"></script>
 <script src="js/house-bill-of-lading.js?v=20261206-title"></script>
 <script src="js/broker-unitization.js?v=20261206"></script>
+<dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
+  <form id="brokerVgmForm">
+    <h2 id="brokerVgmTitle">Declaração VGM</h2>
+    <p id="brokerVgmStatus" role="status"></p>
+    <div id="brokerVgmFields" hidden>
+      <div class="grid4">
+        <label>Responsável<input name="submitter" maxlength="100" required></label>
+        <label>Tipo de documento<select name="documentType"><option>CPF</option><option>Passport</option><option>Other</option></select></label>
+        <label>Número do documento<input name="documentNumber" maxlength="40" required></label>
+        <label>Data comum de verificação<input name="verificationDate" type="date"></label>
+      </div>
+      <p class="sub">Método 2. Confira o peso da carga com embalagens, paletes e materiais de acondicionamento e fixação. Use a data comum ou indique a data de verificação por contêiner.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Contêiner</th><th>Tara (kg)</th><th>Peso da carga (kg)</th><th>Verificado em</th><th>VGM (kg)</th></tr></thead>
+          <tbody id="brokerVgmContainers"></tbody>
+        </table>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input name="confirmed" type="checkbox" style="width:auto" required> Conferi os pesos e as datas de verificação.</label>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn" id="brokerVgmCancel" type="button">Fechar</button>
+      <button class="btn primary" id="brokerVgmGenerate" type="submit" disabled>Gerar PDF</button>
+    </div>
+  </form>
+</dialog>
+<script src="js/broker-vgm.js?v=20261207"></script>
 </body>
 </html>
