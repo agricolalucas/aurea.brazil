@@ -4168,6 +4168,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
   <div class="fin-summary-grid">
     <div class="fin-summary-tile"><div class="fin-summary-label">Total a Receber</div><h2 id="finTotalReceivable">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label" data-no-translate>A receber sem booking</div><h2 id="finReceivableWithoutBooking">USD 0.00</h2></div>
+    <div class="fin-summary-tile"><div class="fin-summary-label" data-no-translate>A receber embarcado</div><h2 id="finReceivableShipped">USD 0.00</h2></div>
     <div class="fin-summary-tile"><div class="fin-summary-label">Recebido</div><h2 id="finTotalReceived">USD 0.00</h2></div>
     <div class="fin-summary-tile"><div class="fin-summary-label">Pendente de Receber</div><h2 id="finTotalPending">USD 0.00</h2></div>
     <div class="fin-summary-tile"><div class="fin-summary-label">Câmbio Fechado</div><h2 id="finFxClosed">USD 0.00</h2></div>
@@ -4214,9 +4216,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="card" id="financeOrderList">
     <div id="financeOrderListHeader">
       <h2>Ordens · posição financeira</h2>
-      <div id="financeBookingTabs" role="group" aria-label="Ordens por booking">
-        <button type="button" class="btn primary" data-finance-booking="with" aria-pressed="true" aria-controls="financeTable" onclick="selectFinanceBooking(this)">A receber · Loaded</button>
-        <button type="button" class="btn" data-finance-booking="without" aria-pressed="false" aria-controls="financeTable" onclick="selectFinanceBooking(this)">Sem booking</button>
+      <div id="financeBookingTabs" role="group" aria-label="Posição dos recebíveis">
+        <button type="button" class="btn primary" data-finance-booking="shipped" aria-pressed="true" aria-controls="financeTable" onclick="selectFinanceBooking(this)" data-no-translate>A receber embarcado</button>
+        <button type="button" class="btn" data-finance-booking="without" aria-pressed="false" aria-controls="financeTable" onclick="selectFinanceBooking(this)" data-no-translate>A receber sem booking</button>
+        <button type="button" class="btn" data-finance-booking="all" aria-pressed="false" aria-controls="financeTable" onclick="selectFinanceBooking(this)">Todas as ordens</button>
       </div>
     </div>
     <div class="tablewrap">
@@ -5977,6 +5980,7 @@ function refreshTruckControl(contract,refreshViews=true){
   }
   if(refreshViews){
     applyLoadingFilters();
+    filterFinance();
     window.aesRenderRemessas?.();
   }
 }
@@ -7100,7 +7104,10 @@ function refreshFinanceOrder(){
   const fxEl=document.getElementById('finFxClosed-'+o), fxPendEl=document.getElementById('finFxPending-'+o);
   const fxSt=document.getElementById('finFxStatus-'+o);
   if(recEl) recEl.textContent=usd(d.received);
-  if(pendEl) pendEl.textContent=usd(bal);
+  if(pendEl){
+    pendEl.textContent=usd(bal);
+    pendEl.closest('tr').dataset.balance=String(bal);
+  }
   if(st && st.tagName!=='SELECT'){
     if(bal<=0){st.textContent='Received';st.className='badge good';}
     else if((d.received||0)>0){st.textContent='Partial';st.className='badge warn';}
@@ -7116,6 +7123,7 @@ function refreshFinanceOrder(){
   }
   renderFinanceHistory();
   refreshFinanceTotals();
+  filterFinance();
 }
 async function saveFinanceReceipt(){
   const order=window.currentFinanceOrder;
@@ -7235,7 +7243,16 @@ function renderFinanceHistory(){
 }
 function financeHasBooking(value){
   const number=String(value??'').trim();
-  return !!number && !/^(?:[-–—]+|n\/?a|sem booking|aguardando booking)$/i.test(number);
+  return !!number && !/^(?:[-–—]+|n\/?a|pending|pendente|booking pending|booking pendente|sem booking|aguardando booking)$/i.test(number);
+}
+function financeReceivableGroup(row, today){
+  const order=row.dataset.order;
+  if(!order||row.dataset.kind==='purchase')return '';
+  const loaded=row.dataset.kind!=='sale'&&(window.truckRecordsByContract?.[order]||[]).some(truck=>shippedTruckKg(truck)>0);
+  const draftOnboard=row.dataset.kind==='sale'?'':window.aesBLDraftSaved?.[order]?.fields?.blf_onboard_date;
+  const onboard=draftOnboard||row.dataset.onboardDate||'';
+  if(loaded||(/^\d{4}-\d{2}-\d{2}$/.test(onboard)&&onboard<=today))return 'shipped';
+  return financeHasBooking(row.cells[4]?.textContent)?'':'without';
 }
 function selectFinanceBooking(button){
   for(const tab of document.querySelectorAll('#financeBookingTabs button')){
@@ -7246,7 +7263,9 @@ function selectFinanceBooking(button){
   filterFinance();
 }
 function filterFinance(){
-  const withBooking=document.querySelector('#financeBookingTabs [aria-pressed="true"]')?.dataset.financeBooking!=='without';
+  const tab=document.querySelector('#financeBookingTabs [aria-pressed="true"]')?.dataset.financeBooking||'all';
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cuiaba'});
+  const totals={without:new Map(),shipped:new Map()};
   const order=(getVal('finFilterOrder')||'').toLowerCase();
   const importer=(getVal('finFilterImporter')||'').toLowerCase();
   const normalizeExporter=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
@@ -7262,7 +7281,12 @@ function filterFinance(){
     const balanceCents=Math.round(balance*100);
     const invoice=Number(String(row.cells[5]?.textContent||'').replace(/[^0-9.-]/g,''));
     const statusOK=status==='Outstanding'?(balanceCents>0):status==='Received'?(balanceCents<=0&&invoice>0):status==='Partial'?(rowKind!=='purchase'&&balanceCents>0):status==='PartialPayable'?(rowKind==='purchase'&&balanceCents>0):(!status||row.dataset.status===status);
-    const bookingOK=financeHasBooking(row.cells[4]?.textContent)===withBooking;
+    const group=financeReceivableGroup(row,today);
+    if(group&&balanceCents>0){
+      const currency=row.dataset.currency||'USD';
+      totals[group].set(currency,(totals[group].get(currency)||0)+balanceCents);
+    }
+    const bookingOK=tab==='all'||(group===tab&&balanceCents>0);
     const ok=!!row.dataset.order && bookingOK && statusOK && kindOK && (!order||row.dataset.order.toLowerCase().includes(order)) &&
       (!importer||(row.dataset.importer||'').toLowerCase().includes(importer)) &&
       (!exporter||normalizeExporter(row.dataset.exporter).includes(exporter)) &&
@@ -7270,6 +7294,12 @@ function filterFinance(){
     row.style.display=ok?'':'none';
     if(ok)hasVisibleOrder=true;
   });
+  for(const [group,id] of [['without','finReceivableWithoutBooking'],['shipped','finReceivableShipped']]){
+    const values=Array.from(totals[group]).sort(([a],[b])=>a.localeCompare(b));
+    const formatted=values.map(([currency,cents])=>currency+' '+(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})).join(' · ')||usd(0);
+    const tile=document.getElementById(id);
+    if(tile.textContent!==formatted)tile.textContent=formatted;
+  }
   const empty=document.getElementById('financeOrderListEmpty');
   if(empty)empty.hidden=hasVisibleOrder;
 }
@@ -8560,6 +8590,7 @@ function previewExactBL(){blExactDocument(false);}
 function generateExactBL(downloadMode){blExactDocument(true);}
 function saveBLDraft(){
  window.aesBLDraftSaved[blv('blf_order')]={savedAt:new Date().toISOString(),fields:[...document.querySelectorAll('#blReviewModal input,#blReviewModal select,#blReviewModal textarea')].reduce((o,e)=>(o[e.id]=e.value,o),{}),containers:blContainerRows()};
+ filterFinance();
  const st=document.getElementById('draftStatus-bl'); if(st){st.textContent='Draft Saved';st.className='badge info';} notify('Draft BL salvo para esta Order.');
 }
 function approveBLDraft(){
@@ -12443,7 +12474,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    for(const row of document.querySelectorAll('#financeTable tbody tr[data-order]:not([data-finance-trader])')){
      const order=row.dataset.order,contract=records.get(order);
      if(!contract)continue;
-     const number=booking(order,contract,saved).number||'—';
+     const booked=booking(order,contract,saved);
+     const number=booked.number||'—';
+     row.dataset.onboardDate=booked.onBoardDate||'';
      if(row.cells[4].textContent!==number)row.cells[4].textContent=number;
    }
    window.filterBrokerOrders?.();
@@ -12557,7 +12590,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      const received=amount(d.received),fx=amount(d.fxClosed),pending=Math.max(0,invoice-received),fxPending=Math.max(0,invoice-fx);
      Object.assign(fr.dataset,{order,importer,exporter:names?.[c.exporter_id]||'',status:pending===0&&invoice>0?'Received':received>0?'Partial':'Pending',fx:fxPending===0&&invoice>0?'Closed':fx>0?'Partial':'Open'});
      const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=(details.due_number??details.due)||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=details.eta||saved.brEta||booking.eta||'—';
-     Object.assign(fr.dataset,{nfe,due,access,maturity});
+     Object.assign(fr.dataset,{nfe,due,access,maturity,onboardDate:saved.onBoardDate||booking.onBoardDate||''});
      td(fr,order);td(fr,nfe);td(fr,product);td(fr,importer);td(fr,number);td(fr,window.usd(invoice));
      for(const [id,value] of [[`finReceived-${order}`,window.usd(received)],[`finPending-${order}`,window.usd(pending)]])td(fr,value).id=id;
      td(fr,window.usd(Math.max(0,pending-(d.hedges||[]).filter(x=>x.status!=='Settled'&&x.status!=='Cancelled').reduce((sum,x)=>sum+amount(x.amount),0))));td(fr,maturity);td(fr,eta);
@@ -12794,6 +12827,7 @@ async function aesExportInvoiceParty(id){
    window.truckRecordsByContract=grouped;
    for(const order of changedOrders)window.refreshTruckControl?.(order,false);
    applyLoadingFilters();
+   filterFinance();
    render();
   }catch(e){if(body)body.innerHTML='<tr><td colspan="9">Não foi possível carregar os caminhões: '+escapeHtml(e.message)+'</td></tr>';}
  }
@@ -15292,6 +15326,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
      const tr=document.createElement('tr');tr.dataset.financeTrader='1';tr.dataset.financeKey=financeKey;tr.dataset.currency=deal.currency||'USD';tr.dataset.exporter=names.get(String(parties.exporter||(kind==='purchase'?deal.supplier_id:deal.trader_company_id)))||'';tr.dataset.balance=String(balance);tr.dataset.kind=kind;tr.dataset.order=deal.trade_number||'';tr.dataset.importer=party;tr.dataset.status=balance<=0&&total>0?'Received':paid>0?'Partial':'Pending';tr.dataset.fx='Open';
      const first=add(tr,deal.trade_number||'—');const tag=document.createElement('div');tag.className='badge '+(kind==='purchase'?'warn':'info');tag.textContent=kind==='purchase'?'COMPRA · A PAGAR':'REVENDA · A RECEBER';tag.classList.add('aes-fin-mini-kind');first.append(tag);
      const bookingNumber=[flow?.si?.booking,deal.sale_flow?.si?.booking,deal.purchase_flow?.si?.booking].find(financeHasBooking);
+     tr.dataset.onboardDate=deal.sale_flow?.si?.onBoardDate||deal.purchase_flow?.si?.onBoardDate||'';
      add(tr,'—');add(tr,commercial.product||deal.product||'—');add(tr,party);add(tr,String(bookingNumber??'').trim()||'—');
      [total,paid,balance,balance].forEach(v=>add(tr,money(v,deal.currency)));
      add(tr,'—');add(tr,'—');
