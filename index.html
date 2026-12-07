@@ -1353,7 +1353,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <div><label for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
                 <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option>Date Pick-up Container</option><option>Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div class="sub">Serviços do Detailed Service Calculation.</div></div>
-                <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate><datalist id="aesTaskOwners"></datalist></div>
+                <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
               </div><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
             </form>
           </div>
@@ -11516,12 +11516,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 </style>
 <script>/* Busca única dos cadastros reais de USER. */
 (() => {
-  const ids=['cNotify','cConsignee','contractBroker','siShipper','siConsignee','siNotify1','siNotify2','origin','destination','programLoadingPlace','containerPickupCarrier','containerStuffingPlace','fumigationCompany','lpcoResponsible','s2Provider','truckLoadingPlace','truckUnloadingPlace','truckCarrier'];
+  const ids=['cNotify','cConsignee','contractBroker','siShipper','siConsignee','siNotify1','siNotify2','origin','destination','programLoadingPlace','containerPickupCarrier','containerStuffingPlace','fumigationCompany','lpcoResponsible','s2Provider','truckLoadingPlace','truckUnloadingPlace','truckCarrier','aesTaskOwner'];
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const rows=()=>[...document.querySelectorAll('#userRegistryTable tbody tr')].map(row=>{const c=row.cells;return {id:row.dataset.companyId||'',name:c[1]?.textContent.trim()||'',profile:row.dataset.profile||'',country:c[3]?.textContent.trim()||'',address:c[2]?.textContent.trim()||'',tax:c[4]?.textContent.trim()||'',email:c[5]?.textContent.trim()||'',contact:c[6]?.textContent.trim()||''}}).filter(u=>u.name&&u.name!=='—');
   const close=()=>document.querySelectorAll('.aes-user-suggestions').forEach(m=>{m.hidden=true;m.previousElementSibling?.setAttribute('aria-expanded','false')});
   function install(input){
     if(!input||input.dataset.userAutocomplete)return;
+    const isTaskSearch=input.id==='aesTaskOwner';
     input.dataset.userAutocomplete='true';input.readOnly=false;
     const parent=input.parentElement;
     const button=[...parent.children].find(n=>n.tagName==='BUTTON'&&(/openLookup|openUserLookupFor|openSIPartyLookup|openBrokerLookup|openFumigationUserLookup|openDocResponsibleLookup/.test(n.getAttribute('onclick')||'')));
@@ -11542,9 +11543,30 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(input.readOnly||input.disabled)return;
       close();menu.replaceChildren();
       const q=norm(input.value);
-      const matches=rows().filter(u=>norm([u.name,u.profile,u.country,u.tax].join(' ')).includes(q)).slice(0,12);
+      if(isTaskSearch&&!q)return;
+      const registered=rows();
+      const matches=registered.filter(u=>norm(isTaskSearch?u.name:[u.name,u.profile,u.country,u.tax].join(' ')).includes(q)).slice(0,12);
       for(const u of matches){const option=document.createElement('button');option.type='button';option.className='aes-user-option';option.setAttribute('role','option');const name=document.createElement('span');name.textContent=u.name;const extra=document.createElement('small');extra.textContent=[u.profile,u.country].filter(Boolean).join(' · ');option.append(name,extra);option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(u));menu.append(option)}
-      if(!matches.length){const empty=document.createElement('div');empty.className='aes-user-empty';empty.textContent=rows().length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';menu.append(empty)}
+      if(!matches.length){
+        const empty=document.createElement('div');
+        empty.className='aes-user-empty';
+        empty.textContent=isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
+        menu.append(empty);
+        if(isTaskSearch&&window.aesBeginInlineUserCreate){
+          const add=document.createElement('button');
+          add.type='button';
+          add.className='aes-user-option';
+          add.setAttribute('role','option');
+          add.textContent='+ Cadastrar empresa';
+          add.addEventListener('mousedown',event=>event.preventDefault());
+          add.addEventListener('click',()=>{
+            close();
+            const profile=document.getElementById('aesTaskDescription').readOnly?'Porto / Terminal / Local':undefined;
+            window.aesBeginInlineUserCreate(input,{profile,onReturn:user=>{input.dataset.companyId=user.id;close();}});
+          });
+          menu.append(add);
+        }
+      }
       const truckType=input.id==='truckLoadingPlace'?'loading':input.id==='truckCarrier'?'carrier':'';
       if(q&&!matches.length&&truckType&&typeof window.aesTruckQuickAdd==='function'){
         const add=document.createElement('button');
@@ -11558,7 +11580,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       }
       menu.hidden=false;input.setAttribute('aria-expanded','true');
     }
-    input.addEventListener('focus',show);
+    if(isTaskSearch)parent.addEventListener('focusout',event=>{if(!parent.contains(event.relatedTarget))close()});
+    else input.addEventListener('focus',show);
     input.addEventListener('input',()=>{input.dataset.companyId='';if(input.id==='cConsignee'&&document.getElementById('consigneeSameAsImporter')?.checked){close();return}show()});
     input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();input.blur()}else if(e.key==='ArrowDown'&&!menu.hidden){e.preventDefault();menu.querySelector('button')?.focus()}else if(e.key==='Enter'&&!menu.hidden){const b=menu.querySelector('button');if(b){e.preventDefault();b.click()}}});
     menu.addEventListener('keydown',e=>{const b=[...menu.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(e.key==='Escape'){close();input.focus()}else if(e.key==='ArrowDown'){e.preventDefault();b[(i+1)%b.length]?.focus()}else if(e.key==='ArrowUp'){e.preventDefault();if(i===0)input.focus();else b[i-1]?.focus()}});
@@ -12063,13 +12086,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   window.aesRefreshScheduleLocations=toggleAdd;
   window.aesRenderStageCalendar=render;
-  function refreshTaskOwners(){
-    const list=$('aesTaskOwners'); if(!list)return;
-    const names=new Set();
-    document.querySelectorAll('#userRegistryTable tbody tr').forEach(r=>{const n=(r.cells[1]?.textContent||'').trim();if(n)names.add(n)});
-    locations.forEach(n=>n&&names.add(n));
-    list.replaceChildren(...[...names].sort((a,b)=>a.localeCompare(b)).map(name=>{const o=document.createElement('option');o.value=name;return o}));
-  }
   function refreshTaskServiceDescriptions(){
     const list=$('aesTaskServiceDescriptions'); if(!list)return;
     const names=new Set();
@@ -12077,7 +12093,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     document.querySelectorAll('#s2ItemsBody input[list="s2ServiceDescriptionOptions"], #s2ItemsBody input').forEach(i=>{const v=(i.value||'').trim();if(v)names.add(v)});
     list.replaceChildren(...[...names].sort((a,b)=>a.localeCompare(b)).map(name=>{const o=document.createElement('option');o.value=name;return o}));
   }
-  function refreshTaskComboboxes(){refreshTaskOwners();refreshTaskServiceDescriptions()}
   function syncTaskStage(){
     const stage=$('aesTaskStage').value,custom=stage==='__new__';
     $('aesTaskNewStage').hidden=!custom;
@@ -12091,7 +12106,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(isLoading)description.value=loadingDescription;
     description.readOnly=isLoading;
     search.required=isLoading;
-    search.removeAttribute('list');
+    const results=$('aesTaskOwnerSuggestions');
+    if(results)results.hidden=true;
+    search.setAttribute('aria-expanded','false');
     search.labels[0].textContent=isLoading?'Local de Embarque':'Service provider';
   }
   function openTaskForm(task){
@@ -12118,12 +12135,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     (isLoading?search:description).focus();
   }
   document.addEventListener('DOMContentLoaded',()=>{
-    refreshTaskComboboxes();
-    $('aesTaskOwner').addEventListener('input',event=>{
-      const search=event.currentTarget;
-      if(search.value.trim())search.setAttribute('list','aesTaskOwners');
-      else search.removeAttribute('list');
-    });
+    refreshTaskServiceDescriptions();
     $('aesStagePrev').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()-1,1);render()};
     $('aesStageNext').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()+1,1);render()};
     $('aesTaskStage').onchange=()=>{
@@ -12140,11 +12152,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       }
     };
     $('aesAlterOperationalTasks').onclick=()=>{
-      refreshTaskComboboxes();const current=order();if(!current){window.notify?.('Selecione uma Order liberada.');return}
+      refreshTaskServiceDescriptions();const current=order();if(!current){window.notify?.('Selecione uma Order liberada.');return}
       const existing=tasks().filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
       openTaskForm(existing[0]);
     };
-    $('aesAddStageTask').onclick=()=>{refreshTaskComboboxes();if(!order()){window.notify?.('Selecione uma Order liberada antes de adicionar a tarefa.');return}
+    $('aesAddStageTask').onclick=()=>{refreshTaskServiceDescriptions();if(!order()){window.notify?.('Selecione uma Order liberada antes de adicionar a tarefa.');return}
       openTaskForm()};
     $('aesTaskCancel').onclick=()=>{$('aesStageTaskForm').hidden=true};
     $('aesStageTaskForm').onsubmit=event=>{
