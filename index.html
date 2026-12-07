@@ -134,6 +134,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm h4{margin:0 0 9px;font-size:13px;color:#183d66}
 #aesStageTaskForm .grid4{gap:8px}
 #aesStageTaskForm label[for="aesTaskOwner"]{opacity:0}
+#aesTaskDescription[readonly]~.sub{display:none}
 #aes-stage-card{}
 .aes-stage-calendar{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;overflow:visible;width:100%}
 .aes-stage-calendar button{min-width:0;min-height:76px;padding:6px;border-radius:8px;font-size:11px;overflow:hidden}
@@ -11956,6 +11957,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 (()=>{
   const $=id=>document.getElementById(id);
   const KEY='aes_schedule_tasks_v1';
+  const loadingStage='Date Loading';
+  const loadingDescription='LOCAL DE EMBARQUE :';
+  const taskDescription=task=>task.stage===loadingStage&&task.description?loadingDescription+' '+task.description:task.description;
   const defs=[
     {name:'Date Loading',date:'shipDate',description:'programLoadingPlace',stored:'date'},
     {name:'Date Pick-up Container',date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
@@ -12004,7 +12008,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     const rows=tasks().filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
-    for(const r of rows){const tr=body.insertRow();tr.append(cell('Date',fmt(r.date)),cell('Stage',r.stage),cell('Description',r.description),cell('Service provider',r.owner));const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status)}
+    for(const r of rows){const tr=body.insertRow();tr.append(cell('Date',fmt(r.date)),cell('Stage',r.stage),cell('Description',taskDescription(r)),cell('Service provider',r.owner));const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status)}
   }
   function renderBoard(){
     const wrap=$('aesProgramBoardRows');
@@ -12031,7 +12035,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const date=y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),rows=events(date),btn=document.createElement('button');
       btn.type='button';btn.dataset.selected=String(date===selected);
       const dayNumber=document.createElement('b');dayNumber.textContent=String(day);btn.append(dayNumber);
-      for(const row of rows.slice(0,2)){const label=document.createElement('small');label.textContent=row.stage+' · '+(row.description||'—');btn.append(label)}
+      for(const row of rows.slice(0,2)){const label=document.createElement('small');label.textContent=row.stage+' · '+(taskDescription(row)||'—');btn.append(label)}
       if(rows.length>2){const more=document.createElement('small');more.textContent='+'+(rows.length-2)+' etapas';btn.append(more)}
       btn.onclick=()=>{selected=date;$('aesTaskDate').value=date;render()};grid.append(btn);
     }
@@ -12074,38 +12078,44 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     list.replaceChildren(...[...names].sort((a,b)=>a.localeCompare(b)).map(name=>{const o=document.createElement('option');o.value=name;return o}));
   }
   function refreshTaskComboboxes(){refreshTaskOwners();refreshTaskServiceDescriptions()}
-  let suggestedLoadingPlace='';
-  function syncTaskStage(prefill=true){
+  function syncTaskStage(){
     const stage=$('aesTaskStage').value,custom=stage==='__new__';
     $('aesTaskNewStage').hidden=!custom;
     $('aesTaskNewStage').required=custom;
-    const description=$('aesTaskDescription');
-    const isLoading=stage==='Date Loading';
-    description.placeholder=isLoading?'Local de Embarque':'Buscar serviço contratado';
-    if(isLoading&&prefill){
-      suggestedLoadingPlace=$('programLoadingPlace').value.trim();
-      description.value=suggestedLoadingPlace;
-    }else if(!isLoading){
-      if(suggestedLoadingPlace&&description.value===suggestedLoadingPlace)description.value='';
-      suggestedLoadingPlace='';
+    const description=$('aesTaskDescription'),search=$('aesTaskOwner');
+    const isLoading=stage===loadingStage;
+    if(description.readOnly!==isLoading){
+      description.value=isLoading?loadingDescription:'';
+      search.value='';
     }
+    if(isLoading)description.value=loadingDescription;
+    description.readOnly=isLoading;
+    search.required=isLoading;
+    search.placeholder=isLoading?'Buscar local de embarque':'Buscar no cadastro';
+    search.labels[0].textContent=isLoading?'Local de Embarque':'Service provider';
   }
   function openTaskForm(task){
     const form=$('aesStageTaskForm'),stage=$('aesTaskStage');
+    const description=$('aesTaskDescription'),search=$('aesTaskOwner');
     form.reset();
-    suggestedLoadingPlace='';
     form.dataset.editId=task?.id||'';
     if(task){
       selected=task.date||selected;
       stage.value=[...stage.options].some(option=>option.value===task.stage)?task.stage:'__new__';
       $('aesTaskNewStage').value=stage.value==='__new__'?task.stage:'';
-      $('aesTaskDescription').value=task.description||'';
-      $('aesTaskOwner').value=task.owner||'';
     }
     $('aesTaskDate').value=selected;
-    syncTaskStage(!task);
+    syncTaskStage();
+    const isLoading=stage.value===loadingStage;
+    if(task){
+      if(isLoading)search.value=task.description||'';
+      else{
+        description.value=task.description||'';
+        search.value=task.owner||'';
+      }
+    }
     form.hidden=false;
-    $('aesTaskDescription').focus();
+    (isLoading?search:description).focus();
   }
   document.addEventListener('DOMContentLoaded',()=>{
     refreshTaskComboboxes();
@@ -12113,7 +12123,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     $('aesStageNext').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()+1,1);render()};
     $('aesTaskStage').onchange=()=>{
       syncTaskStage();
-      if($('aesTaskStage').value==='__new__')$('aesTaskNewStage').focus();
+      const stage=$('aesTaskStage').value;
+      if(stage==='__new__')$('aesTaskNewStage').focus();
+      if(stage===loadingStage)$('aesTaskOwner').focus();
     };
     $('aesTaskStage').onfocus=()=>{
       const select=$('aesTaskStage'),custom=select.querySelector('[value="__new__"]');
@@ -12133,9 +12145,25 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     $('aesStageTaskForm').onsubmit=event=>{
       event.preventDefault();const current=order();if(!current)return;
       const stage=$('aesTaskStage').value==='__new__'?$('aesTaskNewStage').value.trim():$('aesTaskStage').value;
-      const date=$('aesTaskDate').value,description=$('aesTaskDescription').value.trim();if(!stage||!description||!date)return;
+      const date=$('aesTaskDate').value,isLoading=stage===loadingStage;
+      const searchValue=$('aesTaskOwner').value.trim();
+      const description=isLoading?searchValue:$('aesTaskDescription').value.trim();
+      if(!stage||!date)return;
+      if(isLoading&&!description){
+        window.notify?.('Informe o Local de Embarque no campo de busca.');
+        $('aesTaskOwner').focus();
+        return;
+      }
+      if(!description)return;
       if(stage==='Full Container Transfer Date' && typeof window.aesSaveFullContainerTransferDate==='function')window.aesSaveFullContainerTransferDate(current,date);
-      const next=tasks(),editId=$('aesStageTaskForm').dataset.editId||'';const record={id:editId||crypto.randomUUID(),order:current,date,stage,description,owner:$('aesTaskOwner').value.trim(),completed:editId?(next.find(t=>t.id===editId)?.completed||false):false};if(editId){const ix=next.findIndex(t=>t.id===editId);if(ix>=0)next[ix]=record;else next.push(record)}else next.push(record);$('aesStageTaskForm').dataset.editId='';
+      const next=tasks(),editId=$('aesStageTaskForm').dataset.editId;
+      const index=editId?next.findIndex(task=>task.id===editId&&task.order===current):-1;
+      const existing=next[index];
+      const owner=isLoading?(existing?.stage===loadingStage?existing.owner||'':''):searchValue;
+      const record={id:existing?.id||crypto.randomUUID(),order:current,date,stage,description,owner,completed:existing?.completed||false};
+      if(existing)next[index]=record;
+      else next.push(record);
+      $('aesStageTaskForm').dataset.editId='';
       localStorage.setItem(KEY,JSON.stringify(next));selected=date;cursor=new Date(date+'T12:00:00');
       $('aesStageTaskForm').reset();$('aesTaskNewStage').hidden=true;$('aesStageTaskForm').hidden=true;
       applyStage(date,stage,description);render();window.aesRenderScheduleSummary?.();window.notify?.('Tarefa adicionada. Calendário e Scheduling atualizados.');
