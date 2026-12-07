@@ -1340,7 +1340,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div class="aes-schedule-top-grid">
           <div class="card" id="aesSchedulingPanel">
             <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
-            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Owner</th><th>Status</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="5" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
+            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Service provider</th><th>Status</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="5" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
           </div>
           <div class="card aes-stage-card">
             <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Mês completo · tarefas e etapas operacionais por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
@@ -1351,7 +1351,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <div><label for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
                 <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option>Date Loading</option><option>Date Pick-up Container</option><option>Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div class="sub">Serviços do Detailed Service Calculation.</div></div>
-                <div><label for="aesTaskOwner">Owner</label><input id="aesTaskOwner" list="aesTaskOwners" autocomplete="off" placeholder="Buscar no USER"><datalist id="aesTaskOwners"></datalist><div class="sub">Autocomplete do cadastro USER.</div></div>
+                <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" list="aesTaskOwners" autocomplete="off" placeholder="Find a service provider"><datalist id="aesTaskOwners"></datalist><div class="sub">Autocomplete do cadastro USER.</div></div>
               </div><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
             </form>
           </div>
@@ -10539,6 +10539,8 @@ Cadastros e Comercial|Cadastros e Comercial
 Booking Request|Solicitação de booking
 Booking Pendency|Pendências do booking
 Pending Contracts|Pendentes Contratos
+Find a service provider|Buscar prestador de serviço
+Service provider|Prestador de serviço
 Forecast Deadline|Data limite de embarque
 Deadline Status|Situação do prazo
 Overdue without booking|Fora do prazo sem booking
@@ -11832,17 +11834,17 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const countries=new Map((companies||[]).map(c=>[Number(c.id),c.country||'']));
   if(isCancelledExportOrder($('bpOrder')?.textContent))window.closeBookingPendencyDetail?.();
   if(!activeContracts.length){const row=body.insertRow(),cell=row.insertCell();cell.colSpan=$('bookingPendencyTable').tHead.rows[0].cells.length;cell.className='sub';cell.textContent='Nenhuma ordem ativa.';$('bookingPendencyDetail').style.display='none';return}
-  const month=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit'}).slice(0,7);
   const sorted=activeContracts.map(contract=>{
    const details=contract.details||{};
-   const key=aesShippingForecastSortKey(details.shippingForecastStart)||aesShippingForecastSortKey(details.shippingForecastEnd);
-   return {contract,key,priority:!key?2:key.slice(0,7)<month?1:0};
-  }).sort((a,b)=>a.priority-b.priority||(a.priority===1?b.key.localeCompare(a.key):a.key.localeCompare(b.key)));
-  for(const {contract} of sorted){
+   const start=aesShippingForecastSortKey(details.shippingForecastStart);
+   const shipment=start?details.shippingForecastStart:details.shippingForecastEnd;
+   const key=start||aesShippingForecastSortKey(shipment)||'9999-99-99';
+   return {contract,shipment,key};
+  }).sort((a,b)=>a.key.localeCompare(b.key));
+  for(const {contract,shipment} of sorted){
    const d=contract.details||{},row=body.insertRow(),order=contract.order_number;
    const importer=names.get(Number(contract.importer_id))||'—',exporter=names.get(Number(contract.exporter_id))||'—';
    const destination=countries.get(Number(contract.importer_id))||d.contractPortDestiny||contract.port_of_discharge||'—';
-   const shipment=d.shippingForecastStart||d.shippingForecastEnd||'';
    const advance=contractAdvanceInfo(contract);
    row.dataset.order=order;
    row.dataset.destination=destination;
@@ -11984,7 +11986,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     const rows=tasks().filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
-    for(const r of rows){const tr=body.insertRow();tr.append(cell('Date',fmt(r.date)),cell('Stage',r.stage),cell('Description',r.description),cell('Owner',r.owner));const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status)}
+    for(const r of rows){const tr=body.insertRow();tr.append(cell('Date',fmt(r.date)),cell('Stage',r.stage),cell('Description',r.description),cell('Service provider',r.owner));const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status)}
   }
   function renderBoard(){
     const wrap=$('aesProgramBoardRows');
