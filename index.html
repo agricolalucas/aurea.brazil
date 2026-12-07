@@ -4490,6 +4490,16 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td></td>
             </tr>
             <tr>
+              <td><b>Unitização</b></td>
+              <td colspan="3"></td>
+              <td>
+                <button class="btn primary" type="button" onclick="generateBrokerUnitization()">Gerar PDF</button>
+                <button class="btn" type="button" onclick="aesEditUnitizationReference('due_access_key')">Chave da DU-E</button>
+                <button class="btn" type="button" onclick="aesEditUnitizationReference('ruc')">RUC</button>
+              </td>
+              <td></td>
+            </tr>
+            <tr>
               <td><b>Fumigation Certificate</b></td>
               <td colspan="3"></td>
               <td>
@@ -12230,20 +12240,32 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  const releaseDocumentSave=$('aesReleaseDocumentSave');
  let releaseDocumentEdit=null;
  const documentValue=(details,field)=>str(details[field.key]??field.previous.map(key=>details[key]).find(Boolean));
+ function openReleaseDocumentEditor(contract,field){
+   const order=contract.order_number;
+   releaseDocumentEdit={id:contract.id,order,field};
+   $('aesReleaseDocumentTitle').textContent='Editar '+field.label+' · '+order;
+   $('aesReleaseDocumentLabel').textContent=field.label;
+   releaseDocumentInput.value=documentValue(contract.details||{},field);
+   releaseDocumentStatus.hidden=true;
+   releaseDocumentDialog.showModal();
+   releaseDocumentInput.select();
+ }
+ const unitizationReferences=[
+   {key:'due_access_key',label:'Chave de acesso da DU-E',previous:['due_key']},
+   {key:'ruc',label:'RUC',previous:[]}
+ ];
+ window.aesEditUnitizationReference=key=>{
+   const contract=contracts.find(item=>item.order_number===window.currentBrokerOrder);
+   const field=unitizationReferences.find(item=>item.key===key);
+   if(!contract||!field)return window.notify?.('Selecione uma ordem cadastrada.');
+   openReleaseDocumentEditor(contract,field);
+ };
  function releaseDocumentCell(row,contract,field){
    const td=row.insertCell(),wrap=document.createElement('div'),value=document.createElement('span');
    const order=contract.order_number;
    wrap.className='aes-release-value';
    value.textContent=documentValue(contract.details||{},field)||'Pending';
-   const pencil=button('✎',()=>{
-     releaseDocumentEdit={id:contract.id,order,field};
-     $('aesReleaseDocumentTitle').textContent='Editar '+field.label+' · '+order;
-     $('aesReleaseDocumentLabel').textContent=field.label;
-     releaseDocumentInput.value=documentValue(contract.details||{},field);
-     releaseDocumentStatus.hidden=true;
-     releaseDocumentDialog.showModal();
-     releaseDocumentInput.select();
-   });
+   const pencil=button('✎',()=>openReleaseDocumentEditor(contract,field));
    pencil.className='btn aes-release-pencil';
    pencil.title='Editar '+field.label+' da ordem '+order;
    pencil.setAttribute('aria-label',pencil.title);
@@ -16441,5 +16463,6 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </style>
 <script src="js/broker-certificates.js?v=20261206-phyto-emblem"></script>
 <script src="js/house-bill-of-lading.js?v=20261206-title"></script>
+<script src="js/broker-unitization.js?v=20261206"></script>
 </body>
 </html>
