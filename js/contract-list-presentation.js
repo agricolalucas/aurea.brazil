@@ -15,8 +15,8 @@
   }
 
   function compactActions(cell, order) {
-    let summary = cell.querySelector('.contract-list-summary');
-    if (summary) return summary;
+    let cancellation = cell.querySelector('.contract-list-deadline');
+    if (cancellation) return cancellation;
     const actions = Array.from(cell.querySelectorAll('button'));
     const menu = document.createElement('div');
     menu.id = 'contract-actions-' + ++nextMenuId;
@@ -53,19 +53,14 @@
       if (event.target.closest('button:not(:disabled)')) menu.hidePopover();
     }, true);
 
-    summary = document.createElement('div');
-    summary.className = 'contract-list-summary';
-    summary.setAttribute('data-no-translate', '');
-    for (const name of ['age', 'deadline']) {
-      const text = document.createElement('small');
-      text.className = 'contract-list-' + name;
-      summary.append(text);
-    }
+    cancellation = document.createElement('small');
+    cancellation.className = 'contract-list-deadline';
+    cancellation.setAttribute('data-no-translate', '');
     const controls = document.createElement('div');
     controls.className = 'contract-list-controls';
-    controls.append(trigger, summary);
+    controls.append(trigger, cancellation);
     cell.replaceChildren(controls, menu);
-    return summary;
+    return cancellation;
   }
 
   function compactDescription(cell, product = false) {
@@ -106,17 +101,14 @@
       if (row.cells.length < 16) continue;
       for (const index of [2, 3, 9]) compactDescription(row.cells[index], index === 9);
       const [startCell, endCell, actionCell] = Array.from(row.cells).slice(13, 16);
-      const order = row.cells[0].textContent.trim();
-      const summary = compactActions(actionCell, order);
-      const [age, deadline] = summary.children;
+      const orderCell = row.cells[0];
+      const order = orderCell.textContent.trim();
+      const cancellation = compactActions(actionCell, order);
       const registered = row.dataset.registeredDate || row.dataset.date;
       const days = Math.max(0, (todayMillis - dateMillis(registered)) / dayMillis);
-      age.hidden = !Number.isFinite(days);
-      if (!age.hidden) {
-        const elapsed = days === 0 ? 'Hoje' : days + (days === 1 ? ' dia' : ' dias');
-        age.textContent = elapsed;
-        age.title = days === 0 ? 'Contrato cadastrado hoje' : 'Contrato cadastrado há ' + elapsed;
-        age.setAttribute('aria-label', age.title);
+      if (Number.isFinite(days)) {
+        const elapsed = days + (days === 1 ? ' dia' : ' dias');
+        orderCell.title = days === 0 ? 'Contrato cadastrado hoje' : 'Contrato cadastrado há ' + elapsed;
       }
 
       const start = parseShippingForecast(row.dataset.forecastStart || startCell.textContent);
@@ -128,10 +120,10 @@
       endCell.classList.toggle('contract-forecast-overdue', overdue);
       showForecastAlert(startCell, started && !overdue, 'Início já passou',
         started ? 'A data inicial prevista para o embarque já passou: ' + start.label : '');
-      showForecastAlert(endCell, overdue, 'Prazo de embarque vencido',
+      showForecastAlert(endCell, overdue, 'Embarque vencido',
         overdue ? 'O prazo final previsto para o embarque venceu em ' + end.dateLabel : '');
-      deadline.hidden = !cancelled;
-      deadline.textContent = cancelled ? 'Cancelado' : '';
+      cancellation.hidden = !cancelled;
+      cancellation.textContent = cancelled ? 'Cancelado' : '';
     }
   }
 
