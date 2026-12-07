@@ -11190,6 +11190,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const names=new Map(), contracts=new Map();
   let companies=[];
   let editingId=null;
+  let copiedContractDraft=null;
+  let savingContract=false;
   const fields=contractSnapshotFields;
   const notifyError=e=>window.notify?.('Contrato não salvo: '+(e?.message||String(e)));
   const val=id=>($(id)?.value||'').trim();
@@ -11277,11 +11279,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   function copyContract(c){
     window.showContractForm();
+    copiedContractDraft=Symbol();
+    $('contractIssueDate').readOnly=true;
     const order=$('contractOrderNumber').value;
     const details={...c.details,contractOrderNumber:order,cNotify:'',siNotify1:'',siNotify2:''};
     for(const id of ['cNotify','siNotify1','siNotify2'])delete $(id).dataset.companyId;
     for(const id of ['siNotify1Details','siNotify2Details'])$(id).textContent='Nenhum USER selecionado.';
-    $('contractIssueDate').value=c.details?.contractIssueDate||contractIssueDateInCuiaba(c.created_at);
     for(const el of fields())if(!el.id)el.value='';
     populateContract({...c,order_number:order,importer_id:null,details});
     syncConsignee();
@@ -11448,9 +11451,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(same)$('cConsignee').value=names.get(Number($('contractImporterId').value))||'';
   }
   async function save(){
-    let order=val('contractOrderNumber');
+    if(savingContract)return;
+    const order=val('contractOrderNumber');
     if(!order)return notifyError(new Error('Preencha a Order Number antes de salvar o contrato.'));
     const old=[...contracts.values()].find(c=>c.id===editingId);
+    const copyDraft=copiedContractDraft;
+    savingContract=true;
     try{
       syncConsignee();
       if([...contracts.values()].some(c=>c.order_number===order && c.id!==editingId))throw new Error('Já existe um contrato com esta Order Number.');
@@ -11468,15 +11474,26 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         response=await matched.select('id');
         if(!response.error&&!response.data?.length)throw new Error('O contrato foi alterado ou o acesso foi bloqueado. Tente salvar novamente.');
       }else{
-        response=await client.from('contracts').insert(record).select('id').single();
+        if(copyDraft)record.details.contractIssueDate=contractIssueDateInCuiaba();
+        response=await client.from('contracts').insert(record).select('id,created_at').single();
       }
       if(response.error)throw response.error;
+      if(copyDraft){
+        contracts.set(order,{...record,...response.data});
+        if(copiedContractDraft===copyDraft){
+          editingId=response.data.id;
+          copiedContractDraft=null;
+          $('contractIssueDate').value=record.details.contractIssueDate;
+          $('contractIssueDate').readOnly=false;
+        }
+      }
       await load();window.notify?.('Contrato salvo no Supabase.');
     }catch(e){status('Erro ao salvar contrato: '+(e?.message||String(e)));notifyError(e)}
+    finally{savingContract=false;}
   }
   document.addEventListener('DOMContentLoaded',()=>{
     const original=window.showContractForm;
-    window.showContractForm=function(order){original(order);closeCompanyMenus();const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=el.id==='contractTransportation'?'Ocean Freight':''}$('contractRoadLoading').value='';$('contractRoadUnloading').value='';$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncContractRouteFields();syncConsignee();window.calculateContractValues?.()};
+    window.showContractForm=function(order){original(order);closeCompanyMenus();copiedContractDraft=null;$('contractIssueDate').readOnly=false;const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=el.id==='contractTransportation'?'Ocean Freight':''}$('contractRoadLoading').value='';$('contractRoadUnloading').value='';$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncContractRouteFields();syncConsignee();window.calculateContractValues?.()};
     $('contractTransportation').addEventListener('change',syncContractRouteFields);
     for(const [id,searchId,hiddenId] of companyFields){const input=$(searchId),menu=$(searchId+'Results');input.addEventListener('input',()=>{$(id).value='';$(hiddenId).value='';if(id==='contractImporterId')syncConsignee();showCompanySuggestions(id,searchId,hiddenId)});input.addEventListener('focus',()=>showCompanySuggestions(id,searchId,hiddenId,true));input.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')];const current=options.indexOf(document.activeElement);if(event.key==='Escape'){closeCompanyMenus();input.blur()}else if(event.key==='ArrowDown' && !menu.hidden){event.preventDefault();options[0]?.focus()}else if(event.key==='Enter' && !menu.hidden && options.length){event.preventDefault();options[0].click()}});menu.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')],i=options.indexOf(document.activeElement);if(event.key==='ArrowDown'){event.preventDefault();options[(i+1)%options.length]?.focus()}else if(event.key==='ArrowUp'){event.preventDefault();if(i===0)input.focus();else options[i-1]?.focus()}else if(event.key==='Escape'){event.preventDefault();closeCompanyMenus();input.focus()}})}
     document.addEventListener('click',event=>{if(!event.target.closest('.company-combobox'))closeCompanyMenus()});
