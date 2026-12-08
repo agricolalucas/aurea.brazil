@@ -11555,13 +11555,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const record={order_number:order,contract_number:old?.contract_number||null,importer_id:companyId('contractImporterId'),exporter_id:companyId('contractExporterId'),product:val('contractProduct')||null,quantity_mt:val('contractQuantityTon')?Number(val('contractQuantityTon')):null,unit_price:val('contractUnitPrice')?Number(val('contractUnitPrice')):null,currency:'USD',port_of_loading:route.origin||null,port_of_discharge:route.destination||null,status:old?.status||'draft',details:snapshot()};
       let response;
       if(old){
-        const {data:latest,error}=await client.from('contracts').select('details').eq('id',old.id).single();
+        const {data:latest,error}=await client.from('contracts').select('details,save_revision').eq('id',old.id).single();
         if(error)throw error;
         for(const key of ['lpco_key','lpco_number','lpco','due_number','due','nfe_number','nf_number','invoice_number','dossier_number','dossie_number','dossie','dossier']){
           if(Object.hasOwn(latest.details||{},key))record.details[key]=latest.details[key];
         }
         const update=client.from('contracts').update(record).eq('id',old.id);
-        const matched=latest.details==null?update.is('details',null):update.eq('details',JSON.stringify(latest.details));
+        const matched=latest.save_revision==null
+          ?update.is('save_revision',null)
+          :update.eq('save_revision',latest.save_revision);
         response=await matched.select('id');
         if(!response.error&&!response.data?.length)throw new Error('O contrato foi alterado ou o acesso foi bloqueado. Tente salvar novamente.');
       }else{
@@ -11569,8 +11571,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         response=await client.from('contracts').insert(record).select('id,created_at').single();
       }
       if(response.error)throw response.error;
+      const saved=old?response.data[0]:response.data;
+      if(old&&old.order_number!==order)contracts.delete(old.order_number);
+      contracts.set(order,{...old,...record,...saved});
+      if(!old&&editingId==null&&val('contractOrderNumber')===order&&copiedContractDraft===copyDraft){
+        editingId=saved.id;
+      }
       if(copyDraft){
-        contracts.set(order,{...record,...response.data});
         if(copiedContractDraft===copyDraft){
           editingId=response.data.id;
           copiedContractDraft=null;
@@ -11578,7 +11585,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
           $('contractIssueDate').readOnly=false;
         }
       }
-      await load();window.notify?.('Contrato salvo no Supabase.');
+      try{
+        await load();
+        window.notify?.('Contrato salvo no Supabase.');
+      }catch{
+        const message='Contrato salvo. Não foi possível atualizar a lista de contratos.';
+        status(message);
+        window.notify?.(message);
+      }
     }catch(e){status('Erro ao salvar contrato: '+(e?.message||String(e)));notifyError(e)}
     finally{savingContract=false;}
   }
