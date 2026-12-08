@@ -134,9 +134,15 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm h4{margin:0 0 9px;font-size:13px;color:#183d66}
 #aesStageTaskForm .grid4{gap:8px}
 #aesStageTaskForm [hidden]{display:none!important}
-#aesTaskFumigationFields{border:0;padding:0;margin:8px 0 0;min-width:0;align-items:end}
-#aesTaskFumigationFields>div{min-width:0}
-#aesTaskFumigationFields>div:nth-child(n+4){grid-column:span 2}
+#aesStageTaskForm[data-fumigation="true"] #aesTaskBaseFields{grid-template-columns:minmax(0,240px)}
+#aesTaskFumigationFields{border:0;padding:0;margin:8px 0 0;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#aesTaskFumigationFields>div,#aesTaskFumigationDates>div{min-width:0}
+#aesTaskFumigationDates{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(102px,1fr));gap:8px;align-items:end;overflow-x:auto}
+#aesTaskFumigationDates input{width:100%;min-width:0;box-sizing:border-box;padding-inline:7px}
+#aesTaskFumigationTreatmentControl{display:flex;align-items:center;gap:5px;min-width:0}
+#aesTaskFumigationTreatmentControl :is(select,.aes-search-select){flex:1;min-width:0}
+#aesTaskAddTreatment{flex:none;min-height:34px;padding:4px 8px}
+.aes-search-select-option.aes-treatment-add{position:sticky;bottom:0;background:#edf5ff;color:#15467b;font-weight:700;border-top:1px solid #dce5ed}
 #aesSchedulingPanel .aes-fumigation-edit{margin-left:4px;padding:1px 5px;min-height:0}
 #aesStageTaskForm{container-type:inline-size}
 #aesScheduleTaskFields[hidden],#aesScheduleStuffingFields[hidden]{display:none!important}
@@ -1368,19 +1374,21 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div id="aesStageCalendar" class="aes-stage-calendar"></div>
             <div id="aesStageDay" class="aes-stage-day" aria-live="polite" hidden></div>
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
-              <div class="grid4">
-                <div><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
+              <div id="aesTaskBaseFields" class="grid4">
+                <div id="aesTaskDateField"><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
                 <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div id="aesTaskDescriptionField"><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div id="aesTaskOwnerField"><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
               </div>
               <fieldset id="aesTaskFumigationFields" class="grid4" hidden disabled>
-                <div><label for="aesTaskFumigationTime">Hora da fumigação</label><input id="aesTaskFumigationTime" type="time"></div>
-                <div><label for="aesTaskAerationDate">Data da aeração</label><input id="aesTaskAerationDate" type="date"></div>
-                <div><label for="aesTaskAerationTime">Hora da aeração</label><input id="aesTaskAerationTime" type="time"></div>
+                <div id="aesTaskFumigationDates">
+                  <div><label for="aesTaskFumigationTime">Hora da fumigação</label><input id="aesTaskFumigationTime" type="time"></div>
+                  <div><label for="aesTaskAerationDate">Data da aeração</label><input id="aesTaskAerationDate" type="date"></div>
+                  <div><label for="aesTaskAerationTime">Hora da aeração</label><input id="aesTaskAerationTime" type="time"></div>
+                </div>
                 <div><label for="aesTaskFumigationCompany">Empresa Nomeada para Fumigação</label><input id="aesTaskFumigationCompany" autocomplete="off" placeholder="Buscar empresa no Cadastro" data-no-translate></div>
-                <div><label for="aesTaskFumigationTreatment">Tratamento · Cadastro interno</label><select id="aesTaskFumigationTreatment" data-aes-treatment-search aria-label="Buscar tratamento"><option value="">Selecione o tratamento</option></select></div>
+                <div><label for="aesTaskFumigationTreatment">Tratamento · Cadastro interno</label><div id="aesTaskFumigationTreatmentControl"><select id="aesTaskFumigationTreatment" data-aes-treatment-search aria-label="Buscar tratamento"><option value="">Selecione o tratamento</option></select><button type="button" class="btn" id="aesTaskAddTreatment" title="Adicionar tratamento ao Cadastro" aria-label="Adicionar tratamento ao Cadastro">+ Adicionar</button></div></div>
               </fieldset>
               <div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
             </form>
@@ -1734,6 +1742,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
  document.addEventListener('DOMContentLoaded',()=>{
    $('fumigationTreatmentSelect').addEventListener('change',apply);
    $('aesTreatmentEdit').onclick=()=>{const r=records.find(x=>String(x.id)===$('fumigationTreatmentSelect').value);if(!r)return notice('Selecione um tratamento para editar.');open(r)};
+   const addTreatment=$('aesTaskAddTreatment');
+   addTreatment.addEventListener('mousedown',event=>event.preventDefault());
+   addTreatment.onclick=()=>{
+     const select=$('aesTaskFumigationTreatment');
+     const search=select.closest('.aes-search-select')?.querySelector('input');
+     const value=search?.value.trim()||'';
+     const selected=select.selectedOptions[0]?.textContent.trim();
+     open(null,select,value===selected?'':value);
+   };
    $('aesTreatmentClose').onclick=$('aesTreatmentCancel').onclick=close;
    $('aesTreatmentModal').addEventListener('click',e=>{if(e.target===$('aesTreatmentModal'))close()});
    $('aesTreatmentForm').addEventListener('submit',save);
@@ -12299,7 +12316,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const isFumigationStage=stage===fumigationStage;
     const fumigationForm=$('aesTaskFumigationFields');
     if(!isFumigationStage&&!fumigationForm.hidden)$('aesTaskDate').value=selected;
+    const dateField=$('aesTaskDateField');
+    const dateRow=$(isFumigationStage?'aesTaskFumigationDates':'aesTaskBaseFields');
+    if(dateField.parentElement!==dateRow)dateRow.prepend(dateField);
     fumigationForm.hidden=fumigationForm.disabled=!isFumigationStage;
+    $('aesStageTaskForm').dataset.fumigation=String(isFumigationStage);
     $('aesTaskDateLabel').textContent=isFumigationStage?'Data da fumigação':'Data';
     $('aesTaskDescriptionField').hidden=description.disabled=isFumigationStage;
     $('aesTaskOwnerField').hidden=search.disabled=isFumigationStage;
@@ -15912,11 +15933,9 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    add.addEventListener('click',()=>{close(state);window.aesAddTradeBank(state.select)});
    state.menu.append(add);
   }
-  if(state.select.hasAttribute('data-aes-treatment-search')&&
-     !(needle?options.some(option=>option.value&&normalize(option.textContent)===needle):options.some(option=>option.value))&&
-     window.aesRegisterFumigationTreatment){
+  if(state.select.hasAttribute('data-aes-treatment-search')&&window.aesRegisterFumigationTreatment){
    const add=document.createElement('button');
-   add.type='button';add.className='aes-search-select-option contract-signature-add';
+   add.type='button';add.className='aes-search-select-option aes-treatment-add';
    add.id=state.menu.id+'-new-treatment';add.setAttribute('role','option');add.setAttribute('aria-selected','false');
    add.setAttribute('data-user-create','');add.textContent='+ Adicionar tratamento ao Cadastro';
    add.addEventListener('mousedown',event=>event.preventDefault());
