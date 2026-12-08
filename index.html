@@ -134,6 +134,8 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm h4{margin:0 0 9px;font-size:13px;color:#183d66}
 #aesStageTaskForm .grid4{gap:8px}
 #aesStageTaskForm [hidden]{display:none!important}
+#aesTaskCustomsFields{margin-top:8px}
+#aesTaskCustomsFields[hidden]{display:none}
 #aesStageTaskForm[data-fumigation="true"] #aesTaskBaseFields{grid-template-columns:minmax(0,240px)}
 #aesTaskFumigationFields{border:0;padding:0;margin:8px 0 0;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 #aesTaskFumigationFields>div,#aesTaskFumigationDates>div{min-width:0}
@@ -1381,6 +1383,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <div id="aesTaskOwnerField"><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
               </div>
+              <div id="aesTaskCustomsFields" class="grid2" hidden>
+                <div><label for="aesTaskCustomsFacilityName">Nome do Recinto Aduaneiro</label><input id="aesTaskCustomsFacilityName" placeholder="Buscar por nome ou código Siscomex" autocomplete="off" data-no-translate disabled></div>
+                <div><label for="aesTaskCustomsFacilityCode">Código do Recinto Aduaneiro</label><input id="aesTaskCustomsFacilityCode" placeholder="Código Siscomex" autocomplete="off" data-no-translate disabled></div>
+              </div>
               <fieldset id="aesTaskFumigationFields" class="grid4" hidden disabled>
                 <div id="aesTaskFumigationDates">
                   <div><label for="aesTaskFumigationTime">Hora da fumigação</label><input id="aesTaskFumigationTime" type="time"></div>
@@ -1468,9 +1474,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div><label>Data Emissão LPCO</label><input id="lpcoIssueDate" type="date"></div>
           <div><label>Responsável pela Emissão</label><div class="lookup"><input id="lpcoResponsible" placeholder="Buscar responsável"><button class="btn" onclick="openLookup('lpcoResponsible')">🔍</button></div></div>
           <div><label>Data Posicionamento MAPA</label><input id="mapaPositionDate" type="date"></div>
-          <div><label>Local Posicionamento MAPA</label><input id="mapaPositionPlace" placeholder="Local do posicionamento MAPA"></div>
-          <div><label>Nome do Recinto Aduaneiro</label><input id="customsFacilityName" placeholder="Nome do recinto aduaneiro"></div>
-          <div><label>Código do Recinto Aduaneiro</label><input id="customsFacilityCode" placeholder="Código do recinto aduaneiro"></div>
+          <div><label for="mapaPositionPlace">Local Posicionamento MAPA</label><input id="mapaPositionPlace" placeholder="Buscar local no Cadastro" autocomplete="off" data-no-translate></div>
+          <div><label for="customsFacilityName">Nome do Recinto Aduaneiro</label><input id="customsFacilityName" placeholder="Buscar por nome ou código Siscomex" autocomplete="off" data-no-translate></div>
+          <div><label for="customsFacilityCode">Código do Recinto Aduaneiro</label><input id="customsFacilityCode" placeholder="Código Siscomex" autocomplete="off" data-no-translate></div>
         </div><div class="toolbar" style="margin-top:12px"><button class="btn primary" onclick="saveScheduleProgramming()">Salvar Programação</button></div></div>
         </div>
       </section>
@@ -5370,6 +5376,12 @@ let selectedScheduleOrder=null;
 const schedulePickupDescription='Local Depósito Contêiner Coleta';
 const schedulePickupDepot=program=>String(program?.containerPickupDepot||'').trim()||String(program?.pickupDepot||'').trim();
 const scheduleStuffingDescription='Local da Estufagem dos Contêineres';
+const scheduleMapaStage='Data Posicionamento MAPA';
+const scheduleMapaDescription='Local Posicionamento MAPA';
+const scheduleCustomsFields=[
+  ['customsFacilityName','aesTaskCustomsFacilityName'],
+  ['customsFacilityCode','aesTaskCustomsFacilityCode']
+];
 const scheduleStuffingPlace=program=>String(program?.containerStuffingPlace||'').trim()||String(program?.stuffingPlace||'').trim();
 function parseBRDate(v){const p=String(v||'').split('/');return p.length===3?new Date(+p[2],+p[1]-1,+p[0]):null}
 function validateVesselForecast(tr){
@@ -11592,9 +11604,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 .aes-user-option.aes-user-add-pickup{color:#155bb6;font-weight:700;border-top:1px solid #dce6f3}
 .aes-user-option:hover,.aes-user-option:focus{background:#eaf2ff;outline:none}.aes-user-option small{color:#687990;font-size:11px}.aes-user-empty{padding:12px;color:#687990}
 </style>
-<script>/* Busca única dos cadastros reais de USER. */
+<script src="js/customs-facilities.js?v=20261208"></script>
+<script>/* Busca dos cadastros de USER e dos recintos aduaneiros. */
 (() => {
-  const ids=['cNotify','cConsignee','contractBroker','siShipper','siConsignee','siNotify1','siNotify2','origin','destination','programLoadingPlace','containerPickupDepot','containerPickupCarrier','containerStuffingPlace','fumigationCompany','lpcoResponsible','s2Provider','truckLoadingPlace','truckUnloadingPlace','truckCarrier','aesTaskOwner','aesTaskPickupCarrier','aesTaskDescription','aesTaskFumigationCompany'];
+  const ids=['cNotify','cConsignee','contractBroker','siShipper','siConsignee','siNotify1','siNotify2','origin','destination','programLoadingPlace','containerPickupDepot','containerPickupCarrier','containerStuffingPlace','fumigationCompany','lpcoResponsible','mapaPositionPlace','customsFacilityName','aesTaskCustomsFacilityName','s2Provider','truckLoadingPlace','truckUnloadingPlace','truckCarrier','aesTaskOwner','aesTaskPickupCarrier','aesTaskDescription','aesTaskFumigationCompany'];
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const rows=()=>[...document.querySelectorAll('#userRegistryTable tbody tr')].map(row=>{const c=row.cells;return {id:row.dataset.companyId||'',name:c[1]?.textContent.trim()||'',profile:row.dataset.profile||'',country:c[3]?.textContent.trim()||'',address:c[2]?.textContent.trim()||'',tax:c[4]?.textContent.trim()||'',email:c[5]?.textContent.trim()||'',contact:c[6]?.textContent.trim()||''}}).filter(u=>u.name&&u.name!=='—');
   const close=()=>document.querySelectorAll('.aes-user-suggestions').forEach(m=>{m.hidden=true;m.previousElementSibling?.setAttribute('aria-expanded','false')});
@@ -11604,10 +11617,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const isTaskDescription=input.id==='aesTaskDescription';
     const isPickupDepot=input.id==='containerPickupDepot';
     const isStuffingField=input.id==='containerStuffingPlace';
-    const isLocationLookup=isPickupDepot||isStuffingField||isTaskDescription;
+    const isMapaField=input.id==='mapaPositionPlace';
+    const customsCodeField={customsFacilityName:'customsFacilityCode',aesTaskCustomsFacilityName:'aesTaskCustomsFacilityCode'}[input.id];
+    const isLocationLookup=isPickupDepot||isStuffingField||isTaskDescription||isMapaField;
     const isRestrictedLookup=isPickupCarrier||isLocationLookup;
     const isFumigationCompany=['fumigationCompany','aesTaskFumigationCompany'].includes(input.id);
-    const isTaskSearch=input.id==='aesTaskOwner'||isRestrictedLookup||isFumigationCompany;
+    const isTaskSearch=input.id==='aesTaskOwner'||isRestrictedLookup||isFumigationCompany||Boolean(customsCodeField);
     const pickupProfiles=isPickupCarrier?['transportadora','carrier']:['porto / terminal / local','terminal / depot','terminal / deposito','depot','deposito','terminal'];
     input.dataset.userAutocomplete='true';input.readOnly=false;
     const parent=input.parentElement;
@@ -11620,6 +11635,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(!input.placeholder||input.placeholder.includes('Buscar dados'))input.placeholder='Buscar empresa em USER';
     const menu=document.createElement('div');menu.className='aes-user-suggestions';menu.hidden=true;menu.setAttribute('role','listbox');input.after(menu);input.setAttribute('aria-controls',input.id+'Suggestions');menu.id=input.id+'Suggestions';
     function choose(u){
+      if(customsCodeField){
+        const code=document.getElementById(customsCodeField);
+        input.value=u.name;
+        code.value=u.code;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+        code.dispatchEvent(new Event('change',{bubbles:true}));
+        close();
+        return;
+      }
       if(input.id.startsWith('si')&&input.id!=='siBankData'&&typeof window.selectSIParty==='function'){window.siPartyTarget=input.id; /* let siPartyTarget is global lexical */ siPartyTarget=input.id;window.selectSIParty(u)}
       else if(input.id.startsWith('docResp-')&&typeof window.selectDocResponsible==='function'){window.aesDocResponsibleTarget=input.id.slice(8);window.selectDocResponsible(u.name)}
       else {input.value=u.name;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -11628,27 +11652,34 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     function show(){
       const stage=document.getElementById('aesTaskStage')?.value;
       const isStuffing=isStuffingField||(isTaskDescription&&stage==='Date Unloading / Stuffing Container');
-      if(input.readOnly||input.disabled||(isTaskDescription&&!isStuffing&&stage!=='Date Pick-up Container'))return;
+      const isMapa=isMapaField||(isTaskDescription&&stage===scheduleMapaStage);
+      if(input.readOnly||input.disabled||(isTaskDescription&&!isStuffing&&!isMapa&&stage!=='Date Pick-up Container'))return;
       close();menu.replaceChildren();
       const q=norm(input.value);
-      if((isTaskSearch&&!q)||(isTaskDescription&&q===norm(isStuffing?scheduleStuffingDescription:schedulePickupDescription)))return;
-      const registered=isRestrictedLookup?rows().filter(u=>pickupProfiles.includes(norm(u.profile))||(isStuffing&&norm(u.profile)==='local')):rows();
-      const matching=registered.filter(u=>norm(isTaskSearch?u.name:[u.name,u.profile,u.country,u.tax].join(' ')).includes(q));
+      const locationLabel=isStuffing?scheduleStuffingDescription:isMapa?scheduleMapaDescription:schedulePickupDescription;
+      if((isTaskSearch&&!q)||(isTaskDescription&&q===norm(locationLabel)))return;
+      const registered=customsCodeField?(window.aesCustomsFacilities||[]):isRestrictedLookup?
+        rows().filter(u=>pickupProfiles.includes(norm(u.profile))||((isStuffing||isMapa)&&norm(u.profile)==='local')):rows();
+      const searchCode=customsCodeField&&/^[\d.\s-]+$/.test(q)?q.replace(/\D/g,''):'';
+      const codePrefix=searchCode.length===8?searchCode.slice(0,7):searchCode;
+      const matching=registered.filter(u=>customsCodeField?
+        norm([u.name,u.city,u.code].join(' ')).includes(q)||(codePrefix&&u.code.includes(codePrefix)):
+        norm(isTaskSearch?u.name:[u.name,u.profile,u.country,u.tax].join(' ')).includes(q));
       const exactMatch=isRestrictedLookup?matching.find(u=>norm(u.name)===q):null;
       const matches=exactMatch?[exactMatch,...matching.filter(u=>u!==exactMatch)].slice(0,5):matching.slice(0,isRestrictedLookup?5:12);
-      for(const u of matches){const option=document.createElement('button');option.type='button';option.className='aes-user-option';option.setAttribute('role','option');const name=document.createElement('span');name.textContent=u.name;const extra=document.createElement('small');extra.textContent=[u.profile,u.country].filter(Boolean).join(' · ');option.append(name,extra);option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(u));menu.append(option)}
+      for(const u of matches){const option=document.createElement('button');option.type='button';option.className='aes-user-option';option.setAttribute('role','option');const name=document.createElement('span');name.textContent=u.name;const extra=document.createElement('small');extra.textContent=(customsCodeField?[u.code,u.city]:[u.profile,u.country]).filter(Boolean).join(' · ');option.append(name,extra);option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(u));menu.append(option)}
       if(!matches.length){
         const empty=document.createElement('div');
         empty.className='aes-user-empty';
-        empty.textContent=isPickupCarrier?'Nenhuma transportadora encontrada.':isStuffing?'Nenhum local de estufagem encontrado.':isLocationLookup?'Nenhum depósito encontrado.':isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
+        empty.textContent=customsCodeField?'Nenhum recinto encontrado. Preencha o nome e o código Siscomex.':isPickupCarrier?'Nenhuma transportadora encontrada.':isStuffing?'Nenhum local de estufagem encontrado.':isMapa?'Nenhum local encontrado no Cadastro.':isLocationLookup?'Nenhum depósito encontrado.':isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
         menu.append(empty);
       }
-      if(isTaskSearch&&(isRestrictedLookup&&!isStuffing?!exactMatch:!matches.length)&&typeof window.aesBeginInlineUserCreate==='function'){
+      if(!customsCodeField&&isTaskSearch&&(isRestrictedLookup&&!isStuffing?!exactMatch:!matches.length)&&typeof window.aesBeginInlineUserCreate==='function'){
         const add=document.createElement('button');
         add.type='button';
         add.className=isRestrictedLookup?'aes-user-option aes-user-add-pickup':'aes-user-option';
         add.setAttribute('role','option');
-        add.textContent=isPickupCarrier?'+ Adicionar transportadora ao Cadastro':isStuffing?'+ Adicionar local ao Cadastro':isLocationLookup?'+ Adicionar depósito ao Cadastro':'+ Adicionar empresa ao Cadastro';
+        add.textContent=isPickupCarrier?'+ Adicionar transportadora ao Cadastro':(isStuffing||isMapa)?'+ Adicionar local ao Cadastro':isLocationLookup?'+ Adicionar depósito ao Cadastro':'+ Adicionar empresa ao Cadastro';
         add.addEventListener('mousedown',event=>event.preventDefault());
         add.addEventListener('click',()=>{
           close();
@@ -11674,10 +11705,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(!isTaskSearch||isRestrictedLookup)input.addEventListener('focus',()=>{
       const stage=document.getElementById('aesTaskStage')?.value;
       if(isTaskDescription&&((stage==='Date Pick-up Container'&&input.value===schedulePickupDescription)||
-        (stage==='Date Unloading / Stuffing Container'&&input.value===scheduleStuffingDescription)))input.select();
+        (stage==='Date Unloading / Stuffing Container'&&input.value===scheduleStuffingDescription)||
+        (stage===scheduleMapaStage&&input.value===scheduleMapaDescription)))input.select();
       if(!isTaskDescription)show();
     });
-    input.addEventListener('input',()=>{input.dataset.companyId='';if(input.id==='cConsignee'&&document.getElementById('consigneeSameAsImporter')?.checked){close();return}show()});
+    input.addEventListener('input',()=>{input.dataset.companyId='';if(customsCodeField)document.getElementById(customsCodeField).value='';if(input.id==='cConsignee'&&document.getElementById('consigneeSameAsImporter')?.checked){close();return}show()});
     input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();input.blur()}else if(e.key==='ArrowDown'&&!menu.hidden){e.preventDefault();menu.querySelector('button')?.focus()}else if(e.key==='Enter'&&!menu.hidden){const b=menu.querySelector('button');if(b){e.preventDefault();b.click()}}});
     menu.addEventListener('keydown',e=>{const b=[...menu.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(e.key==='Escape'){close();input.focus()}else if(e.key==='ArrowDown'){e.preventDefault();b[(i+1)%b.length]?.focus()}else if(e.key==='ArrowUp'){e.preventDefault();if(i===0)input.focus();else b[i-1]?.focus()}});
   }
@@ -12095,7 +12127,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   ];
   const locationStages=new Map([
     [pickupStage,{field:'containerPickupDepot',description:schedulePickupDescription,read:schedulePickupDepot}],
-    [stuffingStage,{field:'containerStuffingPlace',description:scheduleStuffingDescription,read:scheduleStuffingPlace}]
+    [stuffingStage,{field:'containerStuffingPlace',description:scheduleStuffingDescription,read:scheduleStuffingPlace}],
+    [scheduleMapaStage,{field:'mapaPositionPlace',description:scheduleMapaDescription,read:program=>String(program?.mapaPositionPlace||'').trim()}]
   ]);
   const loadingDescription='LOCAL DE EMBARQUE :';
   const taskDescription=task=>{
@@ -12109,7 +12142,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     {name:pickupStage,date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
     {name:stuffingStage,date:'containerStuffingDate',description:'containerStuffingPlace',stored:'stuffingDate'},
     {name:'Data Emissão LPCO',date:'lpcoIssueDate',description:'lpcoResponsible',stored:'lpcoIssueDate'},
-    {name:'Data Posicionamento MAPA',date:'mapaPositionDate',description:'mapaPositionPlace',stored:'mapaPositionDate'}
+    {name:scheduleMapaStage,date:'mapaPositionDate',description:'mapaPositionPlace',stored:'mapaPositionDate'}
   ];
   let cursor=new Date(),selected=new Date().toISOString().slice(0,10),locations=[],lastOrder='';
   const programs=()=>{try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')}catch{return []}};
@@ -12230,7 +12263,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   function applyStage(date,stage,description){
     const def=defs.find(d=>d.name===stage);if(!def)return;
-    const dateInput=$(def.date);if(dateInput){dateInput.value=date;dateInput.dispatchEvent(new Event('change',{bubbles:true}))}
+    const dateInput=$(def.date);if(dateInput){dateInput.value=date;if(stage!==scheduleMapaStage)dateInput.dispatchEvent(new Event('change',{bubbles:true}))}
     const detail=$(def.description);if(detail&&detail.type!=='file'&&!detail.readOnly&&description){detail.value=description;detail.dispatchEvent(new Event('input',{bubbles:true}))}
     // The existing Schedule save persists the mirrored fields after Data Embarque exists.
     if($('shipDate')?.value&&typeof window.saveScheduleProgramming==='function')window.saveScheduleProgramming();
@@ -12248,9 +12281,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   function locationForOrder(stage,task){
     const current=order(),location=locationStages.get(stage);
     if(!current||!location)return '';
+    const taskLocation=task?.description&&task.description!==location.description?task.description:'';
     const value=$(location.field).value.trim()||location.read(ownProgram());
-    if(value)return value;
-    if(task?.description&&task.description!==location.description)return task.description;
+    if(stage===scheduleMapaStage&&taskLocation)return taskLocation;
+    if(value||taskLocation)return value||taskLocation;
     const previous=tasks().filter(item=>item.order===current&&item.stage===stage&&item.description?.trim()&&item.description!==location.description)
       .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
     return previous?.description?.trim()||'';
@@ -12336,12 +12370,24 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     description.setAttribute('aria-expanded','false');
     if(location)description.removeAttribute('list');
     else description.setAttribute('list','aesTaskServiceDescriptions');
-    const isStuffing=stage===stuffingStage;
+    const isStuffing=stage===stuffingStage,isMapa=stage===scheduleMapaStage;
+    $('aesTaskCustomsFields').hidden=!isMapa;
+    const previousMapa=isMapa?(task||tasks().filter(item=>item.order===order()&&item.stage===scheduleMapaStage)
+      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]):null;
+    for(const [field,taskField] of scheduleCustomsFields){
+      const input=$(taskField);
+      input.disabled=!isMapa;
+      input.value=isMapa?(previousMapa?.[field]??($(field).value||ownProgram()?.[field]||'')):'';
+    }
+    const customsResults=$('aesTaskCustomsFacilityNameSuggestions');
+    if(customsResults)customsResults.hidden=true;
+    $('aesTaskCustomsFacilityName').setAttribute('aria-expanded','false');
     description.labels[0].style.visibility=isStuffing?'hidden':'';
     if(isStuffing)description.setAttribute('aria-label',scheduleStuffingDescription);
+    else if(isMapa)description.setAttribute('aria-label','Descrição · '+scheduleMapaDescription);
     else description.removeAttribute('aria-label');
     $('aesTaskDescriptionHelp').hidden=Boolean(location)||isLoading;
-    description.placeholder=isPickup?'Informe o depósito de coleta':isStuffing?'Buscar local no Cadastro':'Buscar serviço contratado';
+    description.placeholder=isPickup?'Informe o depósito de coleta':(isStuffing||isMapa)?'Buscar local no Cadastro':'Buscar serviço contratado';
     if(description.readOnly!==isLoading){
       description.value=isLoading?loadingDescription:'';
       search.value='';
@@ -12454,6 +12500,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         record.pickupCarrier=$('aesTaskPickupCarrier').value.trim();
         $('containerPickupCarrier').value=record.pickupCarrier;
       }
+      if(stage===scheduleMapaStage){
+        for(const [field,taskField] of scheduleCustomsFields){
+          record[field]=$(taskField).value.trim();
+          $(field).value=record[field];
+        }
+      }
       if(existing)next[index]=record;
       else next.push(record);
       $('aesStageTaskForm').dataset.editId='';
@@ -12543,7 +12595,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(input?.closest('#aesScheduleTaskFields'))continue;
     const stage=stageForField(id),task=stage?latestTask(related,stage.stage):null;
     const fromStage=id==='containerPickupCarrier'?latestTask(related,'Date Pick-up Container')?.pickupCarrier||'':task?(id===stage.date?task.date:id===stage.description?task.description:''):'';
-    const actualStageValue=fromStage===schedulePickupDescription||fromStage===scheduleStuffingDescription?'':fromStage;
+    const actualStageValue=[schedulePickupDescription,scheduleStuffingDescription,scheduleMapaDescription].includes(fromStage)?'':fromStage;
     const value=String(id==='containerPickupDepot'?(input?.value||schedulePickupDepot(saved)||actualStageValue):actualStageValue||input?.value||saved[key]||saved[id]||'').trim();
     const row=document.createElement('div');row.className='aes-summary-item';const name=document.createElement('small');name.textContent=label;const content=document.createElement('strong');content.textContent=fmt(value,input);row.append(name,content);grid.append(row)
    }
@@ -12567,7 +12619,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    details.append(footer);root.append(details);
   }
  }
- function restore(saved){if(!order())return;saved={...saved,...window.aesFumigationTaskData?.(order(),saved)};for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]);if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
+ function restore(saved){
+  if(!order())return;
+  const mapa=latestTask(getTasks().filter(task=>task.order===order()),scheduleMapaStage);
+  const customs=Object.fromEntries(scheduleCustomsFields.filter(([key])=>mapa?.[key]!=null).map(([key])=>[key,mapa[key]]));
+  saved={mapaPositionDate:mapa?.date,mapaPositionPlace:mapa?.description===scheduleMapaDescription?'':mapa?.description,
+    ...customs,...saved,...window.aesFumigationTaskData?.(order(),saved)};
+for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]);if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
  function persist(){if(!order())return;const all=programs(),i=all.findIndex(x=>x.order===order());if(i<0)return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id);if(input)all[i][key]=input.value}localStorage.setItem(KEY,JSON.stringify(all));window.dispatchEvent(new Event('aes-shipping-program-updated'))}
  window.aesRestoreScheduleFields=restore;window.aesRenderScheduleSummary=render;
  document.addEventListener('DOMContentLoaded',()=>{
@@ -12580,6 +12638,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   $('aesSummaryRefresh').addEventListener('click',render);
   $('schedule').addEventListener('input',e=>{if(e.target.matches('input,select,textarea'))render()});  $('schedule').addEventListener('change',event=>{
     const field=event.target.id,current=order(),link=stageForField(field);
+    if(current&&scheduleCustomsFields.some(([key])=>key===field)){
+      const all=getTasks(),mapa=latestTask(all.filter(task=>task.order===current),scheduleMapaStage);
+      if(mapa){
+        for(const [key] of scheduleCustomsFields)mapa[key]=$(key).value.trim();
+        localStorage.setItem(taskKey,JSON.stringify(all));
+      }
+    }
     if(link&&current){
       const all=getTasks(),candidates=all.map((t,i)=>({t,i})).filter(x=>x.t.order===current&&x.t.stage===link.stage);
       const found=candidates.sort((a,b)=>String(b.t.date||'').localeCompare(String(a.t.date||'')))[0];
