@@ -12174,7 +12174,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(location)description.removeAttribute('list');
     else description.setAttribute('list','aesTaskServiceDescriptions');
     const isStuffing=stage===stuffingStage;
-    description.labels[0].textContent=isStuffing?scheduleStuffingDescription:'Description';
+    description.labels[0].style.visibility=isStuffing?'hidden':'';
+    if(isStuffing)description.setAttribute('aria-label',scheduleStuffingDescription);
+    else description.removeAttribute('aria-label');
     $('aesTaskDescriptionHelp').hidden=Boolean(location)||isLoading;
     description.placeholder=isPickup?'Informe o depósito de coleta':isStuffing?'Buscar local no Cadastro':'Buscar serviço contratado';
     if(description.readOnly!==isLoading){
