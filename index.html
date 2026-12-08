@@ -133,6 +133,11 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm{margin-top:10px;padding:12px;border:1px solid #d9e5f2;border-radius:11px;background:#f8fbff}
 #aesStageTaskForm h4{margin:0 0 9px;font-size:13px;color:#183d66}
 #aesStageTaskForm .grid4{gap:8px}
+#aesStageTaskForm [hidden]{display:none!important}
+#aesTaskFumigationFields{border:0;padding:0;margin:8px 0 0;min-width:0;align-items:end}
+#aesTaskFumigationFields>div{min-width:0}
+#aesTaskFumigationFields>div:nth-child(n+4){grid-column:span 2}
+#aesSchedulingPanel .aes-fumigation-edit{margin-left:4px;padding:1px 5px;min-height:0}
 #aesStageTaskForm{container-type:inline-size}
 #aesScheduleTaskFields[hidden],#aesScheduleStuffingFields[hidden]{display:none!important}
 #aesTaskPickupCarrierField[hidden]{display:none!important}
@@ -1364,12 +1369,20 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div id="aesStageDay" class="aes-stage-day" aria-live="polite" hidden></div>
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
               <div class="grid4">
-                <div><label for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
-                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
-                <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
-                <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
+                <div><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
+                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
+                <div id="aesTaskDescriptionField"><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
+                <div id="aesTaskOwnerField"><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
-              </div><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
+              </div>
+              <fieldset id="aesTaskFumigationFields" class="grid4" hidden disabled>
+                <div><label for="aesTaskFumigationTime">Hora da fumigação</label><input id="aesTaskFumigationTime" type="time"></div>
+                <div><label for="aesTaskAerationDate">Data da aeração</label><input id="aesTaskAerationDate" type="date"></div>
+                <div><label for="aesTaskAerationTime">Hora da aeração</label><input id="aesTaskAerationTime" type="time"></div>
+                <div><label for="aesTaskFumigationCompany">Empresa Nomeada para Fumigação</label><input id="aesTaskFumigationCompany" autocomplete="off" placeholder="Buscar empresa no Cadastro" data-no-translate></div>
+                <div><label for="aesTaskFumigationTreatment">Tratamento · Cadastro interno</label><select id="aesTaskFumigationTreatment" data-aes-treatment-search aria-label="Buscar tratamento"><option value="">Selecione o tratamento</option></select></div>
+              </fieldset>
+              <div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
             </form>
           </div>
         </div>
@@ -1427,7 +1440,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
 <div class="grid4">
   <div><label>Empresa Nomeada para Fumigação</label><div class="lookup"><input id="fumigationCompany" readonly placeholder="Buscar empresa cadastrada no USER"><button class="btn" type="button" title="Buscar empresa de fumigação no USER" onclick="openFumigationUserLookup()">🔍</button></div></div>
-  <div><label for="fumigationTreatmentSelect">Treatment · Cadastro interno</label><div class="aes-treatment-control"><select id="fumigationTreatmentSelect"><option value="">Selecione o tratamento</option></select><button type="button" id="aesTreatmentNew" class="btn" title="Cadastrar tratamento">＋</button><button type="button" id="aesTreatmentEdit" class="btn" title="Editar tratamento selecionado">✎</button></div><input id="fumigationTreatment" type="hidden"><div id="aesTreatmentHint" class="sub">Dosagem, tempo de exposição e temperatura vêm do cadastro.</div></div>
+  <div><label for="fumigationTreatmentSelect">Treatment · Cadastro interno</label><div class="aes-treatment-control"><select id="fumigationTreatmentSelect" data-aes-treatment-search aria-label="Buscar tratamento"><option value="">Selecione o tratamento</option></select><button type="button" id="aesTreatmentEdit" class="btn" title="Editar tratamento selecionado">✎</button></div><input id="fumigationTreatment" type="hidden"><div id="aesTreatmentHint" class="sub">Dosagem, tempo de exposição e temperatura vêm do cadastro.</div></div>
   <input id="fumigationDosage" type="hidden">
   <input id="fumigationExposureTime" type="hidden">
   <input id="fumigationTemperature" type="hidden">
@@ -1439,8 +1452,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </div>
 
 <div style="display:grid;grid-template-columns:220px 220px;gap:10px;align-items:end;margin-top:14px">
-  <div><label>Date of Conclusion</label><input id="fumigationConclusionDate" type="date"></div>
-  <div><label>Time of Conclusion</label><input id="fumigationConclusionTime" type="time"></div>
+  <div><label>Data da aeração</label><input id="fumigationConclusionDate" type="date"></div>
+  <div><label>Hora da aeração</label><input id="fumigationConclusionTime" type="time"></div>
 </div>
 </div>
 
@@ -1658,47 +1671,74 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 <script>
 /* Shared fumigation treatment catalogue. */
 (()=>{
- const $=id=>document.getElementById(id);let records=[],editing=null;
+ const $=id=>document.getElementById(id);let records=[],editing=null,returnSelect=null;
+ const selects=()=>[$('fumigationTreatmentSelect'),$('aesTaskFumigationTreatment')];
  const notice=message=>window.notify?.(message);
+ function selection(select,name){
+   const treatment=records.find(t=>t.name===name);
+   if(name&&!treatment&&!Array.from(select.options).some(option=>option.value==='saved:'+name)){
+     select.add(new Option(name,'saved:'+name));
+   }
+   select.value=treatment?String(treatment.id):name?'saved:'+name:'';
+ }
+ function read(select){
+   return records.find(t=>String(t.id)===select.value)||
+     (select.value.startsWith('saved:')?{name:select.value.slice(6)}:null);
+ }
+ window.aesReadFumigationTreatment=read;
+ window.aesSelectFumigationTreatment=selection;
+ window.aesRegisterFumigationTreatment=(select,query)=>open(null,select,query);
  async function load(){
    const client=window.aesSharedClient;if(!client)return;
    const {data,error}=await client.from('aes_fumigation_treatments').select('id,name,dosage,exposure_time,temperature').order('name');
    if(error){$('aesTreatmentHint').textContent=error.code==='PGRST205'?'Cadastre a tabela de tratamentos no Supabase usando o SQL desta versão.':'Tratamentos não carregados: '+error.message;return}
-   records=data||[];const select=$('fumigationTreatmentSelect'),current=select.value||$('fumigationTreatment').value;
-   select.replaceChildren();const first=document.createElement('option');first.value='';first.textContent='Selecione o tratamento';select.append(first);
-   for(const treatment of records){const option=document.createElement('option');option.value=String(treatment.id);option.textContent=treatment.name;select.append(option)}
-   const chosen=records.find(t=>String(t.id)===current||t.name===current);if(chosen)select.value=String(chosen.id);
-   $('aesTreatmentHint').textContent=records.length?records.length+' tratamento(s) disponível(is).':'Nenhum tratamento cadastrado. Clique em ＋ para cadastrar.';
+   const [programSelect,taskSelect]=selects(),taskName=read(taskSelect)?.name||'';
+   records=data||[];
+   for(const [select,name] of [[programSelect,$('fumigationTreatment').value],[taskSelect,taskName]]){
+     select.replaceChildren(new Option('Selecione o tratamento',''));
+     for(const treatment of records)select.add(new Option(treatment.name,String(treatment.id)));
+     selection(select,name);
+   }
+   $('aesTreatmentHint').textContent=records.length?records.length+' tratamento(s) disponível(is).':'Nenhum tratamento cadastrado.';
  }
  function apply(){
-   const treatment=records.find(r=>String(r.id)===$('fumigationTreatmentSelect').value);
+   const treatment=read($('fumigationTreatmentSelect'));
    for(const [id,value] of [['fumigationTreatment',treatment?.name||''],['fumigationDosage',treatment?.dosage||''],['fumigationExposureTime',treatment?.exposure_time||''],['fumigationTemperature',treatment?.temperature||'']]){
      const input=$(id);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))
    }
  }
- function open(record){editing=record?.id||null;$('aesTreatmentModalTitle').textContent=editing?'Editar tratamento':'Cadastrar tratamento';
-   $('aesTreatmentName').value=record?.name||'';$('aesTreatmentDosage').value=record?.dosage||'';$('aesTreatmentExposure').value=record?.exposure_time||'';$('aesTreatmentTemperature').value=record?.temperature||'';
+ function open(record,select=$('fumigationTreatmentSelect'),query=''){editing=record?.id||null;returnSelect=select;$('aesTreatmentModalTitle').textContent=editing?'Editar tratamento':'Cadastrar tratamento';
+   $('aesTreatmentName').value=record?.name||query;$('aesTreatmentDosage').value=record?.dosage||'';$('aesTreatmentExposure').value=record?.exposure_time||'';$('aesTreatmentTemperature').value=record?.temperature||'';
    $('aesTreatmentModal').hidden=false;$('aesTreatmentName').focus()
  }
- const close=()=>{$('aesTreatmentModal').hidden=true;editing=null};
+ const close=()=>{$('aesTreatmentModal').hidden=true;editing=null;returnSelect=null};
  async function save(event){event.preventDefault();const client=window.aesSharedClient;if(!client)return notice('Supabase indisponível.');
    const values={name:$('aesTreatmentName').value.trim(),dosage:$('aesTreatmentDosage').value.trim(),exposure_time:$('aesTreatmentExposure').value.trim(),temperature:$('aesTreatmentTemperature').value.trim()};
    if(Object.values(values).some(v=>!v))return notice('Preencha tratamento, dosagem, exposição e temperatura.');
    const button=$('aesTreatmentSave');button.disabled=true;
    try{
      const query=editing?client.from('aes_fumigation_treatments').update({...values,updated_at:new Date().toISOString()}).eq('id',editing):client.from('aes_fumigation_treatments').insert(values);
-     const {data,error}=await query.select('id,name').single();if(error)throw error;
-     close();await load();$('fumigationTreatmentSelect').value=String(data.id);apply();notice('Tratamento salvo e aplicado na Programação.');
+     const {data,error}=await query.select('id,name,dosage,exposure_time,temperature').single();if(error)throw error;
+     const select=returnSelect;
+     close();
+     records=records.filter(record=>record.id!==data.id).concat(data).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+     for(const target of selects()){
+       const name=target===select?data.name:read(target)?.name||'';
+       target.replaceChildren(new Option('Selecione o tratamento',''),...records.map(record=>new Option(record.name,String(record.id))));
+       selection(target,name);
+     }
+     select.dispatchEvent(new Event('change',{bubbles:true}));
+     notice('Tratamento salvo e selecionado.');
    }catch(error){notice('Tratamento não salvo: '+error.message)}finally{button.disabled=false}
  }
  document.addEventListener('DOMContentLoaded',()=>{
    $('fumigationTreatmentSelect').addEventListener('change',apply);
-   $('aesTreatmentNew').onclick=()=>open();$('aesTreatmentEdit').onclick=()=>{const r=records.find(x=>String(x.id)===$('fumigationTreatmentSelect').value);if(!r)return notice('Selecione um tratamento para editar.');open(r)};
+   $('aesTreatmentEdit').onclick=()=>{const r=records.find(x=>String(x.id)===$('fumigationTreatmentSelect').value);if(!r)return notice('Selecione um tratamento para editar.');open(r)};
    $('aesTreatmentClose').onclick=$('aesTreatmentCancel').onclick=close;
    $('aesTreatmentModal').addEventListener('click',e=>{if(e.target===$('aesTreatmentModal'))close()});
    $('aesTreatmentForm').addEventListener('submit',save);
    const gate=$('aesAuthGate');if(gate)new MutationObserver(()=>{if(gate.style.display==='none')load()}).observe(gate,{attributes:true,attributeFilter:['style']});
-   $('schedule').addEventListener('click',event=>{if(event.target.closest('.contractPick'))setTimeout(()=>{const saved=$('fumigationTreatment').value;const match=records.find(r=>r.name===saved);$('fumigationTreatmentSelect').value=match?String(match.id):''},150);if(!records.length&&$('aesAuthGate')?.style.display==='none')load()});
+   $('schedule').addEventListener('click',event=>{if(event.target.closest('.contractPick'))setTimeout(()=>{const saved=$('fumigationTreatment').value;selection($('fumigationTreatmentSelect'),saved)},150);if(!records.length&&$('aesAuthGate')?.style.display==='none')load()});
    if(gate?.style.display==='none')load();
  });
 })();
@@ -11540,7 +11580,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 </style>
 <script>/* Busca única dos cadastros reais de USER. */
 (() => {
-  const ids=['cNotify','cConsignee','contractBroker','siShipper','siConsignee','siNotify1','siNotify2','origin','destination','programLoadingPlace','containerPickupDepot','containerPickupCarrier','containerStuffingPlace','fumigationCompany','lpcoResponsible','s2Provider','truckLoadingPlace','truckUnloadingPlace','truckCarrier','aesTaskOwner','aesTaskPickupCarrier','aesTaskDescription'];
+  const ids=['cNotify','cConsignee','contractBroker','siShipper','siConsignee','siNotify1','siNotify2','origin','destination','programLoadingPlace','containerPickupDepot','containerPickupCarrier','containerStuffingPlace','fumigationCompany','lpcoResponsible','s2Provider','truckLoadingPlace','truckUnloadingPlace','truckCarrier','aesTaskOwner','aesTaskPickupCarrier','aesTaskDescription','aesTaskFumigationCompany'];
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const rows=()=>[...document.querySelectorAll('#userRegistryTable tbody tr')].map(row=>{const c=row.cells;return {id:row.dataset.companyId||'',name:c[1]?.textContent.trim()||'',profile:row.dataset.profile||'',country:c[3]?.textContent.trim()||'',address:c[2]?.textContent.trim()||'',tax:c[4]?.textContent.trim()||'',email:c[5]?.textContent.trim()||'',contact:c[6]?.textContent.trim()||''}}).filter(u=>u.name&&u.name!=='—');
   const close=()=>document.querySelectorAll('.aes-user-suggestions').forEach(m=>{m.hidden=true;m.previousElementSibling?.setAttribute('aria-expanded','false')});
@@ -11552,7 +11592,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const isStuffingField=input.id==='containerStuffingPlace';
     const isLocationLookup=isPickupDepot||isStuffingField||isTaskDescription;
     const isRestrictedLookup=isPickupCarrier||isLocationLookup;
-    const isTaskSearch=input.id==='aesTaskOwner'||isRestrictedLookup;
+    const isFumigationCompany=['fumigationCompany','aesTaskFumigationCompany'].includes(input.id);
+    const isTaskSearch=input.id==='aesTaskOwner'||isRestrictedLookup||isFumigationCompany;
     const pickupProfiles=isPickupCarrier?['transportadora','carrier']:['porto / terminal / local','terminal / depot','terminal / deposito','depot','deposito','terminal'];
     input.dataset.userAutocomplete='true';input.readOnly=false;
     const parent=input.parentElement;
@@ -11597,7 +11638,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         add.addEventListener('mousedown',event=>event.preventDefault());
         add.addEventListener('click',()=>{
           close();
-          const profile=isPickupCarrier?'Transportadora':(isLocationLookup||document.getElementById('aesTaskDescription').readOnly)?'Porto / Terminal / Local':undefined;
+          const profile=isPickupCarrier?'Transportadora':isFumigationCompany?'Empresa de Fumigação':(isLocationLookup||document.getElementById('aesTaskDescription').readOnly)?'Porto / Terminal / Local':undefined;
           window.aesBeginInlineUserCreate(input,{profile,onReturn:user=>{input.dataset.companyId=user.id;close();}});
         });
         menu.append(add);
@@ -12023,6 +12064,21 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const loadingStage='Date Loading';
   const pickupStage='Date Pick-up Container';
   const stuffingStage='Date Unloading / Stuffing Container';
+  const fumigationStage='Fumigação';
+  const legacyFumigation=['Date of Fumigation','Data da fumigação','Data de fumigação'];
+  const legacyAeration=['Date of Conclusion','Data de conclusão','Data aeração','Data da aeração','Data de aeração'];
+  const isFumigation=stage=>stage===fumigationStage||legacyFumigation.includes(stage)||legacyAeration.includes(stage);
+  const fumigationFields=[
+    ['fumigationDate','fumigationDate','aesTaskDate'],
+    ['fumigationTime','fumigationTime','aesTaskFumigationTime'],
+    ['conclusionDate','fumigationConclusionDate','aesTaskAerationDate'],
+    ['conclusionTime','fumigationConclusionTime','aesTaskAerationTime'],
+    ['fumigationCompany','fumigationCompany','aesTaskFumigationCompany'],
+    ['fumigationTreatment','fumigationTreatment'],
+    ['fumigationDosage','fumigationDosage'],
+    ['fumigationExposureTime','fumigationExposureTime'],
+    ['fumigationTemperature','fumigationTemperature']
+  ];
   const locationStages=new Map([
     [pickupStage,{field:'containerPickupDepot',description:schedulePickupDescription,read:schedulePickupDepot}],
     [stuffingStage,{field:'containerStuffingPlace',description:scheduleStuffingDescription,read:scheduleStuffingPlace}]
@@ -12038,8 +12094,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     {name:'Date Loading',date:'shipDate',description:'programLoadingPlace',stored:'date'},
     {name:pickupStage,date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
     {name:stuffingStage,date:'containerStuffingDate',description:'containerStuffingPlace',stored:'stuffingDate'},
-    {name:'Date of Fumigation',date:'fumigationDate',description:'fumigationCompany',stored:'fumigationDate'},
-    {name:'Date of Conclusion',date:'fumigationConclusionDate',description:'fumigationCompany',stored:'conclusionDate'},
     {name:'Data Emissão LPCO',date:'lpcoIssueDate',description:'lpcoResponsible',stored:'lpcoIssueDate'},
     {name:'Data Posicionamento MAPA',date:'mapaPositionDate',description:'mapaPositionPlace',stored:'mapaPositionDate'}
   ];
@@ -12052,9 +12106,34 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
   const fmt=date=>date?date.split('-').reverse().join('/'):'—';
   function ownProgram(){return programs().find(p=>p.order===order())}
-  function events(date){
-    const all=tasks(),result=[];
-    for(const p of programs().filter(p=>!isCancelledExportOrder(p.order)))for(const def of defs){
+  function fumigationTask(current,orderTasks,program={}){
+    const relevant=orderTasks.filter(task=>task.order===current&&isFumigation(task.stage))
+      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const saved=relevant.find(task=>task.stage===fumigationStage);
+    const fumigation=relevant.find(task=>legacyFumigation.includes(task.stage));
+    const aeration=relevant.find(task=>legacyAeration.includes(task.stage));
+    const previous=saved?.fumigation||{};
+    const data=Object.fromEntries(fumigationFields.map(([key,input])=>[key,program[key]??program[input]??previous[key]??'']));
+    if(!saved){
+      data.fumigationDate=fumigation?.date||data.fumigationDate;
+      data.conclusionDate=aeration?.date||data.conclusionDate;
+      data.fumigationCompany=data.fumigationCompany||fumigation?.owner||aeration?.owner||fumigation?.description||aeration?.description||'';
+    }
+    const date=data.fumigationDate||data.conclusionDate;
+    if(!date)return null;
+    return {id:saved?.id||fumigation?.id||aeration?.id,order:current,date,stage:fumigationStage,
+      description:data.fumigationTreatment,owner:data.fumigationCompany,fumigation:data,
+      completed:saved?.completed??Boolean(fumigation?.completed&&aeration?.completed)};
+  }
+  function combinedTasks(all,planned){
+    const byOrder=new Map(planned.map(program=>[program.order,program]));
+    const orders=new Set([...byOrder.keys(),...all.filter(task=>isFumigation(task.stage)).map(task=>task.order)]);
+    return all.filter(task=>!isFumigation(task.stage)).concat(
+      [...orders].map(current=>fumigationTask(current,all,byOrder.get(current))).filter(Boolean));
+  }
+  function events(date,all,planned){
+    const result=[];
+    for(const p of planned.filter(p=>!isCancelledExportOrder(p.order)))for(const def of defs){
       const actual=p[def.date]||p[def.stored]||'';
       if(actual!==date)continue;
       if(all.some(t=>t.order===p.order&&t.stage===def.name&&t.date===date))continue;
@@ -12062,17 +12141,34 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const description=location?(location.read(p)||location.description):p[def.description]||p[def.name]||'';
       result.push({id:'',order:p.order,date,stage:def.name,description,completed:false,auto:true});
     }
-    return result.concat(all.filter(t=>t.date===date&&!isCancelledExportOrder(t.order)));
+    for(const task of all){
+      if(isCancelledExportOrder(task.order))continue;
+      if(task.date===date)result.push(task);
+      if(task.stage===fumigationStage&&task.fumigation.conclusionDate===date&&
+         task.fumigation.fumigationDate&&task.fumigation.fumigationDate!==date)result.push({...task,aeration:true});
+    }
+    return result;
   }
   function cell(label,value){const td=document.createElement('td');td.textContent=value||'—';td.dataset.label=label;return td}
-  function renderScheduling(){
+  function renderScheduling(all){
     const body=$('aesSchedulingBody'),info=$('aesSchedulingInfo');if(!body)return;
     const current=order();body.replaceChildren();
     if(info)info.textContent=current?'Order '+current+' · tarefas operacionais':'Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.';
     if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
-    const rows=tasks().filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    const rows=all.filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
-    for(const r of rows){const tr=body.insertRow();tr.append(cell('Date',fmt(r.date)),cell('Stage',r.stage),cell('Description',taskDescription(r)),cell('Service provider',[r.owner,r.pickupCarrier&&'Transportadora de coleta: '+r.pickupCarrier].filter(Boolean).join(' · ')));const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status)}
+    for(const r of rows){
+      const tr=body.insertRow(),stageCell=cell('Stage',r.stage),data=r.fumigation;
+      let dates=fmt(r.date);
+      if(data){
+        dates=[data.fumigationDate&&['Fumigação',fmt(data.fumigationDate),data.fumigationTime].filter(Boolean).join(' '),
+          data.conclusionDate&&['Aeração',fmt(data.conclusionDate),data.conclusionTime].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+        const edit=document.createElement('button');edit.type='button';edit.className='btn aes-fumigation-edit';
+        edit.textContent='✎';edit.setAttribute('aria-label','Editar fumigação');edit.onclick=()=>openTaskForm(r);stageCell.append(edit);
+      }
+      tr.append(cell('Date',dates),stageCell,cell('Description',taskDescription(r)),cell('Service provider',[r.owner,r.pickupCarrier&&'Transportadora de coleta: '+r.pickupCarrier].filter(Boolean).join(' · ')));
+      const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status);
+    }
   }
   function renderBoard(){
     const wrap=$('aesProgramBoardRows');
@@ -12090,20 +12186,20 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const grid=$('aesStageCalendar');if(!grid)return;
     const current=order();
     if(current!==lastOrder){$('aesStageTaskForm').hidden=true;lastOrder=current;const p=ownProgram();if(p?.date){selected=p.date;cursor=new Date(p.date+'T12:00:00')}}
-    const y=cursor.getFullYear(),m=cursor.getMonth();
+    const y=cursor.getFullYear(),m=cursor.getMonth(),planned=programs(),all=combinedTasks(tasks(),planned);
     $('aesStageMonth').textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(cursor);
     grid.replaceChildren();
     for(const day of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']){const head=document.createElement('b');head.style.textAlign='center';head.textContent=day;grid.append(head)}
     for(let i=0;i<new Date(y,m,1).getDay();i++)grid.append(document.createElement('span'));
     for(let day=1,last=new Date(y,m+1,0).getDate();day<=last;day++){
-      const date=y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),rows=events(date),btn=document.createElement('button');
+      const date=y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),rows=events(date,all,planned),btn=document.createElement('button');
       btn.type='button';btn.dataset.selected=String(date===selected);
       const dayNumber=document.createElement('b');dayNumber.textContent=String(day);btn.append(dayNumber);
-      for(const row of rows.slice(0,2)){const label=document.createElement('small');label.textContent=row.stage+' · '+(taskDescription(row)||'—');btn.append(label)}
+      for(const row of rows.slice(0,2)){const label=document.createElement('small');label.textContent=row.stage+(row.aeration?' · Aeração':'')+' · '+(taskDescription(row)||row.owner||'—');btn.append(label)}
       if(rows.length>2){const more=document.createElement('small');more.textContent='+'+(rows.length-2)+' etapas';btn.append(more)}
       btn.onclick=()=>{selected=date;$('aesTaskDate').value=date;render()};grid.append(btn);
     }
-    renderDay();renderScheduling();renderBoard();
+    renderDay();renderScheduling(all);renderBoard();
   }
   async function refreshLocations(){
     const client=window.aesSharedClient;if(!client)return;
@@ -12153,12 +12249,61 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
     return $('containerPickupCarrier').value.trim()||String(program?.containerPickupCarrier||program?.pickupCarrier||latest?.pickupCarrier||'').trim();
   }
-  function syncTaskStage(){
+  function fillFumigationForm(task=fumigationTask(order(),tasks(),ownProgram())){
+    const data=task?.fumigation||{};
+    for(const [key,,input] of fumigationFields)if(input)$(input).value=data[key]||(key==='fumigationDate'?(data.conclusionDate?'':selected):'');
+    const treatment=$('aesTaskFumigationTreatment');
+    window.aesSelectFumigationTreatment?.(treatment,data.fumigationTreatment||'');
+    treatment.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function saveFumigation(date){
+    const current=order(),all=tasks(),planned=programs(),program=planned.find(item=>item.order===current);
+    const existing=fumigationTask(current,all,program);
+    const data=Object.fromEntries(fumigationFields.filter(([, ,input])=>input).map(([key,,input])=>[key,$(input).value.trim()]));
+    if(data.conclusionTime&&!data.conclusionDate)return window.notify?.('Informe a data da aeração.');
+    if(data.conclusionDate&&(data.conclusionDate<date||
+       (data.conclusionDate===date&&data.conclusionTime&&data.fumigationTime&&data.conclusionTime<data.fumigationTime))){
+      return window.notify?.('A aeração deve ocorrer após o início da fumigação.');
+    }
+    const treatment=window.aesReadFumigationTreatment?.($('aesTaskFumigationTreatment'));
+    const prior=existing?.fumigation?.fumigationTreatment===treatment?.name?existing?.fumigation:{};
+    Object.assign(data,{fumigationTreatment:treatment?.name||'',fumigationDosage:treatment?.dosage??prior?.fumigationDosage??'',
+      fumigationExposureTime:treatment?.exposure_time??prior?.fumigationExposureTime??'',
+      fumigationTemperature:treatment?.temperature??prior?.fumigationTemperature??''});
+    const record={id:existing?.id||crypto.randomUUID(),order:current,date,stage:fumigationStage,
+      description:data.fumigationTreatment,owner:data.fumigationCompany,fumigation:data,completed:existing?.completed||false};
+    const index=all.findIndex(task=>task.order===current&&task.id===record.id);
+    if(index<0)all.push(record);
+    else all[index]=record;
+    localStorage.setItem(KEY,JSON.stringify(all));
+    for(const [key,input] of fumigationFields)$(input).value=data[key];
+    window.aesSelectFumigationTreatment?.($('fumigationTreatmentSelect'),data.fumigationTreatment);
+    if(program){
+      Object.assign(program,data);
+      // Some older programs have both names for the aeration date and time.
+      for(const [key,input] of fumigationFields)if(key!==input&&Object.hasOwn(program,input))program[input]=data[key];
+      localStorage.setItem('aesShippingPrograms',JSON.stringify(planned));
+      window.dispatchEvent(new Event('aes-shipping-program-updated'));
+    }
+    $('aesStageTaskForm').dataset.editId='';
+    $('aesStageTaskForm').hidden=true;selected=date;cursor=new Date(date+'T12:00:00');
+    render();window.aesRenderScheduleSummary?.();window.notify?.('Fumigação salva na Programação.');
+  }
+  window.aesFumigationTaskData=(current,saved)=>fumigationTask(current,tasks(),saved)?.fumigation;
+  function syncTaskStage(task){
     const stage=$('aesTaskStage').value,custom=stage==='__new__';
     $('aesTaskNewStage').hidden=!custom;
     $('aesTaskNewStage').required=custom;
     const description=$('aesTaskDescription'),search=$('aesTaskOwner');
     const isLoading=stage===loadingStage,isPickup=stage===pickupStage,location=locationStages.get(stage);
+    const isFumigationStage=stage===fumigationStage;
+    const fumigationForm=$('aesTaskFumigationFields');
+    if(!isFumigationStage&&!fumigationForm.hidden)$('aesTaskDate').value=selected;
+    fumigationForm.hidden=fumigationForm.disabled=!isFumigationStage;
+    $('aesTaskDateLabel').textContent=isFumigationStage?'Data da fumigação':'Data';
+    $('aesTaskDescriptionField').hidden=description.disabled=isFumigationStage;
+    $('aesTaskOwnerField').hidden=search.disabled=isFumigationStage;
+    if(isFumigationStage)fillFumigationForm(task);
     $('aesStageTaskForm').dataset.pickup=String(isPickup);
     const pickupCarrier=$('aesTaskPickupCarrier');
     $('aesTaskPickupCarrierField').hidden=!isPickup;
@@ -12210,9 +12355,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       $('aesTaskNewStage').value=stage.value==='__new__'?task.stage:'';
     }
     $('aesTaskDate').value=selected;
-    syncTaskStage();
+    syncTaskStage(task);
     const isLoading=stage.value===loadingStage;
-    if(task){
+    if(task&&stage.value!==fumigationStage){
       if(isLoading)search.value=task.description||'';
       else{
         const location=locationStages.get(stage.value);
@@ -12225,7 +12370,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       }
     }
     form.hidden=false;
-    (isLoading?search:description).focus();
+    (isLoading?search:stage.value===fumigationStage?$('aesTaskDate'):description).focus();
   }
   document.addEventListener('DOMContentLoaded',()=>{
     refreshTaskServiceDescriptions();
@@ -12239,15 +12384,16 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     };
     $('aesTaskStage').onfocus=()=>{
       const select=$('aesTaskStage'),custom=select.querySelector('[value="__new__"]');
-      for(const name of new Set(tasks().map(t=>t.stage).filter(name=>!defs.some(d=>d.name===name)))){
+      for(const name of new Set(tasks().map(t=>t.stage).filter(name=>!isFumigation(name)&&!defs.some(d=>d.name===name)))){
         if([...select.options].some(o=>o.value===name))continue;
         const option=document.createElement('option');option.value=name;option.textContent=name;select.insertBefore(option,custom);
       }
     };
     $('aesAlterOperationalTasks').onclick=()=>{
       refreshTaskServiceDescriptions();const current=order();if(!current){window.notify?.('Selecione uma Order liberada.');return}
-      const existing=tasks().filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-      openTaskForm(existing[0]);
+      const existing=combinedTasks(tasks(),programs()).filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+      const selectedTask=existing.find(t=>t.stage===fumigationStage&&(t.date===selected||t.fumigation.conclusionDate===selected));
+      openTaskForm(selectedTask||existing[0]);
     };
     $('aesAddStageTask').onclick=()=>{refreshTaskServiceDescriptions();if(!order()){window.notify?.('Selecione uma Order liberada antes de adicionar a tarefa.');return}
       openTaskForm()};
@@ -12263,6 +12409,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       event.preventDefault();const current=order();if(!current)return;
       const stage=$('aesTaskStage').value==='__new__'?$('aesTaskNewStage').value.trim():$('aesTaskStage').value;
       const date=$('aesTaskDate').value,isLoading=stage===loadingStage;
+      if(isFumigation(stage)&&$('aesTaskStage').value==='__new__'){
+        $('aesTaskStage').value=fumigationStage;syncTaskStage();return;
+      }
+      if(stage===fumigationStage){if(date)saveFumigation(date);return}
       const searchValue=$('aesTaskOwner').value.trim();
       const inputDescription=$('aesTaskDescription').value.trim();
       const location=locationStages.get(stage);
@@ -12399,7 +12549,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    details.append(footer);root.append(details);
   }
  }
- function restore(saved){if(!order())return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]);if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
+ function restore(saved){if(!order())return;saved={...saved,...window.aesFumigationTaskData?.(order(),saved)};for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]);if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
  function persist(){if(!order())return;const all=programs(),i=all.findIndex(x=>x.order===order());if(i<0)return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id);if(input)all[i][key]=input.value}localStorage.setItem(KEY,JSON.stringify(all));window.dispatchEvent(new Event('aes-shipping-program-updated'))}
  window.aesRestoreScheduleFields=restore;window.aesRenderScheduleSummary=render;
  document.addEventListener('DOMContentLoaded',()=>{
@@ -15762,6 +15912,17 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    add.addEventListener('click',()=>{close(state);window.aesAddTradeBank(state.select)});
    state.menu.append(add);
   }
+  if(state.select.hasAttribute('data-aes-treatment-search')&&
+     !(needle?options.some(option=>option.value&&normalize(option.textContent)===needle):options.some(option=>option.value))&&
+     window.aesRegisterFumigationTreatment){
+   const add=document.createElement('button');
+   add.type='button';add.className='aes-search-select-option contract-signature-add';
+   add.id=state.menu.id+'-new-treatment';add.setAttribute('role','option');add.setAttribute('aria-selected','false');
+   add.setAttribute('data-user-create','');add.textContent='+ Adicionar tratamento ao Cadastro';
+   add.addEventListener('mousedown',event=>event.preventDefault());
+   add.addEventListener('click',()=>{close(state);window.aesRegisterFumigationTreatment(state.select,query.trim());});
+   state.menu.append(add);
+  }
   if(state.select.id==='contractSignatureSelect'){
    const add=document.createElement('button');
    add.type='button';
@@ -15781,7 +15942,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   if(select.hidden||select.style.display==='none'||select.multiple||select.size>1||select.classList.contains('aes-search-native')||select.closest('[data-aes-no-search]')||select.closest('.view:not(.active),[hidden]'))return;
   const wrapper=document.createElement('span');wrapper.className='aes-search-select';
   const input=document.createElement('input');input.type='text';input.className='aes-search-select-input';input.autocomplete='off';
-  input.placeholder='Digite para pesquisar…';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+  input.placeholder=select.hasAttribute('data-aes-treatment-search')?'Buscar tratamento':'Digite para pesquisar…';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
   const label=select.getAttribute('aria-label')||select.parentElement?.querySelector('label')?.textContent?.trim()||select.options[0]?.textContent||'Pesquisar cadastro';
   input.setAttribute('aria-label',label);input.title='Digite o nome e selecione uma opção';
   const menu=document.createElement('div');menu.id='aesSelectOptions-'+(++sequence);menu.className='aes-search-select-menu';menu.hidden=true;menu.setAttribute('role','listbox');
@@ -15807,6 +15968,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
  function scanVisible(){if(scanPending)return;scanPending=true;setTimeout(()=>{scanPending=false;scan(document);},0);}
  scanVisible();
  document.addEventListener('click',scanVisible);
+ document.addEventListener('change',event=>{if(event.target.id==='aesTaskStage')scanVisible();});
  new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(node=>node.nodeType===1&&!['OPTION','OPTGROUP','INPUT','BUTTON','SMALL'].includes(node.tagName)&&!node.closest('.aes-search-select-menu'))))scanVisible();}).observe(document.body,{childList:true,subtree:true});
  document.addEventListener('pointerdown',e=>{if(opened&&!opened.wrapper.contains(e.target)&&!opened.menu.contains(e.target))close();},true);
  window.addEventListener('resize',()=>close());window.addEventListener('scroll',e=>{if(opened&&!opened.menu.contains(e.target))close();},true);
