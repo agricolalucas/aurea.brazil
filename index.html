@@ -1365,8 +1365,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
               <div class="grid4">
                 <div><label for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
-                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option>Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
-                <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div class="sub">Serviços do Detailed Service Calculation.</div></div>
+                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
+                <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
               </div><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
@@ -11491,7 +11491,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(old){
         const {data:latest,error}=await client.from('contracts').select('details').eq('id',old.id).single();
         if(error)throw error;
-        for(const key of ['lpco_key','lpco_number','lpco','due_number','due']){
+        for(const key of ['lpco_key','lpco_number','lpco','due_number','due','nfe_number','nf_number','invoice_number','dossier_number','dossie_number','dossie','dossier']){
           if(Object.hasOwn(latest.details||{},key))record.details[key]=latest.details[key];
         }
         const update=client.from('contracts').update(record).eq('id',old.id);
@@ -11548,9 +11548,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(!input||input.dataset.userAutocomplete)return;
     const isPickupCarrier=['aesTaskPickupCarrier','containerPickupCarrier'].includes(input.id);
     const isTaskDescription=input.id==='aesTaskDescription';
-    const isPickupDepot=input.id==='containerPickupDepot'||isTaskDescription;
-    const isPickupLookup=isPickupCarrier||isPickupDepot;
-    const isTaskSearch=input.id==='aesTaskOwner'||isPickupLookup;
+    const isPickupDepot=input.id==='containerPickupDepot';
+    const isStuffingField=input.id==='containerStuffingPlace';
+    const isLocationLookup=isPickupDepot||isStuffingField||isTaskDescription;
+    const isRestrictedLookup=isPickupCarrier||isLocationLookup;
+    const isTaskSearch=input.id==='aesTaskOwner'||isRestrictedLookup;
     const pickupProfiles=isPickupCarrier?['transportadora','carrier']:['porto / terminal / local','terminal / depot','terminal / deposito','depot','deposito','terminal'];
     input.dataset.userAutocomplete='true';input.readOnly=false;
     const parent=input.parentElement;
@@ -11569,31 +11571,33 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       input.dataset.companyId=u.id;close();
     }
     function show(){
-      if(input.readOnly||input.disabled||(isTaskDescription&&document.getElementById('aesTaskStage')?.value!=='Date Pick-up Container'))return;
+      const stage=document.getElementById('aesTaskStage')?.value;
+      const isStuffing=isStuffingField||(isTaskDescription&&stage==='Date Unloading / Stuffing Container');
+      if(input.readOnly||input.disabled||(isTaskDescription&&!isStuffing&&stage!=='Date Pick-up Container'))return;
       close();menu.replaceChildren();
       const q=norm(input.value);
-      if((isTaskSearch&&!q)||(isTaskDescription&&q===norm(schedulePickupDescription)))return;
-      const registered=isPickupLookup?rows().filter(u=>pickupProfiles.includes(norm(u.profile))):rows();
+      if((isTaskSearch&&!q)||(isTaskDescription&&q===norm(isStuffing?scheduleStuffingDescription:schedulePickupDescription)))return;
+      const registered=isRestrictedLookup?rows().filter(u=>pickupProfiles.includes(norm(u.profile))||(isStuffing&&norm(u.profile)==='local')):rows();
       const matching=registered.filter(u=>norm(isTaskSearch?u.name:[u.name,u.profile,u.country,u.tax].join(' ')).includes(q));
-      const exactMatch=isPickupLookup?matching.find(u=>norm(u.name)===q):null;
-      const matches=exactMatch?[exactMatch,...matching.filter(u=>u!==exactMatch)].slice(0,5):matching.slice(0,isPickupLookup?5:12);
+      const exactMatch=isRestrictedLookup?matching.find(u=>norm(u.name)===q):null;
+      const matches=exactMatch?[exactMatch,...matching.filter(u=>u!==exactMatch)].slice(0,5):matching.slice(0,isRestrictedLookup?5:12);
       for(const u of matches){const option=document.createElement('button');option.type='button';option.className='aes-user-option';option.setAttribute('role','option');const name=document.createElement('span');name.textContent=u.name;const extra=document.createElement('small');extra.textContent=[u.profile,u.country].filter(Boolean).join(' · ');option.append(name,extra);option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(u));menu.append(option)}
       if(!matches.length){
         const empty=document.createElement('div');
         empty.className='aes-user-empty';
-        empty.textContent=isPickupCarrier?'Nenhuma transportadora encontrada.':isPickupDepot?'Nenhum depósito encontrado.':isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
+        empty.textContent=isPickupCarrier?'Nenhuma transportadora encontrada.':isStuffing?'Nenhum local de estufagem encontrado.':isLocationLookup?'Nenhum depósito encontrado.':isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
         menu.append(empty);
       }
-      if(isTaskSearch&&(isPickupLookup?!exactMatch:!matches.length)&&typeof window.aesBeginInlineUserCreate==='function'){
+      if(isTaskSearch&&(isRestrictedLookup&&!isStuffing?!exactMatch:!matches.length)&&typeof window.aesBeginInlineUserCreate==='function'){
         const add=document.createElement('button');
         add.type='button';
-        add.className=isPickupLookup?'aes-user-option aes-user-add-pickup':'aes-user-option';
+        add.className=isRestrictedLookup?'aes-user-option aes-user-add-pickup':'aes-user-option';
         add.setAttribute('role','option');
-        add.textContent=isPickupCarrier?'+ Adicionar transportadora ao Cadastro':isPickupDepot?'+ Adicionar depósito ao Cadastro':'+ Cadastrar empresa';
+        add.textContent=isPickupCarrier?'+ Adicionar transportadora ao Cadastro':isStuffing?'+ Adicionar local ao Cadastro':isLocationLookup?'+ Adicionar depósito ao Cadastro':'+ Adicionar empresa ao Cadastro';
         add.addEventListener('mousedown',event=>event.preventDefault());
         add.addEventListener('click',()=>{
           close();
-          const profile=isPickupCarrier?'Transportadora':(isPickupDepot||document.getElementById('aesTaskDescription').readOnly)?'Porto / Terminal / Local':undefined;
+          const profile=isPickupCarrier?'Transportadora':(isLocationLookup||document.getElementById('aesTaskDescription').readOnly)?'Porto / Terminal / Local':undefined;
           window.aesBeginInlineUserCreate(input,{profile,onReturn:user=>{input.dataset.companyId=user.id;close();}});
         });
         menu.append(add);
@@ -11612,8 +11616,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       menu.hidden=false;input.setAttribute('aria-expanded','true');
     }
     if(isTaskSearch)parent.addEventListener('focusout',event=>{if(!parent.contains(event.relatedTarget))close()});
-    if(!isTaskSearch||isPickupLookup)input.addEventListener('focus',()=>{
-      if(isTaskDescription&&input.value===schedulePickupDescription&&document.getElementById('aesTaskStage')?.value==='Date Pick-up Container')input.select();
+    if(!isTaskSearch||isRestrictedLookup)input.addEventListener('focus',()=>{
+      const stage=document.getElementById('aesTaskStage')?.value;
+      if(isTaskDescription&&((stage==='Date Pick-up Container'&&input.value===schedulePickupDescription)||
+        (stage==='Date Unloading / Stuffing Container'&&input.value===scheduleStuffingDescription)))input.select();
       if(!isTaskDescription)show();
     });
     input.addEventListener('input',()=>{input.dataset.companyId='';if(input.id==='cConsignee'&&document.getElementById('consigneeSameAsImporter')?.checked){close();return}show()});
@@ -12167,7 +12173,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     description.setAttribute('aria-expanded','false');
     if(location)description.removeAttribute('list');
     else description.setAttribute('list','aesTaskServiceDescriptions');
-    description.placeholder=isPickup?'Informe o depósito de coleta':location?location.description:'Buscar serviço contratado';
+    const isStuffing=stage===stuffingStage;
+    description.labels[0].textContent=isStuffing?scheduleStuffingDescription:'Description';
+    $('aesTaskDescriptionHelp').hidden=Boolean(location)||isLoading;
+    description.placeholder=isPickup?'Informe o depósito de coleta':isStuffing?'Buscar local no Cadastro':'Buscar serviço contratado';
     if(description.readOnly!==isLoading){
       description.value=isLoading?loadingDescription:'';
       search.value='';
@@ -12514,7 +12523,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  }
  const releaseDocuments=[
    {key:'lpco_key',label:'Chave do LPCO',previous:['lpco_number','lpco']},
-   {key:'due_number',label:'Número da DU-E',previous:['due']}
+   {key:'due_number',label:'Número da DU-E',previous:['due']},
+   {key:'nfe_number',label:'Número da NF-e',previous:['nf_number','invoice_number']},
+   {key:'dossier_number',label:'Número do Dossiê',previous:['dossie_number','dossie','dossier']}
  ];
  const releaseDocumentDialog=$('aesReleaseDocumentDialog');
  const releaseDocumentInput=$('aesReleaseDocumentValue');
@@ -12570,8 +12581,16 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      if(isCancelledExportContract(latest))throw Error('A ordem foi cancelada.');
      const details={...(latest.details||{}),[field.key]:value};
      const update=client.from('contracts').update({details}).eq('id',id);
-     const matched=latest.details==null?update.is('details',null):update.eq('details',JSON.stringify(latest.details));
-     const {data,error}=await matched.select('id');
+     if(latest.status==null)update.is('status',null);
+     else update.eq('status',latest.status);
+     // Keep document edits conditional without sending the whole contract JSON in the URL.
+     if(latest.details==null)update.is('details',null);
+     else for(const {key} of [...releaseDocuments,...unitizationReferences]){
+       const previous=latest.details[key],fieldPath='details->>'+key;
+       if(previous==null)update.is(fieldPath,null);
+       else update.eq(fieldPath,String(previous));
+     }
+     const {data,error}=await update.select('id');
      if(error)throw error;
      if(!data?.length)throw Error('A ordem foi alterada ou o acesso foi bloqueado. Tente novamente.');
      const saved=contracts.find(contract=>contract.id===id);
@@ -12598,7 +12617,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
        p.fumigationDate,p.conclusionDate||p.fumigationConclusionDate,b.brDraftDeadline,b.brDocsCutoff,
        b.brConfirmedFreeTime?fmtDate(b.brETA):'',b.brETD])cell(tr,fmtDate(value));
      for(const field of releaseDocuments)releaseDocumentCell(tr,c,field);
-     for(const value of ['Pending','Open',b.number?'Operational':'Booking pending'])cell(tr,value);
+     cell(tr,b.number?'Operational':'Booking pending');
    }
    empty(body,21,'Nenhum contrato cadastrado em Contracts.');
  }
