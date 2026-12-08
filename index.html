@@ -135,6 +135,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm .grid4{gap:8px}
 #aesStageTaskForm{container-type:inline-size}
 #aesTaskPickupCarrierField[hidden]{display:none!important}
+#aesStageTaskForm:has(#aesTaskPickupCarrier[aria-expanded="true"]){position:relative;z-index:5}
 #aesStageTaskForm[data-pickup="true"] .grid4{grid-template-columns:minmax(105px,.75fr) minmax(145px,1fr) minmax(150px,1.3fr) minmax(115px,.85fr) minmax(155px,1.1fr);align-items:end;gap:6px}
 #aesStageTaskForm[data-pickup="true"] .grid4>div{min-width:0}
 #aesStageTaskForm[data-pickup="true"] .grid4 label{margin-bottom:3px;line-height:1.2}
@@ -11529,6 +11530,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 .aes-user-combobox{position:relative;min-width:0}.aes-user-combobox input{width:100%}
 .aes-user-suggestions:not([hidden]){position:absolute;display:block;left:0;right:0;top:calc(100% + 4px);max-height:250px;overflow:auto;z-index:1100;background:#fff;border:1px solid #cbd8eb;border-radius:10px;box-shadow:0 12px 28px rgba(17,43,76,.16)}
 .aes-user-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;background:#fff;border:0;border-bottom:1px solid #edf0f6;font:inherit;text-align:left;cursor:pointer;color:#142b48}
+.aes-user-option.aes-user-add-carrier{color:#155bb6;font-weight:700;border-top:1px solid #dce6f3}
 .aes-user-option:hover,.aes-user-option:focus{background:#eaf2ff;outline:none}.aes-user-option small{color:#687990;font-size:11px}.aes-user-empty{padding:12px;color:#687990}
 </style>
 <script>/* Busca única dos cadastros reais de USER. */
@@ -11539,7 +11541,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const close=()=>document.querySelectorAll('.aes-user-suggestions').forEach(m=>{m.hidden=true;m.previousElementSibling?.setAttribute('aria-expanded','false')});
   function install(input){
     if(!input||input.dataset.userAutocomplete)return;
-    const isPickupCarrier=input.id==='aesTaskPickupCarrier';
+    const isPickupCarrier=['aesTaskPickupCarrier','containerPickupCarrier'].includes(input.id);
     const isTaskSearch=input.id==='aesTaskOwner'||isPickupCarrier;
     input.dataset.userAutocomplete='true';input.readOnly=false;
     const parent=input.parentElement;
@@ -11563,27 +11565,29 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const q=norm(input.value);
       if(isTaskSearch&&!q)return;
       const registered=isPickupCarrier?rows().filter(u=>['transportadora','carrier'].includes(norm(u.profile))):rows();
-      const matches=registered.filter(u=>norm(isTaskSearch?u.name:[u.name,u.profile,u.country,u.tax].join(' ')).includes(q)).slice(0,12);
+      const matching=registered.filter(u=>norm(isTaskSearch?u.name:[u.name,u.profile,u.country,u.tax].join(' ')).includes(q));
+      const exactCarrier=isPickupCarrier?matching.find(u=>norm(u.name)===q):null;
+      const matches=exactCarrier?[exactCarrier,...matching.filter(u=>u!==exactCarrier)].slice(0,5):matching.slice(0,isPickupCarrier?5:12);
       for(const u of matches){const option=document.createElement('button');option.type='button';option.className='aes-user-option';option.setAttribute('role','option');const name=document.createElement('span');name.textContent=u.name;const extra=document.createElement('small');extra.textContent=[u.profile,u.country].filter(Boolean).join(' · ');option.append(name,extra);option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(u));menu.append(option)}
       if(!matches.length){
         const empty=document.createElement('div');
         empty.className='aes-user-empty';
-        empty.textContent=isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
+        empty.textContent=isPickupCarrier?'Nenhuma transportadora encontrada.':isTaskSearch?'Nenhuma empresa encontrada no cadastro.':registered.length?'Nenhum cadastro encontrado.':'Nenhuma empresa cadastrada em USER.';
         menu.append(empty);
-        if(isTaskSearch&&window.aesBeginInlineUserCreate){
-          const add=document.createElement('button');
-          add.type='button';
-          add.className='aes-user-option';
-          add.setAttribute('role','option');
-          add.textContent=isPickupCarrier?'+ Cadastrar transportadora':'+ Cadastrar empresa';
-          add.addEventListener('mousedown',event=>event.preventDefault());
-          add.addEventListener('click',()=>{
-            close();
-            const profile=isPickupCarrier?'Transportadora':document.getElementById('aesTaskDescription').readOnly?'Porto / Terminal / Local':undefined;
-            window.aesBeginInlineUserCreate(input,{profile,onReturn:user=>{input.dataset.companyId=user.id;close();}});
-          });
-          menu.append(add);
-        }
+      }
+      if(isTaskSearch&&(isPickupCarrier?!exactCarrier:!matches.length)&&typeof window.aesBeginInlineUserCreate==='function'){
+        const add=document.createElement('button');
+        add.type='button';
+        add.className=isPickupCarrier?'aes-user-option aes-user-add-carrier':'aes-user-option';
+        add.setAttribute('role','option');
+        add.textContent=isPickupCarrier?'+ Adicionar transportadora ao Cadastro':'+ Cadastrar empresa';
+        add.addEventListener('mousedown',event=>event.preventDefault());
+        add.addEventListener('click',()=>{
+          close();
+          const profile=isPickupCarrier?'Transportadora':document.getElementById('aesTaskDescription').readOnly?'Porto / Terminal / Local':undefined;
+          window.aesBeginInlineUserCreate(input,{profile,onReturn:user=>{input.dataset.companyId=user.id;close();}});
+        });
+        menu.append(add);
       }
       const truckType=input.id==='truckLoadingPlace'?'loading':input.id==='truckCarrier'?'carrier':'';
       if(q&&!matches.length&&truckType&&typeof window.aesTruckQuickAdd==='function'){
@@ -11599,7 +11603,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       menu.hidden=false;input.setAttribute('aria-expanded','true');
     }
     if(isTaskSearch)parent.addEventListener('focusout',event=>{if(!parent.contains(event.relatedTarget))close()});
-    else input.addEventListener('focus',show);
+    if(!isTaskSearch||isPickupCarrier)input.addEventListener('focus',show);
     input.addEventListener('input',()=>{input.dataset.companyId='';if(input.id==='cConsignee'&&document.getElementById('consigneeSameAsImporter')?.checked){close();return}show()});
     input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();input.blur()}else if(e.key==='ArrowDown'&&!menu.hidden){e.preventDefault();menu.querySelector('button')?.focus()}else if(e.key==='Enter'&&!menu.hidden){const b=menu.querySelector('button');if(b){e.preventDefault();b.click()}}});
     menu.addEventListener('keydown',e=>{const b=[...menu.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(e.key==='Escape'){close();input.focus()}else if(e.key==='ArrowDown'){e.preventDefault();b[(i+1)%b.length]?.focus()}else if(e.key==='ArrowUp'){e.preventDefault();if(i===0)input.focus();else b[i-1]?.focus()}});
