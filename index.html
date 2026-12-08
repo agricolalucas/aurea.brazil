@@ -133,7 +133,18 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm{margin-top:10px;padding:12px;border:1px solid #d9e5f2;border-radius:11px;background:#f8fbff}
 #aesStageTaskForm h4{margin:0 0 9px;font-size:13px;color:#183d66}
 #aesStageTaskForm .grid4{gap:8px}
+#aesStageTaskForm{container-type:inline-size}
 #aesTaskPickupCarrierField[hidden]{display:none!important}
+#aesStageTaskForm[data-pickup="true"] .grid4{grid-template-columns:minmax(105px,.75fr) minmax(145px,1fr) minmax(150px,1.3fr) minmax(115px,.85fr) minmax(155px,1.1fr);align-items:end;gap:6px}
+#aesStageTaskForm[data-pickup="true"] .grid4>div{min-width:0}
+#aesStageTaskForm[data-pickup="true"] .grid4 label{margin-bottom:3px;line-height:1.2}
+#aesStageTaskForm[data-pickup="true"] .grid4 :is(input,select){min-height:34px;padding:5px 8px}
+@container (max-width:740px){
+  #aesStageTaskForm[data-pickup="true"] .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:360px){
+  #aesStageTaskForm[data-pickup="true"] .grid4{grid-template-columns:minmax(0,1fr)}
+}
 #aesStageTaskForm label[for="aesTaskOwner"]{opacity:0}
 #aesTaskDescription[readonly]~.sub,#aesTaskDescription:not([list])~.sub{display:none}
 #aes-stage-card{}
@@ -1355,7 +1366,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option>Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option>Date of Fumigation</option><option>Date of Conclusion</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
-                <div id="aesTaskPickupCarrierField" class="wide" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
+                <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
               </div><div class="toolbar" style="margin-top:10px"><button class="btn primary" type="submit">Salvar tarefa</button><button class="btn" type="button" id="aesTaskCancel">Cancelar</button></div>
             </form>
           </div>
@@ -5299,6 +5310,7 @@ function showVessels(){
   box.style.display='block';
 }
 let selectedScheduleOrder=null;
+const schedulePickupDescription='Local Depósito Contêiner Coleta';
 const schedulePickupDepot=program=>String(program?.containerPickupDepot||'').trim()||String(program?.pickupDepot||'').trim();
 function parseBRDate(v){const p=String(v||'').split('/');return p.length===3?new Date(+p[2],+p[1]-1,+p[0]):null}
 function validateVesselForecast(tr){
@@ -11991,7 +12003,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const loadingDescription='LOCAL DE EMBARQUE :';
   const taskDescription=task=>{
     if(task.stage===loadingStage&&task.description)return loadingDescription+' '+task.description;
-    if(task.stage===pickupStage&&!String(task.description||'').trim())return schedulePickupDepot(programs().find(p=>p.order===task.order));
+    if(task.stage===pickupStage&&(!String(task.description||'').trim()||task.description===schedulePickupDescription))return schedulePickupDepot(programs().find(p=>p.order===task.order))||schedulePickupDescription;
     return task.description;
   };
   const defs=[
@@ -12018,7 +12030,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const actual=p[def.date]||p[def.stored]||'';
       if(actual!==date)continue;
       if(all.some(t=>t.order===p.order&&t.stage===def.name&&t.date===date))continue;
-      result.push({id:'',order:p.order,date,stage:def.name,description:def.name===pickupStage?schedulePickupDepot(p):p[def.description]||p[def.name]||'',completed:false,auto:true});
+      result.push({id:'',order:p.order,date,stage:def.name,description:def.name===pickupStage?(schedulePickupDepot(p)||schedulePickupDescription):p[def.description]||p[def.name]||'',completed:false,auto:true});
     }
     return result.concat(all.filter(t=>t.date===date&&!isCancelledExportOrder(t.order)));
   }
@@ -12094,8 +12106,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   let suggestedPickupDepot='';
   function pickupDepotForOrder(){
-    if(!order())return '';
-    return $('containerPickupDepot').value.trim()||schedulePickupDepot(ownProgram());
+    const current=order();
+    if(!current)return '';
+    const depot=$('containerPickupDepot').value.trim()||schedulePickupDepot(ownProgram());
+    if(depot)return depot;
+    const previous=tasks().filter(task=>task.order===current&&task.stage===pickupStage&&task.description?.trim()&&task.description!==schedulePickupDescription)
+      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
+    return previous?.description?.trim()||'';
   }
   function pickupCarrierForOrder(){
     const current=order();
@@ -12111,6 +12128,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     $('aesTaskNewStage').required=custom;
     const description=$('aesTaskDescription'),search=$('aesTaskOwner');
     const isLoading=stage===loadingStage,isPickup=stage===pickupStage;
+    $('aesStageTaskForm').dataset.pickup=String(isPickup);
     const pickupCarrier=$('aesTaskPickupCarrier');
     $('aesTaskPickupCarrierField').hidden=!isPickup;
     pickupCarrier.disabled=!isPickup;
@@ -12121,13 +12139,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     pickupCarrier.setAttribute('aria-expanded','false');
     if(isPickup)description.removeAttribute('list');
     else description.setAttribute('list','aesTaskServiceDescriptions');
-    description.placeholder=isPickup?'Local Depósito Contêiner Coleta':'Buscar serviço contratado';
+    description.placeholder=isPickup?'Informe o depósito de coleta':'Buscar serviço contratado';
     if(description.readOnly!==isLoading){
       description.value=isLoading?loadingDescription:'';
       search.value='';
     }
     if(stage===pickupStage){
-      suggestedPickupDepot=pickupDepotForOrder();
+      suggestedPickupDepot=pickupDepotForOrder()||schedulePickupDescription;
       description.value=suggestedPickupDepot;
     }else{
       if(suggestedPickupDepot&&description.value===suggestedPickupDepot)description.value='';
@@ -12158,7 +12176,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(task){
       if(isLoading)search.value=task.description||'';
       else{
-        description.value=(stage.value===pickupStage?suggestedPickupDepot:'')||task.description||'';
+        description.value=stage.value===pickupStage?(pickupDepotForOrder()||task.description||schedulePickupDescription):(task.description||'');
         search.value=task.owner||'';
         if(stage.value===pickupStage&&task.pickupCarrier!=null)$('aesTaskPickupCarrier').value=task.pickupCarrier;
       }
@@ -12195,7 +12213,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if($('aesStageTaskForm').hidden||$('aesTaskStage').value!==pickupStage)return;
       const description=$('aesTaskDescription');
       if(description.value&&description.value!==suggestedPickupDepot)return;
-      suggestedPickupDepot=$('containerPickupDepot').value.trim();
+      suggestedPickupDepot=$('containerPickupDepot').value.trim()||schedulePickupDescription;
       description.value=suggestedPickupDepot;
     });
     $('aesStageTaskForm').onsubmit=event=>{
@@ -12203,17 +12221,17 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const stage=$('aesTaskStage').value==='__new__'?$('aesTaskNewStage').value.trim():$('aesTaskStage').value;
       const date=$('aesTaskDate').value,isLoading=stage===loadingStage;
       const searchValue=$('aesTaskOwner').value.trim();
-      const description=isLoading?searchValue:$('aesTaskDescription').value.trim()||(stage===pickupStage?pickupDepotForOrder():'');
+      const inputDescription=$('aesTaskDescription').value.trim();
+      const description=isLoading?searchValue:stage===pickupStage
+        ? (inputDescription&&inputDescription!==schedulePickupDescription?inputDescription:pickupDepotForOrder()||schedulePickupDescription)
+        : inputDescription;
       if(!stage||!date)return;
       if(isLoading&&!description){
         window.notify?.('Informe o Local de Embarque no campo de busca.');
         $('aesTaskOwner').focus();
         return;
       }
-      if(!description){
-        if(stage===pickupStage){window.notify?.('Informe o Local Depósito Contêiner Coleta na Programação ou preencha a descrição.');$('aesTaskDescription').focus()}
-        return;
-      }
+      if(!description)return;
       if(stage==='Full Container Transfer Date' && typeof window.aesSaveFullContainerTransferDate==='function')window.aesSaveFullContainerTransferDate(current,date);
       const next=tasks(),editId=$('aesStageTaskForm').dataset.editId;
       const index=editId?next.findIndex(task=>task.id===editId&&task.order===current):-1;
@@ -12229,7 +12247,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       $('aesStageTaskForm').dataset.editId='';
       localStorage.setItem(KEY,JSON.stringify(next));selected=date;cursor=new Date(date+'T12:00:00');
       $('aesStageTaskForm').reset();$('aesTaskNewStage').hidden=true;$('aesStageTaskForm').hidden=true;
-      applyStage(date,stage,description);render();window.aesRenderScheduleSummary?.();window.notify?.('Tarefa adicionada. Calendário e Scheduling atualizados.');
+      applyStage(date,stage,stage===pickupStage&&description===schedulePickupDescription?'':description);render();window.aesRenderScheduleSummary?.();window.notify?.('Tarefa adicionada. Calendário e Scheduling atualizados.');
     };
     for(const id of ['origin','destination'])$(id).addEventListener('input',toggleAdd);
     $('scheduleAddUser').onclick=()=>{
@@ -12311,7 +12329,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    for(const [label,id,key] of group.fields){
     const input=$(id),stage=stageForField(id),task=stage?latestTask(related,stage.stage):null;
     const fromStage=id==='containerPickupCarrier'?latestTask(related,'Date Pick-up Container')?.pickupCarrier||'':task?(id===stage.date?task.date:id===stage.description?task.description:''):'';
-    const value=String(id==='containerPickupDepot'?(input?.value||schedulePickupDepot(saved)||fromStage):fromStage||input?.value||saved[key]||saved[id]||'').trim();
+    const value=String(id==='containerPickupDepot'?(input?.value||schedulePickupDepot(saved)||(fromStage===schedulePickupDescription?'':fromStage)):fromStage||input?.value||saved[key]||saved[id]||'').trim();
     const row=document.createElement('div');row.className='aes-summary-item';const name=document.createElement('small');name.textContent=label;const content=document.createElement('strong');content.textContent=fmt(value,input);row.append(name,content);grid.append(row)
    }
    details.append(grid);const footer=document.createElement('div');footer.className='aes-summary-footer';const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='Editar esta seção';edit.onclick=()=>$(group.target)?.scrollIntoView({behavior:'smooth',block:'center'});   footer.append(edit);
