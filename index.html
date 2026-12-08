@@ -134,7 +134,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesStageTaskForm h4{margin:0 0 9px;font-size:13px;color:#183d66}
 #aesStageTaskForm .grid4{gap:8px}
 #aesStageTaskForm{container-type:inline-size}
-#aesScheduleTaskFields[hidden]{display:none!important}
+#aesScheduleTaskFields[hidden],#aesScheduleStuffingFields[hidden]{display:none!important}
 #aesTaskPickupCarrierField[hidden]{display:none!important}
 #aesStageTaskForm:has(:is(#aesTaskPickupCarrier,#aesTaskDescription)[aria-expanded="true"]){position:relative;z-index:5}
 #aesStageTaskForm[data-pickup="true"] .grid4{grid-template-columns:minmax(105px,.75fr) minmax(145px,1fr) minmax(150px,1.3fr) minmax(115px,.85fr) minmax(155px,1.1fr);align-items:end;gap:6px}
@@ -1414,7 +1414,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </div>
 </div>
 
-<div style="display:grid;grid-template-columns:280px minmax(360px,1fr);gap:10px;align-items:end">
+<div id="aesScheduleStuffingFields" hidden style="display:grid;grid-template-columns:280px minmax(360px,1fr);gap:10px;align-items:end">
 <div><label>Data Desembarque / Estufagem Container</label><input id="containerStuffingDate" type="date"></div>
 <div><label>Local da Estufagem dos Containers</label><div style="display:flex;gap:5px"><input id="containerStuffingPlace"><button class="btn" type="button" onclick="openUserLookupFor('containerStuffingPlace')">⌕</button></div></div>
 </div>
