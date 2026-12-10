@@ -8391,6 +8391,7 @@ function resolveContractTransportation(details={}){
 function contractRouteFromForm(){
  const road=resolveContractTransportation({contractTransportation:fieldVal('contractTransportation')})==='Road';
  return {
+  road,
   originLabel:road?'Loading Place':'Port of Loading',
   destinationLabel:road?'Unloading Place':'Port of Discharge',
   origin:fieldVal(road?'contractRoadLoading':'contractPortOrigin').trim(),
@@ -8550,7 +8551,7 @@ function generateModernProforma(printNow){
     <div class="box"><div class="label">Importer / Buyer</div><b>${escContract(importer.company||fieldVal('cImporter'))}</b><br>${escContract(importer.address)}${importer.country?'<br>'+escContract(importer.country):''}${importer.tax?'<br>Tax ID: '+escContract(importer.tax):''}${importer.email?'<br>'+escContract(importer.email):''}</div>
   </div>
   <h2>Goods & Commercial Values</h2>
-  <table><thead><tr><th>Description</th><th>Product</th><th>HS Code</th><th>Quantity MT</th><th>Unit Price</th><th>Qty Container</th><th>Total</th></tr></thead>
+  <table><thead><tr><th>Description</th><th>Product</th><th>HS Code</th><th>Quantity MT</th><th>Unit Price</th><th>${route.road?'Qty Camion':'Qty Container'}</th><th>Total</th></tr></thead>
   <tbody><tr><td>${escContract(fieldVal('contractDescription'))}</td><td>${escContract(fieldVal('contractProduct'))}</td><td>${escContract(fieldVal('contractHsCode'))}</td><td>${escContract(fieldVal('contractQuantityTon'))}</td><td class="amount">$ ${money(fieldVal('contractUnitPrice'))}</td><td>${escContract(fieldVal('contractQtyContainer'))}</td><td class="amount"><b>$ ${money(fieldVal('contractTotalPrice'))}</b></td></tr></tbody></table>
   <div class="goods-summary"><div>${contractFreightPdf()}</div>
   <div class="summary">
@@ -8568,7 +8569,7 @@ function generateModernProforma(printNow){
     <div>
       <div class="kv"><b>Shipping Forecast</b><span>${escContract(aesShippingMonth(fieldVal('shippingForecastStart')))} — ${escContract(aesShippingMonth(fieldVal('shippingForecastEnd')))}</span></div>
       <div class="kv"><b>${route.destinationLabel}</b><span>${escContract(route.destination)}</span></div>
-      <div class="kv"><b>Container Type</b><span>${escContract(fieldVal('contractContainerType'))}</span></div>
+      ${route.road?'':`<div class="kv"><b>Container Type</b><span>${escContract(fieldVal('contractContainerType'))}</span></div>`}
     </div>
   </div>
   ${proformaRequiredDocuments()}
