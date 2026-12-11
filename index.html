@@ -145,7 +145,9 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #aesTaskFumigationTreatmentControl :is(select,.aes-search-select){flex:1;min-width:0}
 #aesTaskAddTreatment{flex:none;min-height:34px;padding:4px 8px}
 .aes-search-select-option.aes-treatment-add{position:sticky;bottom:0;background:#edf5ff;color:#15467b;font-weight:700;border-top:1px solid #dce5ed}
-#aesSchedulingPanel .aes-fumigation-edit{margin-left:4px;padding:1px 5px;min-height:0}
+#aesSchedulingPanel .aes-task-actions{position:sticky;right:0;background:#fff}
+#aesSchedulingPanel th.aes-task-actions{background:#f7f9fc}
+#aesSchedulingPanel .aes-task-actions .btn{padding:2px 6px;min-height:22px;white-space:nowrap}
 #aesStageTaskForm{container-type:inline-size}
 #aesScheduleTaskFields[hidden],#aesScheduleStuffingFields[hidden]{display:none!important}
 #aesTaskPickupCarrierField[hidden]{display:none!important}
@@ -1371,7 +1373,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div class="aes-schedule-top-grid">
           <div class="card" id="aesSchedulingPanel">
             <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
-            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Service provider</th><th>Status</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="5" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
+            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Service provider</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
           </div>
           <div class="card aes-stage-card">
             <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Mês completo · tarefas e etapas operacionais por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
@@ -12255,20 +12257,26 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const body=$('aesSchedulingBody'),info=$('aesSchedulingInfo');if(!body)return;
     const current=order();body.replaceChildren();
     if(info)info.textContent=current?'Order '+current+' · tarefas operacionais':'Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.';
-    if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
+    if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     const rows=all.filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-    if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=5;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
+    if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
     for(const r of rows){
       const tr=body.insertRow(),stageCell=cell('Stage',r.stage),data=r.fumigation;
       let dates=fmt(r.date);
       if(data){
         dates=[data.fumigationDate&&['Fumigação',fmt(data.fumigationDate),data.fumigationTime].filter(Boolean).join(' '),
           data.conclusionDate&&['Aeração',fmt(data.conclusionDate),data.conclusionTime].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-        const edit=document.createElement('button');edit.type='button';edit.className='btn aes-fumigation-edit';
-        edit.textContent='✎';edit.setAttribute('aria-label','Editar fumigação');edit.onclick=()=>openTaskForm(r);stageCell.append(edit);
       }
       tr.append(cell('Date',dates),stageCell,cell('Description',taskDescription(r)),cell('Service provider',[r.owner,r.pickupCarrier&&'Transportadora de coleta: '+r.pickupCarrier].filter(Boolean).join(' · ')));
       const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status);
+      const actions=tr.insertCell();
+      actions.className='aes-task-actions';
+      const edit=document.createElement('button');
+      edit.type='button';
+      edit.className='btn';
+      edit.textContent='Edit';
+      edit.onclick=()=>openTaskForm(r);
+      actions.append(edit);
     }
   }
   function renderBoard(){
@@ -12464,14 +12472,20 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   function openTaskForm(task){
     const form=$('aesStageTaskForm'),stage=$('aesTaskStage');
     const description=$('aesTaskDescription'),search=$('aesTaskOwner');
+    refreshTaskServiceDescriptions();
+    form.hidden=true;
     form.reset();
     suggestedLocation='';
     form.dataset.editId=task?.id||'';
+    form.querySelector('h4').textContent=task?'Editar tarefa da Programação':'Adicionar tarefa à Programação';
+    stage.disabled=Boolean(task);
+    $('aesTaskNewStage').readOnly=Boolean(task);
     if(task){
       selected=task.date||selected;
       stage.value=[...stage.options].some(option=>option.value===task.stage)?task.stage:'__new__';
       $('aesTaskNewStage').value=stage.value==='__new__'?task.stage:'';
     }
+    stage.dispatchEvent(new Event('change',{bubbles:true}));
     $('aesTaskDate').value=selected;
     syncTaskStage(task);
     const isLoading=stage.value===loadingStage;
@@ -12480,7 +12494,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       else{
         const location=locationStages.get(stage.value);
         if(location){
-          suggestedLocation=locationForOrder(stage.value,task)||location.description;
+          suggestedLocation=task.description&&task.description!==location.description
+            ? task.description : locationForOrder(stage.value)||location.description;
           description.value=suggestedLocation;
         }else description.value=task.description||'';
         search.value=task.owner||'';
@@ -12495,6 +12510,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     $('aesStagePrev').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()-1,1);render()};
     $('aesStageNext').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()+1,1);render()};
     $('aesTaskStage').onchange=()=>{
+      if($('aesTaskStage').disabled||$('aesStageTaskForm').hidden)return;
       syncTaskStage();
       const stage=$('aesTaskStage').value;
       if(stage==='__new__')$('aesTaskNewStage').focus();
@@ -12508,12 +12524,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       }
     };
     $('aesAlterOperationalTasks').onclick=()=>{
-      refreshTaskServiceDescriptions();const current=order();if(!current){window.notify?.('Selecione uma Order liberada.');return}
+      const current=order();if(!current){window.notify?.('Selecione uma Order liberada.');return}
       const existing=combinedTasks(tasks(),programs()).filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
       const selectedTask=existing.find(t=>t.stage===fumigationStage&&(t.date===selected||t.fumigation.conclusionDate===selected));
       openTaskForm(selectedTask||existing[0]);
     };
-    $('aesAddStageTask').onclick=()=>{refreshTaskServiceDescriptions();if(!order()){window.notify?.('Selecione uma Order liberada antes de adicionar a tarefa.');return}
+    $('aesAddStageTask').onclick=()=>{if(!order()){window.notify?.('Selecione uma Order liberada antes de adicionar a tarefa.');return}
       openTaskForm()};
     $('aesTaskCancel').onclick=()=>{$('aesStageTaskForm').hidden=true};
     for(const [stage,location] of locationStages)$(location.field).addEventListener('input',()=>{
@@ -12544,9 +12560,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         return;
       }
       if(!description)return;
-      if(stage==='Full Container Transfer Date' && typeof window.aesSaveFullContainerTransferDate==='function')window.aesSaveFullContainerTransferDate(current,date);
       const next=tasks(),editId=$('aesStageTaskForm').dataset.editId;
       const index=editId?next.findIndex(task=>task.id===editId&&task.order===current):-1;
+      if(editId&&index<0){window.notify?.('Esta tarefa não foi encontrada. Reabra a Programação e selecione a tarefa.');return}
+      if(stage==='Full Container Transfer Date' && typeof window.aesSaveFullContainerTransferDate==='function')window.aesSaveFullContainerTransferDate(current,date);
       const existing=next[index];
       const owner=isLoading?(existing?.stage===loadingStage?existing.owner||'':''):searchValue;
       const record={id:existing?.id||crypto.randomUUID(),order:current,date,stage,description,owner,completed:existing?.completed||false};
@@ -12565,7 +12582,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       $('aesStageTaskForm').dataset.editId='';
       localStorage.setItem(KEY,JSON.stringify(next));selected=date;cursor=new Date(date+'T12:00:00');
       $('aesStageTaskForm').reset();$('aesTaskNewStage').hidden=true;$('aesStageTaskForm').hidden=true;
-      applyStage(date,stage,location&&description===location.description?'':description);render();window.aesRenderScheduleSummary?.();window.notify?.('Tarefa adicionada. Calendário e Scheduling atualizados.');
+      applyStage(date,stage,location&&description===location.description?'':description);render();window.aesRenderScheduleSummary?.();window.notify?.(existing?'Tarefa atualizada.':'Tarefa adicionada. Calendário e Scheduling atualizados.');
     };
     for(const id of ['origin','destination'])$(id).addEventListener('input',toggleAdd);
     $('scheduleAddUser').onclick=()=>{
