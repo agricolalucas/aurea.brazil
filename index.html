@@ -4872,6 +4872,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <button class="btn" onclick="closeTruckModal()">Fechar</button>
     </div>
     <div class="grid2">
+      <div class="wide"><label for="truckProduct">Produto</label><input id="truckProduct" readonly placeholder="Produto não informado no contrato" data-no-translate></div>
       <div><label>Data Descarga</label><input id="truckUnloadDate" type="date"></div>
       <div><label>Hora</label><input id="truckUnloadTime" type="time"></div>
 
@@ -5932,6 +5933,10 @@ function openTruckModal(contractNumber, editIndex=null){
   window.currentTruckEditIndex=(editIndex===null||editIndex===undefined)?null:Number(editIndex);
   const title=document.getElementById('truckContractTitle');
   if(title) title.textContent=window.currentTruckContract;
+  const contract=(window.aesPdfContracts||[]).find(item=>item.order_number===window.currentTruckContract);
+  const product=document.getElementById('truckProduct');
+  product.value=String(contract?.product??'').trim();
+  product.title=product.value;
   ['truckUnloadDate','truckUnloadTime','truckLoadingPlace','truckBagWeight','truckWeight','truckBagTotal','truckDriver','truckPlate','truckUnloadingPlace','truckCarrier','truckGrossWeight','truckBagTare','truckDriverCpf','truckDriverPhone'].forEach(id=>{
     const el=document.getElementById(id); if(el){el.value='';delete el.dataset.companyId;}
   });
@@ -6150,6 +6155,7 @@ async function resolveTruckAddresses(parties){
 
 async function generateLoadingOrderPDF(){
   const contract=window.currentTruckContract||'';
+  const product=getVal('truckProduct');
   const r=currentTruckRecord();
   if(!contract){notify('Contrato não identificado.');return;}
   if(!r.loadingPlace || !r.bagWeight || !r.weight){notify('Informe Local de Embarque, Sacaria e Peso Total antes de gerar a ordem.');return;}
@@ -6179,7 +6185,7 @@ async function generateLoadingOrderPDF(){
   const kg=value=>value?value+' KG':'';
   const copy=number=>`<section class="copy">
     <header>${logo?'<img src="'+safe(logo)+'" alt="Logo do exportador">':''}<div><h1>AUREA EXPORT SYSTEM</h1><div>ORDEM DE CARREGAMENTO</div></div><span>${number}ª via</span></header>
-    <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}</div>
+    <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}${cell('Produto',product)}</div>
     <div class="grid parties">${parties.map(party).join('')}</div>
     <div class="grid driver">${cell('Motorista',r.driver)}${cell('Placa',r.plate)}</div>
     <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Total Carregado',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
@@ -6198,7 +6204,7 @@ async function generateLoadingOrderPDF(){
     header span{margin-left:auto;white-space:nowrap;font-weight:700}
     h1{font-size:13pt;margin:0 0 1mm}
     .grid{display:grid;border-top:1px solid #dfe5ec;border-left:1px solid #dfe5ec}
-    .meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)}
     .parties{grid-template-columns:repeat(3,minmax(0,1fr))}
     .driver{grid-template-columns:repeat(2,minmax(0,1fr))}
     .weights{grid-template-columns:repeat(4,minmax(0,1fr))}
