@@ -16709,21 +16709,26 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #aesLoadingTrucks .aes-loading-filters label { margin:0; white-space:nowrap; }
 #aesLoadingTrucks .truck-control-summary{margin-top:3px;font-size:10px;line-height:1.1}
 #aesLoadingTrucks .tablewrap .truck-control-table{
-  width:620px;min-width:620px;table-layout:fixed;border-collapse:collapse;font-size:10px
+  width:880px;min-width:880px;max-width:880px;table-layout:fixed;border-collapse:collapse;font-size:10px
 }
 #aesLoadingTrucks .truck-control-table :is(th,td){
   padding:2px 3px;line-height:1.1;max-width:none;font-size:10px;border:1px solid #dce5ef
 }
 #aesLoadingTrucks .truck-control-table th{background:#edf3fa;color:#244463;text-transform:none;letter-spacing:0}
 #aesLoadingTrucks .truck-control-table td span{
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:normal
 }
 #aesLoadingTrucks .truck-control-table :is(th,td):is(:nth-child(1),:nth-child(6),:nth-child(7)){
   text-align:right;font-variant-numeric:tabular-nums
 }
-#aesLoadingTrucks .truck-control-table th:nth-child(2){width:67px}
-#aesLoadingTrucks .truck-control-table th:nth-child(3){width:77px}
-#aesLoadingTrucks .truck-control-table th:last-child{width:75px}
+#aesLoadingTrucks .truck-control-table th{white-space:normal}
+#aesLoadingTrucks .truck-control-table th:nth-child(1){width:60px}
+#aesLoadingTrucks .truck-control-table th:nth-child(2){width:96px}
+#aesLoadingTrucks .truck-control-table th:nth-child(3){width:132px}
+#aesLoadingTrucks .truck-control-table th:nth-child(4){width:120px}
+#aesLoadingTrucks .truck-control-table th:is(:nth-child(5),:nth-child(6),:nth-child(7)){width:48px}
+#aesLoadingTrucks .truck-control-table th:is(:nth-child(8),:nth-child(9),:nth-child(10)){width:80px}
+#aesLoadingTrucks .truck-control-table th:last-child{width:88px}
 #aesLoadingTrucks .truck-control-table td:last-child{white-space:nowrap}
 #aesLoadingTrucks .truck-control-table td .btn{font-size:9px;min-height:18px;padding:1px 3px;margin-right:2px}
 #aesLoadingTrucks .aes-loading-filters :is(select,input) { width:auto; min-height:28px; padding:3px 7px; }
