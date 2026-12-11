@@ -8725,6 +8725,23 @@ async function loadBrokerRegisteredContainers(order){
  return (data||[]).map(row=>({...row.payload,number:row.number}));
 }
 
+async function loadBrokerExportQuantityKg(order){
+ const client=window.aesSharedClient;
+ if(!client)throw Error('Nota de exportação indisponível para consulta.');
+ let totalGrams=0;
+ const pageSize=500;
+ for(let offset=0;;offset+=pageSize){
+  const {data,error}=await client.from('aes_export_invoice_allocations')
+   .select('quantity_kg,aes_export_invoices!inner()')
+   .eq('aes_export_invoices.order_number',order)
+   .order('invoice_id').order('truck_id').order('quantity_kg')
+   .range(offset,offset+pageSize-1);
+  if(error)throw Error('Não foi possível consultar a quantidade da nota de exportação.');
+  for(const allocation of data)totalGrams+=Math.round(Number(allocation.quantity_kg)*1000);
+  if(data.length<pageSize)return totalGrams>0?totalGrams/1000:null;
+ }
+}
+
 function brokerDocumentBooking(order,details,cloudBooking){
  let localBooking;
  try{localBooking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')?.[order];}catch{}
@@ -8796,7 +8813,9 @@ async function generateModernPackingDraft(){
   const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Packing List.');return;}
   w.document.body.textContent='Carregando Packing List…';
   try{
-  const [registered,shipment]=await Promise.all([loadBrokerRegisteredContainers(d.order),loadPackingShipment(d)]);
+  const [registered,shipment,netKg]=await Promise.all([
+    loadBrokerRegisteredContainers(d.order),loadPackingShipment(d),loadBrokerExportQuantityKg(d.order)
+  ]);
   if(w.closed)return;
   const exp=lookupUserDetails(shipment.details.cExporter||d.exporter?.company,shipment.exporterId);
   const shipmentBox=(label,value)=>`<div class="box"><div class="lbl">${label}</div>${esc(value||'—')}</div>`;
@@ -8819,10 +8838,9 @@ async function generateModernPackingDraft(){
   const formatTotal=amount=>Number(amount).toLocaleString('en-US',{maximumFractionDigits:3});
   const value=entry=>esc(entry==null||entry===''?'—':entry);
   const totalBags=cargo.length?total('bags'):d.totalBags||null;
-  const netKg=cargo.length?total('net'):d.totalKg||null;
   const grossKg=total('gross'),volume=total('cbm');
   const rows=cargo.length?cargo.map((c,i)=>`<tr><td>${i+1}</td><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${value(d.product)}</td><td>${value(c.bags)}</td><td>${value(d.packing||'BAGS')}</td><td>${value(c.net)}</td><td>${value(c.gross)}</td><td>${value(c.cbm)}</td></tr>`).join('')
-    :`<tr><td>1</td><td>—</td><td>—</td><td>${value(d.containerType)}</td><td>${value(d.product)}</td><td>${value(totalBags)}</td><td>${value(d.packing)}</td><td>${value(netKg)}</td><td>—</td><td>—</td></tr>`;
+    :`<tr><td>1</td><td>—</td><td>—</td><td>${value(d.containerType)}</td><td>${value(d.product)}</td><td>${value(totalBags)}</td><td>${value(d.packing)}</td><td>${netKg==null?'—':formatTotal(netKg)}</td><td>—</td><td>—</td></tr>`;
   w.document.open();
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Packing List ${esc(d.order)}</title><style>
   @page{size:A4;margin:10mm}
@@ -8868,7 +8886,7 @@ async function generateModernPackingDraft(){
   </div>
   <div class="section">Packing Details</div>
   <table><colgroup><col style="width:3%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:18%"><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:9%"><col style="width:7%"></colgroup><thead><tr><th>#</th><th>Container No.</th><th>Seal No.</th><th>Size / Type</th><th>Description of Goods</th><th>No. Packages</th><th>Package Type</th><th>Net Wt. KG</th><th>Gross Wt. KG</th><th>CBM</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Total Net Weight</div><b>${netKg==null?(!cargo.length&&d.quantityTon?esc(d.quantityTon)+' MT':'—'):formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Volume</div><b>${volume==null?'—':formatTotal(volume)+' CBM'}</b></div></div>
+  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Quantity / Total Net Weight</div><b>${netKg==null?'—':formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Volume</div><b>${volume==null?'—':formatTotal(volume)+' CBM'}</b></div></div>
   ${d.invoiceRemark?'<div class="section">Remark</div><div class="remarks" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(d.invoiceRemark)+'</div>':''}
   <div class="signature"><div class="line"><b>Prepared / Authorized by Exporter</b><br>${esc(exp.company||'')}</div><div class="line"><b>Date / Signature</b></div></div>
   <div class="footer">PACKING LIST · ${esc(d.order)}</div>
@@ -8924,7 +8942,9 @@ async function generateModernCommercialInvoiceDraft(){
  if(!w){notify('Permita pop-ups para visualizar a Commercial Invoice.');return;}
  w.document.body.textContent='Carregando Commercial Invoice…';
  try{
- const {contract,trucks,booking:cloudBooking,registeredContainers}=await commercialInvoiceData(d.order,d.trucks);
+ const [{contract,trucks,booking:cloudBooking,registeredContainers},netKg]=await Promise.all([
+  commercialInvoiceData(d.order,d.trucks),loadBrokerExportQuantityKg(d.order)
+ ]);
  if(w.closed)return;
  if(!contract||isCancelledExportContract(contract))throw Error('Contrato ativo não encontrado para a ordem.');
  const details=contract.details||{};
@@ -8951,10 +8971,9 @@ async function generateModernCommercialInvoiceDraft(){
  const shipmentDate=road?schedule.date:etd;
  const forecast=shipmentDate?'':aesShippingMonth(details.shippingForecastStart||details.shippingForecastEnd);
  const roadValues=key=>[...new Set(trucks.map(truck=>String(truck[key]??'').trim()).filter(Boolean))].join(' / ');
- const netKg=trucks.reduce((sum,truck)=>sum+shippedTruckKg(truck),0);
  const grossWeights=trucks.map(truck=>Number(String(truck.grossWeight??'').replace(',','.')));
  const grossKg=grossWeights.length&&grossWeights.every(kg=>Number.isFinite(kg)&&kg>0)?grossWeights.reduce((sum,kg)=>sum+kg,0):null;
- const qty=netKg>0?netKg/1000:null;
+ const qty=netKg==null?null:netKg/1000;
  const savedPrice=Number(contract.unit_price);
  const unit=contract.unit_price!=null&&Number.isFinite(savedPrice)&&savedPrice>0?savedPrice:null;
  const total=qty!=null&&unit!=null?qty*unit:null;
@@ -9033,7 +9052,7 @@ async function generateModernCommercialInvoiceDraft(){
  <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
  <div class="section">Shipment Weights & Payment</div>
  <div class="grid2 invoice-payment">
- <div class="terms">${containerList}<div class="invoice-weights"><div><div class="lbl">Total Net Weight</div><b>${weight(netKg>0?netKg:null)}</b></div><div><div class="lbl">Total Gross Weight</div><b>${weight(grossKg)}</b></div></div></div>
+ <div class="terms">${containerList}<div class="invoice-weights"><div><div class="lbl">Total Net Weight</div><b>${weight(netKg)}</b></div><div><div class="lbl">Total Gross Weight</div><b>${weight(grossKg)}</b></div></div></div>
  <div><div class="terms"><div class="lbl">Payment Terms / Order</div>${paymentAdvance}${multiline(details.contractPaymentDescription)}</div><div class="terms"><div class="lbl">Bank Details</div>${bank}</div></div>
  </div>
  ${renderBrokerInvoiceRemark(d.invoiceRemark)}
