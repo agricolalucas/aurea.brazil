@@ -100,7 +100,9 @@
     for (const row of table.tBodies[0].rows) {
       if (row.cells.length < 16) continue;
       for (const index of [2, 3, 9]) compactDescription(row.cells[index], index === 9);
-      const [startCell, endCell, actionCell] = Array.from(row.cells).slice(13, 16);
+      const startCell = row.cells[13];
+      const endCell = row.cells[14];
+      const actionCell = row.cells[row.cells.length - 1];
       const orderCell = row.cells[0];
       const order = orderCell.textContent.trim();
       const cancellation = compactActions(actionCell, order);
