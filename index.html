@@ -6185,10 +6185,10 @@ async function generateLoadingOrderPDF(){
   const kg=value=>value?value+' KG':'';
   const copy=number=>`<section class="copy">
     <header>${logo?'<img src="'+safe(logo)+'" alt="Logo do exportador">':''}<div><h1>AUREA EXPORT SYSTEM</h1><div>ORDEM DE CARREGAMENTO</div></div><span>${number}ª via</span></header>
-    <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}${cell('Produto',product)}</div>
+    <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}</div>
     <div class="grid parties">${parties.map(party).join('')}</div>
     <div class="grid driver">${cell('Motorista',r.driver)}${cell('Placa',r.plate)}</div>
-    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Líquido',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
+    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Produto',product)}${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Líquido',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
     <div class="sign"><div>Responsável pela Ordem</div></div>
   </section>`;
   w.document.open();
@@ -6204,11 +6204,11 @@ async function generateLoadingOrderPDF(){
     header span{margin-left:auto;white-space:nowrap;font-weight:700}
     h1{font-size:13pt;margin:0 0 1mm}
     .grid{display:grid;border-top:1px solid #dfe5ec;border-left:1px solid #dfe5ec}
-    .meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)}
+    .meta{grid-template-columns:repeat(2,minmax(0,1fr))}
     .parties{grid-template-columns:repeat(3,minmax(0,1fr))}
     .driver{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .weights{grid-template-columns:repeat(4,minmax(0,1fr))}
-    .weights.with-tare{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .weights{grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr))}
+    .weights.with-tare{grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr))}
     .grid+.grid{border-top:0}
     .cell{padding:1.7mm 2mm;border-right:1px solid #dfe5ec;border-bottom:1px solid #dfe5ec;overflow-wrap:anywhere}
     .label{display:block;color:#526276;font-size:7pt;font-weight:700;text-transform:uppercase;margin-bottom:.7mm}
