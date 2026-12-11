@@ -6039,14 +6039,16 @@ function renderTruckControl(summary,contract,trucks){
     const row=body.insertRow();
     const date=[formatDateBR(truck.date),truck.time].filter(value=>value&&value!=='—').join(' ');
     const invoice=truck.remessa?.xml?.number||truck.remessa?.invoiceNumber||truck.remessa?.number;
-    const values=[number(truck.weight),date,truck.driver,truck.plate,invoice,number(truck.bagTotal),
-      number(truck.bagWeight),truck.loadingPlace,truck.unloadingPlace,truck.carrier];
-    for(const value of values){
+    function appendValue(value,shorten=false){
       const text=document.createElement('span');
-      text.textContent=value||'—';
-      if(value)text.title=text.textContent;
+      const full=String(value??'').trim();
+      text.textContent=shorten ? full.split(/\s+/).slice(0,2).join(' ')||'—' : value||'—';
+      if(full)text.title=full;
       row.insertCell().append(text);
     }
+    const values=[number(truck.weight),date,truck.driver,truck.plate,invoice,number(truck.bagTotal),number(truck.bagWeight)];
+    for(const value of values)appendValue(value);
+    for(const name of [truck.loadingPlace,truck.unloadingPlace,truck.carrier])appendValue(name,true);
     const actions=row.insertCell();
     for(const [label,handler] of [['Editar',openTruckModal],['Excluir',deleteTruck]]){
       const action=document.createElement('button');
