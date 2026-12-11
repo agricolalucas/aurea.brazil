@@ -4879,8 +4879,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label for="truckLoadingPlace">Local de Embarque</label><input id="truckLoadingPlace" placeholder="Buscar local no Cadastro" autocomplete="off"></div>
       <div><label>Sacaria / Peso por Saco (KG)</label><input id="truckBagWeight" type="number" min="0" step="0.01" placeholder="Ex.: 25 ou 50" oninput="calculateTruckBags()"></div>
 
-      <div><label>Peso Total Carregado (KG)</label><input id="truckWeight" type="number" min="0" step="0.01" placeholder="Peso total da carga no caminhão" oninput="calculateTruckBags()"></div>
-      <div><label>Total de Sacos</label><input id="truckBagTotal" readonly placeholder="Calculado automaticamente"><div class="sub">Peso Total ÷ Peso da Sacaria</div></div>
+      <div><label>Peso Líquido (KG)</label><input id="truckWeight" type="number" min="0" step="0.01" placeholder="Peso líquido da carga no caminhão" oninput="calculateTruckBags()"></div>
+      <div><label>Total de Sacos</label><input id="truckBagTotal" readonly placeholder="Calculado automaticamente"><div class="sub">Peso Líquido ÷ Peso da Sacaria</div></div>
 
       <div id="truckDriverSearch" class="aes-user-combobox" data-no-translate>
         <label for="truckDriver">Motorista</label>
@@ -6071,7 +6071,7 @@ function refreshTruckControl(contract,refreshViews=true){
   const summary=document.getElementById('truckSummary-'+contract);
   if(summary)renderTruckControl(summary,contract,list);
 
-  // Shipped total = soma exata do Peso Total Carregado (KG) de todos os caminhões.
+  // Shipped total = soma exata do Peso Líquido (KG) de todos os caminhões.
   const shipped=list.reduce((sum,truck)=>sum+shippedTruckKg(truck),0);
   const totalEl=document.getElementById('loadingTotal-'+contract);
   const total=totalEl ? (parseFloat(totalEl.dataset.totalKg)||0) : 0;
@@ -6158,7 +6158,7 @@ async function generateLoadingOrderPDF(){
   const product=getVal('truckProduct');
   const r=currentTruckRecord();
   if(!contract){notify('Contrato não identificado.');return;}
-  if(!r.loadingPlace || !r.bagWeight || !r.weight){notify('Informe Local de Embarque, Sacaria e Peso Total antes de gerar a ordem.');return;}
+  if(!r.loadingPlace || !r.bagWeight || !r.weight){notify('Informe Local de Embarque, Sacaria e Peso Líquido antes de gerar a ordem.');return;}
   if(r.grossWeight&&!(Number(r.grossWeight)>0)){notify('Informe um peso bruto positivo.');return;}
   if(r.bagTare!==''&&(!Number.isFinite(Number(r.bagTare))||Number(r.bagTare)<0)){notify('Informe uma tara da sacaria igual ou maior que zero.');return;}
   const w=window.open('','_blank','width=900,height=900');
@@ -6188,7 +6188,7 @@ async function generateLoadingOrderPDF(){
     <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}${cell('Produto',product)}</div>
     <div class="grid parties">${parties.map(party).join('')}</div>
     <div class="grid driver">${cell('Motorista',r.driver)}${cell('Placa',r.plate)}</div>
-    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Total Carregado',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
+    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Líquido',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
     <div class="sign"><div>Responsável pela Ordem</div></div>
   </section>`;
   w.document.open();
@@ -10117,7 +10117,7 @@ function mount(cfg){
  const alert=document.createElement('div');alert.id=cfg.id+'LoadAlert';alert.style.marginTop='7px';input.insertAdjacentElement('afterend',alert);
  const btn=document.createElement('button');btn.type='button';btn.className='btn';btn.id=cfg.id+'CalendarButton';btn.style.cssText='margin-top:7px;width:100%';btn.textContent='📅 Visualizar Calendário';alert.insertAdjacentElement('afterend',btn);
  const panel=document.createElement('div');panel.id=cfg.id+'CalendarPanel';panel.style.cssText='display:none;grid-column:1/-1;margin:8px 0 14px;border:1px solid var(--line);border-radius:11px;padding:12px;background:#f8fafc';
- let help=cfg.type==='trucks'?'Cada data mostra Order, caminhões, Peso Total Carregado (KG), placa e a soma final do peso dos caminhões descarregados nessa data.':cfg.type==='containers'?'Cada data mostra as Orders, quantidade de containers por Order e total de containers do dia.':'Cada data mostra as Orders e o Booking correspondente.';
+ let help=cfg.type==='trucks'?'Cada data mostra Order, caminhões, Peso Líquido (KG), placa e a soma final do peso dos caminhões descarregados nessa data.':cfg.type==='containers'?'Cada data mostra as Orders, quantidade de containers por Order e total de containers do dia.':'Cada data mostra as Orders e o Booking correspondente.';
  panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px"><button class="btn prev" type="button">←</button><b id="'+cfg.id+'CalendarTitle">'+esc(cfg.title)+'</b><button class="btn next" type="button">→</button></div><div id="'+cfg.id+'CalendarGrid"></div><div class="sub" style="margin-top:8px">'+help+'</div>';
  const row=input.closest('div[style*="display:grid"]');if(row)row.insertAdjacentElement('afterend',panel);else btn.insertAdjacentElement('afterend',panel);
  btn.addEventListener('click',()=>toggle(cfg));panel.querySelector('.prev').addEventListener('click',()=>month(cfg,-1));panel.querySelector('.next').addEventListener('click',()=>month(cfg,1));input.addEventListener('change',()=>{alertFor(cfg);render(cfg)});alertFor(cfg);
