@@ -824,6 +824,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label for="contractExporterFilter">Exportador</label><input id="contractExporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
       <div><label for="contractImporterFilter">Importador</label><input id="contractImporterFilter" list="aesCompanyNames" placeholder="Buscar USER" oninput="filterContracts()"></div>
       <div><label for="contractProductFilter">Produto</label><select id="contractProductFilter"><option value="">Todos</option><option>Sesame Seeds</option><option>Kidney Beans</option><option>Green Mung Beans</option><option>Popcorn</option></select></div>
+      <div><label for="contractLoadingPlaceFilter">Local de carregamento</label><input id="contractLoadingPlaceFilter" type="search" oninput="filterContracts()"></div>
+      <div><label for="contractUnloadingPlaceFilter">Local de descarga</label><input id="contractUnloadingPlaceFilter" type="search" oninput="filterContracts()"></div>
       <div><label for="contractCancelledFilter">Cancelados</label><select id="contractCancelledFilter" onchange="filterContracts()"><option value="no">Não</option><option value="yes">Sim — somente cancelados</option><option value="all">Todos</option></select></div>
       <div class="toolbar"><button class="btn primary" onclick="filterContracts()">Filtrar</button><button class="btn" onclick="clearContractFilters()">Limpar</button></div>
     </div>
@@ -5579,7 +5581,12 @@ function aesShippingForecastSortKey(value){
   const dateBR=/^(?:(\d{2})\/)?(0[1-9]|1[0-2])\/(\d{4})$/.exec(text);
   return dateBR?dateBR[3]+'-'+dateBR[2]+'-'+(dateBR[1]||'01'):'';
  }
+function contractPlaceSearchKey(value){
+  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+}
 function filterContracts(){
+  const loading=contractPlaceSearchKey(document.getElementById('contractLoadingPlaceFilter').value);
+  const unloading=contractPlaceSearchKey(document.getElementById('contractUnloadingPlaceFilter').value);
   const orderQuery=exportOrderKey(document.getElementById('contractOrderFilter').value);
   const from=document.getElementById('contractDateFrom').value;
   const to=document.getElementById('contractDateTo').value;
@@ -5600,7 +5607,9 @@ function filterContracts(){
     const isCancelled=tr.dataset.cancelled==='yes';
     const cancellationVisible=cancelled==='all'||(cancelled==='yes'&&isCancelled)||(cancelled==='no'&&!isCancelled);
     const orderMatches=!orderQuery||exportOrderKey(tr.cells[0]?.textContent).includes(orderQuery);
-    const visible=cancellationVisible&&orderMatches&&(!from||d>=from)&&(!to||d<=to)&&(!exp||(tr.dataset.exporter||'').toLowerCase().includes(exp.toLowerCase()))&&(!imp||(tr.dataset.importer||'').toLowerCase().includes(imp.toLowerCase()))&&(!prod||tr.dataset.product===prod);
+    const loadingMatches=!loading||contractPlaceSearchKey(tr.dataset.loadingPlace).includes(loading);
+    const unloadingMatches=!unloading||contractPlaceSearchKey(tr.dataset.unloadingPlace).includes(unloading);
+    const visible=cancellationVisible&&orderMatches&&loadingMatches&&unloadingMatches&&(!from||d>=from)&&(!to||d<=to)&&(!exp||(tr.dataset.exporter||'').toLowerCase().includes(exp.toLowerCase()))&&(!imp||(tr.dataset.importer||'').toLowerCase().includes(imp.toLowerCase()))&&(!prod||tr.dataset.product===prod);
     tr.style.display=visible?'':'none';
     if(visible) count++;
   }
@@ -5615,6 +5624,8 @@ function clearContractFilters(){
   document.getElementById('contractExporterFilter').value='';
   document.getElementById('contractImporterFilter').value='';
   document.getElementById('contractProductFilter').value='';
+  document.getElementById('contractLoadingPlaceFilter').value='';
+  document.getElementById('contractUnloadingPlaceFilter').value='';
   document.getElementById('contractCancelledFilter').value='no';
   filterContracts();
 }
@@ -11438,6 +11449,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       row.dataset.exporter=names.get(Number(c.exporter_id))||'';
       row.dataset.importer=names.get(Number(c.importer_id))||'';
       row.dataset.product=c.product||'';
+      const road=resolveContractTransportation(d)==='Road';
+      row.dataset.loadingPlace=(road&&d.contractRoadLoading)||c.port_of_loading||d.contractPortOrigin||'';
+      row.dataset.unloadingPlace=(road&&d.contractRoadUnloading)||c.port_of_discharge||d.contractPortDestiny||'';
       row.dataset.totalContainers=String(Number(d.contractQtyContainer)||0);
       row.dataset.totalTonnes=String(Number(c.quantity_mt)||0);
       const {currency,cents:advance,required:requiresAdvance,amount:advanceAmount}=contractAdvanceInfo(c);
