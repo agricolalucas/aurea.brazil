@@ -2036,7 +2036,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="pagehead">
     <div><h1>In Processing Loading</h1><div class="sub">Controle de carregamento, peso embarcado e saldo por contrato.</div></div>
   </div>
-  <div class="tabs"><button class="tab active" type="button" id="aesTruckTab" onclick="aesLoadingTab('trucks')">Caminhões</button><button class="tab" type="button" id="aesRemessaTab" onclick="aesLoadingTab('remessas')">Notas de remessa com fim específico</button><button class="tab" type="button" id="aesExportTab" onclick="aesLoadingTab('export')">Nota de exportação</button></div>
+  <div class="tabs"><button class="tab active" type="button" id="aesTruckTab" onclick="aesLoadingTab('trucks')">Caminhões</button><button class="tab" type="button" id="aesRemessaTab" onclick="aesLoadingTab('remessas')">Nota de remessa</button><button class="tab" type="button" id="aesExportTab" onclick="aesLoadingTab('export')">Nota de exportação</button></div>
   <div id="aesLoadingTrucks">
   <div class="card">
     <div class="aes-loading-filters">
@@ -2090,7 +2090,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   </div>
   </div>
   <div id="aesLoadingRemessas" class="card" hidden>
-    <div class="pagehead"><div><h2>Nota de remessa com fim específico</h2><div class="sub">Caminhões lançados, dados da remessa e XML da NF-e por Order.</div></div><button type="button" class="btn" onclick="aesLoadRemessas()">↻ Atualizar</button></div>
+    <div class="pagehead"><div><h2>Nota de remessa</h2><div class="sub">Caminhões lançados, dados da remessa e XML da NF-e por Order.</div></div><button type="button" class="btn" onclick="aesLoadRemessas()">↻ Atualizar</button></div>
     <div class="toolbar" style="gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0">
       <input id="aesRemessaSearch" aria-label="Buscar Order, booking, placa ou produto" placeholder="Buscar Order, booking, placa ou produto" oninput="aesRenderRemessas()" style="flex:1;min-width:250px;max-width:400px">
       <select id="aesRemessaFilter" aria-label="Filtrar status da nota" onchange="aesRenderRemessas()" style="min-width:180px"><option value="all">Todos os status</option><option value="pending">Sem draft</option><option value="draft">Draft</option><option value="xml">XML anexado</option></select>
@@ -4765,7 +4765,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 <div id="aesRemessaModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="aesRemessaTitle">
   <div class="modalbox aes-remessa-dialog">
     <header class="aes-remessa-header">
-      <div><h2 id="aesRemessaTitle">Nota de remessa com fim específico</h2><p id="aesRemessaTruckInfo" class="aes-remessa-context"></p></div>
+      <div><h2 id="aesRemessaTitle">Nota de remessa</h2><p id="aesRemessaTruckInfo" class="aes-remessa-context"></p></div>
       <button class="btn" type="button" onclick="aesCloseRemessa()" aria-label="Fechar nota de remessa">Fechar</button>
     </header>
     <div class="aes-remessa-scroll">
@@ -4830,7 +4830,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div class="aes-remessa-grid aes-cols-2">
           <div class="aes-remessa-field"><label for="aesRemessaXML">Selecionar XML da NF-e</label><input id="aesRemessaXML" type="file" accept=".xml,application/xml,text/xml"><small>Escolha o arquivo emitido. O número da NF-e será lido do XML.</small></div>
           <div class="aes-remessa-field"><label for="aesRemessaXMLNumber">Número da NF-e de remessa</label><input id="aesRemessaXMLNumber" readonly placeholder="Lido do XML"></div><div class="aes-remessa-field"><label for="aesRemessaXMLKey">Chave de acesso (44 dígitos)</label><input id="aesRemessaXMLKey" readonly placeholder="Lida do XML"></div><div class="aes-remessa-field"><label for="aesRemessaXMLWeight">Peso líquido do XML (kg)</label><input id="aesRemessaXMLWeight" readonly placeholder="Lido do XML, quando informado em kg"></div>
-          <div class="aes-remessa-xml-actions"><button class="btn primary" type="button" id="aesRemessaUpload" onclick="aesUploadRemessaXML()">📎 Anexar e salvar XML</button><button class="btn" type="button" id="aesRemessaDownload" onclick="aesDownloadRemessaXML()" hidden>📄 Baixar XML anexado</button></div>
+          <div class="aes-remessa-xml-actions"><button class="btn primary" type="button" id="aesRemessaUpload" onclick="aesUploadRemessaXML()">Anexar e salvar XML</button><button class="btn" type="button" id="aesRemessaEditXML" onclick="document.getElementById('aesRemessaXML').click()" hidden>Editar XML</button><button class="btn" type="button" id="aesRemessaDownload" onclick="aesDownloadRemessaXML()" hidden>📄 Baixar XML anexado</button></div>
         </div>
       </section>
     </div>
@@ -4843,7 +4843,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
 <dialog id="aesRemessaPreview" class="aes-export-dialog" aria-labelledby="aesRemessaPreviewTitle" data-no-translate>
   <div class="toolbar">
-    <strong id="aesRemessaPreviewTitle">Remessa de exportação</strong>
+    <strong id="aesRemessaPreviewTitle">Nota de remessa</strong>
     <a id="aesRemessaPreviewDownload" class="btn primary" download hidden>Baixar PDF</a>
     <form method="dialog"><button class="btn" autofocus>Fechar</button></form>
   </div>
@@ -5927,6 +5927,7 @@ function openTruckModal(contractNumber, editIndex=null){
   window.aesCloseTruckDriverSearch?.();
   window.currentTruckContract=contractNumber||'';
   window.currentTruckEditIndex=(editIndex===null||editIndex===undefined)?null:Number(editIndex);
+  window.currentTruckOriginal=(window.truckRecordsByContract[contractNumber]||[])[window.currentTruckEditIndex]||null;
   const title=document.getElementById('truckContractTitle');
   if(title) title.textContent=window.currentTruckContract;
   const contract=(window.aesPdfContracts||[]).find(item=>item.order_number===window.currentTruckContract);
@@ -5938,7 +5939,7 @@ function openTruckModal(contractNumber, editIndex=null){
   });
 
   if(window.currentTruckEditIndex!==null){
-    const r=(window.truckRecordsByContract[contractNumber]||[])[window.currentTruckEditIndex];
+    const r=window.currentTruckOriginal;
     if(r){
       document.getElementById('truckUnloadDate').value=r.date||'';
       document.getElementById('truckUnloadTime').value=r.time||'';
@@ -5971,6 +5972,7 @@ function closeTruckModal(){
   window.aesCloseTruckDriverSearch?.();
   document.getElementById('truckModal').classList.remove('open');
   window.currentTruckEditIndex=null;
+  window.currentTruckOriginal=null;
 }
 
 function calculateTruckBags(){
@@ -5987,8 +5989,8 @@ function calculateTruckBags(){
 function currentTruckRecord(){
   calculateTruckBags();
   return {
-    id:window.currentTruckEditIndex!==null ? (window.truckRecordsByContract[window.currentTruckContract]||[])[window.currentTruckEditIndex]?.id || crypto.randomUUID() : crypto.randomUUID(),
-    remessa:window.currentTruckEditIndex!==null ? (window.truckRecordsByContract[window.currentTruckContract]||[])[window.currentTruckEditIndex]?.remessa || null : null,
+    id:window.currentTruckOriginal?.id||crypto.randomUUID(),
+    remessa:null,
     date:getVal('truckUnloadDate'),
     time:getVal('truckUnloadTime'),
     loadingPlace:getVal('truckLoadingPlace'),
@@ -6097,23 +6099,30 @@ async function saveTruck(){
   if(!(Number(record.bagWeight)>0) || !(Number(record.weight)>0)){notify('Informe pesos positivos da sacaria e do caminhão.');return;}
   if(record.grossWeight&&!(Number(record.grossWeight)>0)){notify('Informe um peso bruto positivo.');return;}
   if(record.bagTare!==''&&(!Number.isFinite(Number(record.bagTare))||Number(record.bagTare)<0)){notify('Informe uma tara da sacaria igual ou maior que zero.');return;}
+  const original=window.currentTruckOriginal;
+  if(window.currentTruckEditIndex!==null&&!original){notify('Caminhão não encontrado. Atualize a página.');return;}
+  if(original?.remessa&&!confirm('Salvar as alterações e excluir a nota de remessa vinculada ao caminhão?'))return;
   const button=document.getElementById('truckSaveBtn');button.disabled=true;
   try{
-    await window.aesPersistTruck(contract,record);
-    if(!window.truckRecordsByContract[contract])window.truckRecordsByContract[contract]=[];
-    if(window.currentTruckEditIndex!==null)window.truckRecordsByContract[contract][window.currentTruckEditIndex]=record;
-    else window.truckRecordsByContract[contract].push(record);
-    refreshTruckControl(contract);closeTruckModal();notify('Caminhão salvo e disponível para notas de remessa.');
+    await window.aesPersistTruck(contract,record,original);
+    const list=window.truckRecordsByContract[contract]??=[];
+    const index=list.findIndex(truck=>truck.id===record.id);
+    if(index<0)list.push(record);
+    else list[index]=record;
+    refreshTruckControl(contract);closeTruckModal();
+    notify(original?.remessa?'Caminhão salvo. A nota de remessa vinculada foi excluída.':'Caminhão salvo e disponível para nota de remessa.');
   }catch(e){notify('Caminhão não salvo: '+e.message)}finally{button.disabled=false}
 }
 
 async function deleteTruck(contract,index){
   const list=window.truckRecordsByContract[contract]||[];
-  if(!list[index])return;
+  const truck=list[index];
+  if(!truck)return;
   if(!confirm('Excluir este caminhão e sua nota de remessa registrada?'))return;
   try{
-    await window.aesDeleteTruck(list[index].id);
-    list.splice(index,1);refreshTruckControl(contract);notify('Caminhão excluído e totais recalculados.');
+    await window.aesDeleteTruck(contract,truck);
+    window.truckRecordsByContract[contract]=(window.truckRecordsByContract[contract]||[]).filter(item=>item.id!==truck.id);
+    refreshTruckControl(contract);notify('Caminhão excluído e totais recalculados.');
   }catch(e){notify('Caminhão não excluído: '+e.message)}
 }
 
@@ -13430,11 +13439,12 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   if(body)body.innerHTML='<tr><td colspan="9">Carregando caminhões…</td></tr>';
   try{
    if(!client())throw Error('Conexão Supabase indisponível.');
-   const {data,error}=await client().from('aes_loading_trucks').select('id,order_number,payload').order('updated_at',{ascending:true});
+   const {data,error}=await client().from('aes_loading_trucks').select('id,order_number,payload,updated_at').order('updated_at',{ascending:true});
    if(error)throw error;
    if(seq!==revision)return;
-   const grouped={};for(const row of data||[]){(grouped[row.order_number]??=[]).push({...row.payload,id:row.id})}
+   const grouped={};for(const row of data||[]){(grouped[row.order_number]??=[]).push({...row.payload,id:row.id,updatedAt:row.updated_at})}
    const bookingResponse=await client().from('aes_booking_requests').select('order_number,booking_number,payload');
+   if(seq!==revision)return;
    if(!bookingResponse.error)for(const b of bookingResponse.data||[])bookingByOrder.set(b.order_number,b.booking_number||b.payload?.brBookingNo||'');
    const changedOrders=new Set([...Object.keys(window.truckRecordsByContract),...Object.keys(grouped)]);
    window.truckRecordsByContract=grouped;
@@ -13512,7 +13522,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
      xmlButton.onclick=()=>window.aesDownloadTruckXML(order,truck.id);
      xmlActions.append(xmlButton);
     }
-    const xmlLabel=document.createElement('label');xmlLabel.className='aes-xml-list-upload';xmlLabel.textContent='Anexar XML';const xmlInput=document.createElement('input');xmlInput.type='file';xmlInput.accept='.xml,application/xml,text/xml';xmlInput.setAttribute('aria-label','Selecionar XML da NF-e para '+(truck.plate||order));xmlInput.onchange=async()=>{if(!xmlInput.files?.length)return;xmlInput.disabled=true;try{await window.aesUploadRemessaXML(order,truck.id,xmlInput.files[0])}finally{xmlInput.disabled=false;xmlInput.value=''}};xmlLabel.append(xmlInput);xmlActions.append(xmlLabel);
+    const xmlLabel=document.createElement('label');xmlLabel.className='aes-xml-list-upload';const xmlAction=r.xml?'Editar XML':'Anexar XML';xmlLabel.textContent=xmlAction;const xmlInput=document.createElement('input');xmlInput.type='file';xmlInput.accept='.xml,application/xml,text/xml';xmlInput.setAttribute('aria-label',xmlAction+' da NF-e para '+(truck.plate||order));xmlInput.onchange=async()=>{if(!xmlInput.files?.length)return;xmlInput.disabled=true;try{await window.aesUploadRemessaXML(order,truck.id,xmlInput.files[0])}finally{xmlInput.disabled=false;xmlInput.value=''}};xmlLabel.append(xmlInput);xmlActions.append(xmlLabel);
     if(xmlDetails.firstChild)xmlActions.append(xmlDetails);
     td.append(xmlActions);
     td=cell(row);td.className='aes-remessa-row-actions';const b=document.createElement('button');b.type='button';b.className='btn primary';b.textContent=state==='pending'?'Criar draft':'Abrir / Editar';b.onclick=()=>open(order,truck.id);td.append(b);
@@ -13537,7 +13547,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  function open(order,id){
   if(isCancelledExportOrder(order))return;
   const truck=(window.truckRecordsByContract[order]||[]).find(t=>t.id===id);if(!truck)return msg('Caminhão não encontrado.');
-  current={order,id};const m=unit(order),r=truck.remessa||{};
+  current={order,id,updatedAt:truck.updatedAt};const m=unit(order),r=truck.remessa||{};
   $('aesRemessaTruckInfo').textContent=order+' · '+(truck.plate||'Sem placa')+' · '+(truck.driver||'Sem motorista');
   const locations=remessaLocations(truck,remessaSchedules().find(item=>item?.order===order));
   for(const [field,value] of Object.entries({Order:order,Booking:bookingByOrder.get(order)||r.booking||'',Date:r.date||new Date().toISOString().slice(0,10),Sender:r.sender||m.sender,Receiver:r.receiver||m.receiver,Pickup:locations.pickup,Delivery:locations.delivery,Product:m.product,Weight:truck.weight||'',Price:m.price?fmt(m.price,m.currency)+'/MT':'Preço não cadastrado',Total:m.price?fmt(Number(truck.weight)/1000*m.price,m.currency):'Preço não cadastrado',Notes:r.notes||''}))$('aesRemessa'+field).value=value;
@@ -13551,7 +13561,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   $('aesRemessaPtax').value=r.ptax||'';
   $('aesRemessaXML').value='';
   $('aesRemessaXMLNumber').value=r.xml?.number||'';$('aesRemessaXMLKey').value=r.xml?.key||'';$('aesRemessaXMLWeight').value=r.xml?.weightKg||'';
-  $('aesRemessaDownload').hidden=!r.xml?.path;
+  syncRemessaXmlActions(r.xml);
   cfopResults.hidden = true;
   setCFOP(r.cfop || '');
   loadCFOP().catch(e=>msg('CFOP: '+e.message));
@@ -13579,14 +13589,34 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
     }
   }
  }
- async function persist(order,truck){
+ function truckRevision(query,order,truck){
+  const row=query.eq('id',truck.id).eq('order_number',order);
+  return truck.updatedAt==null?row.is('updated_at',null):row.eq('updated_at',truck.updatedAt);
+ }
+ async function persist(order,truck,original){
   if(!client())throw Error('Supabase indisponível.');
   const {data:{user},error:authError}=await client().auth.getUser();if(authError||!user)throw Error('Faça login para salvar.');
-  const {data,error}=await client().from('aes_loading_trucks').upsert({id:truck.id,order_number:order,payload:truck,created_by:user.id,updated_at:new Date().toISOString()},{onConflict:'id'}).select('id');
-  if(error)throw error;if(!data?.length)throw Error('Sem permissão para salvar.');
+  const {updatedAt,...payload}=truck;
+  const previousTime=Date.parse(original?.updatedAt)||0;
+  const values={payload,updated_at:new Date(Math.max(Date.now(),previousTime+1)).toISOString()};
+  const table=client().from('aes_loading_trucks');
+  const change=original?truckRevision(table.update(values),order,original)
+   :table.insert({...values,id:truck.id,order_number:order,created_by:user.id});
+  const {data,error}=await change.select('payload,updated_at').maybeSingle();
+  if(error)throw error;
+  if(!data)throw Error('O caminhão foi alterado, excluído ou está sem permissão de edição. Atualize a lista.');
+  Object.assign(truck,data.payload,{updatedAt:data.updated_at});
+  revision++;
  }
  window.aesPersistTruck=persist;
- window.aesDeleteTruck=async id=>{if(!id)throw Error('Caminhão sem identificador. Atualize a página.');const {data,error}=await client().from('aes_loading_trucks').delete().eq('id',id).select('id');if(error)throw error;if(!data?.length)throw Error('Sem permissão para excluir.')};
+ window.aesDeleteTruck=async(order,truck)=>{
+  if(!truck?.id)throw Error('Caminhão sem identificador. Atualize a página.');
+  const {data,error}=await truckRevision(client().from('aes_loading_trucks').delete(),order,truck).select('id');
+  if(error?.code==='23503')throw Error('A nota de remessa está vinculada à exportação.');
+  if(error)throw error;
+  if(!data?.length)throw Error('O caminhão foi alterado, excluído ou está sem permissão de exclusão. Atualize a lista.');
+  revision++;
+ };
  const decimal=v=>{const s=String(v||'').trim().replace(/\s/g,'');return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
  const normalizeUser=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  function findRemessaUser(name){return userLocations.find(u=>normalizeUser(u.name)===normalizeUser(name))||null}
@@ -13622,7 +13652,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  };
  function formData(){const t=selectedTruck();if(!t)return null;const r=t.remessa||{};return {...r,number:r.xml?.number||'',series:r.xml?.series||'',booking:$('aesRemessaBooking').value.trim(),contract:current.contractNumber||unit(current.order).contract||r.contract||'',date:$('aesRemessaDate').value,sender:$('aesRemessaSender').value.trim(),receiver:$('aesRemessaReceiver').value.trim(),senderUserId:findRemessaUser($('aesRemessaSender').value)?.id||null,receiverUserId:findRemessaUser($('aesRemessaReceiver').value)?.id||null,pickup:$('aesRemessaPickup').value.trim(),delivery:$('aesRemessaDelivery').value.trim(),pickupUserId:findRemessaUser($('aesRemessaPickup').value)?.id||null,deliveryUserId:findRemessaUser($('aesRemessaDelivery').value)?.id||null,notes:$('aesRemessaNotes').value.trim(),ptaxDate:$('aesRemessaPtaxDate').value,ptax:decimal($('aesRemessaPtax').value),cfop:$('aesRemessaCFOP').value}};
  function validate(r){if(!r?.date||!r.sender||!r.receiver||!r.pickup||!r.delivery)return 'Preencha data, remetente, destinatário e locais de retirada e entrega.';if(!r.senderUserId||!r.receiverUserId||!r.pickupUserId||!r.deliveryUserId)return 'Selecione remetente, destinatário, retirada e entrega no USER.';if(!unit(current.order).price)return 'Cadastre o preço unitário no contrato.';if(unit(current.order).currency!=='BRL'&&(!r.ptaxDate||!Number.isFinite(r.ptax)||r.ptax<=0))return 'Preencha data e valor positivo da PTAX.';if(!r.cfop||!cfopCodes.some(c=>c.code===r.cfop))return 'Selecione um CFOP cadastrado.';return ''}
- window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const updated={...truck,remessa:r};await persist(current.order,updated);Object.assign(truck,updated);render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
+ window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const updated={...truck,remessa:r};const note=current;await persist(note.order,updated,note);Object.assign(truck,updated);if(current===note)note.updatedAt=updated.updatedAt;render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
  let remessaPdfRequest;
  function loadRemessaPdfLibrary(){
   if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
@@ -13652,7 +13682,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   }
   return exportInvoiceFontsRequest;
  }
- const remessaPdfTitle='Remessa de exportação';
+ const remessaPdfTitle='Nota de remessa';
  function createRemessaPdf(Pdf,order,r,t,m,exportTrucks,prepared,fonts){
   const doc=new Pdf({format:'a4',compress:true,putOnlyUsedFonts:true});
   const exporting=Boolean(exportTrucks||prepared);
@@ -13665,7 +13695,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    }
   }
   const title=exporting?'Minuta da nota de exportação':remessaPdfTitle;
-  const subtitle=exporting?'Operação de exportação':'Remessa com fim específico de exportação';
+  const subtitle=exporting?'Operação de exportação':'Minuta para emissão';
   const brand='AUREA';
   const colors={ink:'#172b40',navy:'#183750',muted:'#4b6074',border:'#9dabb8',band:'#e7edf3',paper:'#ffffff',total:'#f0f4f8'};
   const left=13, right=197, width=right-left, top=exporting?36:44.5, bottom=278;
@@ -14232,10 +14262,19 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    button.disabled = false;
   }
  };
+ function syncRemessaXmlActions(xml){
+  $('aesRemessaEditXML').hidden=!xml;
+  $('aesRemessaDownload').hidden=!xml?.path;
+  $('aesRemessaUpload').textContent=xml?'Salvar novo XML':'Anexar e salvar XML';
+ }
  window.aesUploadRemessaXML=async(order=current?.order,id=current?.id,chosenFile)=>{
   const truck=(window.truckRecordsByContract[order]||[]).find(t=>t.id===id),file=chosenFile||$('aesRemessaXML').files[0];if(!truck)return msg('Caminhão não encontrado.');
   if(!file||!file.name.toLowerCase().endsWith('.xml')||file.size>5*1024*1024)return msg('Selecione um arquivo XML de até 5 MB.');
-  const button=chosenFile?null:$('aesRemessaUpload');if(button)button.disabled=true;let uploadedPath='';try{
+  const note=current?.order===order&&current?.id===id?current:null;
+  const button=chosenFile?null:$('aesRemessaUpload');
+  if(button)button.disabled=true;
+  let uploadedPath='';
+  try{
     const doc=new DOMParser().parseFromString(await file.text(),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('XML inválido.');
     const nodes=(base,name)=>[...base.getElementsByTagName('*')].filter(el=>el.localName===name);
     const first=(base,name)=>nodes(base,name)[0]?.textContent?.trim()||'';
@@ -14254,8 +14293,15 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
     const {data:{user},error:authError}=await client().auth.getUser();if(authError||!user)throw Error('Faça login.');
     const path=user.id+'/'+truck.id+'/'+crypto.randomUUID()+'.xml';const {error:uploadError}=await client().storage.from('aes-nfe-xml').upload(path,file,{contentType:'application/xml',upsert:false});if(uploadError)throw uploadError;uploadedPath=path;
     const xml={number,series,key,weightKg,path,fileName:file.name,authorized,attachedAt:new Date().toISOString()};const updated={...truck,remessa:{...truck.remessa,number,series,invoiceNumber:number,accessKey:key,xmlWeightKg:weightKg,xml}};
-    await persist(order,updated);Object.assign(truck,updated);uploadedPath='';
-    if(current?.order===order&&current?.id===id){$('aesRemessaXMLNumber').value=number;$('aesRemessaXMLKey').value=key;$('aesRemessaXMLWeight').value=weightKg||'';$('aesRemessaDownload').hidden=false}
+    await persist(order,updated,(!chosenFile&&note)||truck);Object.assign(truck,updated);uploadedPath='';
+    if(note&&current===note){
+      note.updatedAt=updated.updatedAt;
+      $('aesRemessaXML').value='';
+      $('aesRemessaXMLNumber').value=number;
+      $('aesRemessaXMLKey').value=key;
+      $('aesRemessaXMLWeight').value=weightKg||'';
+      syncRemessaXmlActions(xml);
+    }
     window.refreshTruckControl?.(order,false);
     render();msg('XML salvo: NF-e '+number+' · chave '+key+(weightKg?' · '+weightKg.toLocaleString('pt-BR')+' kg':' · peso não informado em kg no XML')+'.');
   }catch(e){if(uploadedPath)await client().storage.from('aes-nfe-xml').remove([uploadedPath]);msg('XML não salvo: '+e.message)}finally{if(button)button.disabled=false}
