@@ -2132,7 +2132,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   </div>
 
   <div class="card"><div class="tablewrap"><table>
-    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Dispatch Place</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th>Note</th></tr></thead>
+    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Dispatch Place</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th>Note</th></tr></thead>
     <tbody><tr>
       <td>EX-1026</td><td>BK001</td><td>40'HC</td><td>10</td><td>14 days</td><td>Paranaguá</td>
       <td style="background:#dcfce7;border-left:3px solid #16a34a"><b>15/09</b><div class="sub">Done</div></td>
@@ -2141,7 +2141,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <td style="background:#fef3c7;border-left:3px solid #d97706"><b>18/09</b><div class="sub">Today</div></td>
       <td style="background:#fee2e2;border-left:3px solid #dc2626"><b>18/09</b><div class="sub">Next Step</div></td>
       <td>23/09</td><td>19/09</td><td>20/09</td><td>29/09</td><td>22/09</td><td>—</td>
-      <td>Pending</td><td>Pending</td><td>Pending</td><td>—</td><td>Operational</td>
+      <td>Pending</td><td>Pending</td><td>—</td><td>—</td><td>Pending</td><td>Operational</td>
     </tr></tbody>
   </table></div></div>
   <dialog id="aesReleaseDocumentDialog" aria-labelledby="aesReleaseDocumentTitle" data-no-translate>
@@ -11736,7 +11736,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(old){
         const {data:latest,error}=await client.from('contracts').select('details,save_revision').eq('id',old.id).single();
         if(error)throw error;
-        for(const key of ['bl_number','blNumber','lpco_key','lpco_number','lpco','due_number','due','nfe_number','nf_number','invoice_number','dossier_number','dossie_number','dossie','dossier']){
+        for(const key of ['bl_number','blNumber','lpco_key','lpco_number','lpco','due_number','due','due_access_key','due_key','nfe_number','nf_number','invoice_number','dossier_number','dossie_number','dossie','dossier']){
           if(Object.hasOwn(latest.details||{},key))record.details[key]=latest.details[key];
         }
         const update=client.from('contracts').update(record).eq('id',old.id);
@@ -12961,6 +12961,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
 
 <style>
   #releasing .aes-release-value{display:flex;align-items:center;justify-content:space-between;gap:4px}
+  #releasing .aes-release-access-key{min-width:0;overflow-wrap:anywhere}
   #releasing .aes-release-value .aes-release-pencil{
     flex:none;min-width:22px;min-height:20px;padding:1px 4px;color:#24589e
   }
@@ -13048,10 +13049,12 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
    }else empty(body,11,'Nenhum contrato cadastrado em Contracts.');
    applyLoadingFilters();
  }
+ const dueAccessKey={key:'due_access_key',label:'Chave de acesso da DU-E',previous:['due_key']};
  const releaseDocuments=[
    {key:'bl_number',label:'Número do BL',previous:[]},
    {key:'nfe_number',label:'Número da NF-e',previous:['nf_number','invoice_number']},
    {key:'due_number',label:'Número da DU-E',previous:['due']},
+   dueAccessKey,
    {key:'lpco_number',label:'Número do LPCO',previous:[]},
    {key:'lpco_key',label:'Chave do LPCO',previous:['lpco']}
  ];
@@ -13080,7 +13083,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
    releaseDocumentInput.select();
  }
  const unitizationReferences=[
-   {key:'due_access_key',label:'Chave de acesso da DU-E',previous:['due_key']},
+   dueAccessKey,
    {key:'ruc',label:'RUC',previous:[]}
  ];
  window.aesEditUnitizationReference=key=>{
@@ -13094,6 +13097,10 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
    const order=contract.order_number;
    wrap.className='aes-release-value';
    value.textContent=documentValue(contract,field,booked)||'Pending';
+   if(field===dueAccessKey){
+     value.className='aes-release-access-key';
+     value.title=value.textContent;
+   }
    const pencil=button('✎',()=>openReleaseDocumentEditor(contract,field));
    pencil.className='btn aes-release-pencil';
    pencil.title='Editar '+field.label+' da ordem '+order;
