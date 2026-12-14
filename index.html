@@ -1538,7 +1538,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const vessel=val('scheduleVessel')||data.vessel, voyage=val('scheduleVoyage')||data.voyage;
    $('aesPlanVesselButton').title=vessel?(vessel+(voyage?' / '+voyage:'')):'Selecione Navio / Viagem';
    const badge=$('aesPlanStatus');badge.textContent=order?'Em planejamento':'Aguardando seleção';badge.className='badge '+(order?'ok':'warn');
-   const definitions=[['▣','Container Pick-up',val('containerPickupDate')],['▤','Loading',val('containerStuffingDate')],['◈','Fumigation',val('fumigationDate')],['▤','MAPA / RFB',val('mapaPositionDate')],['▥','Full Container Transfer',details.full_container_transfer_date||data.full_container_transfer_date],['⚓','Embarque (ETD)',val('shipDate')],['◆','Chegada (ETA)',val('scheduleETA')]];
+   const definitions=[['▣','Container Pick-up',val('containerPickupDate')],['▤','Loading',val('containerStuffingDate')],['◈','Fumigation',val('fumigationDate')],['▤','MAPA / RFB',val('mapaPositionDate')],['▥','Full Container Transfer',validContainerDate(details.full_container_transfer_date)||validContainerDate(data.full_container_transfer_date)],['⚓','Embarque (ETD)',val('shipDate')],['◆','Chegada (ETA)',val('scheduleETA')]];
    const flow=$('aesPlanFlow');flow.replaceChildren();
    for(let i=0;i<definitions.length;i++){const [icon,label,when]=definitions[i],item=document.createElement('div');item.className='aes-plan-flow-item';const badgeIcon=document.createElement('span');badgeIcon.className='aes-plan-flow-icon';badgeIcon.textContent=icon;const copy=document.createElement('div'),heading=document.createElement('b'),sub=document.createElement('small');heading.textContent=(i+1)+'. '+label;sub.textContent=when?date(when):'Pendente';copy.append(heading,sub);item.append(badgeIcon,copy);flow.append(item)}
  }
@@ -4657,13 +4657,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <option value="Other">Other</option>
         </select>
       </div>
-      <div><label for="containerFreeTimeInput">Free Time Detention (dias)</label><input id="containerFreeTimeInput" type="number" min="0" value="14"></div>
+      <div><label for="containerFreeTimeInput">Free Time Detention (dias)</label><input id="containerFreeTimeInput" type="number" min="0" step="1" value="14" required></div>
     </div>
 
     <div class="grid3" style="margin-top:10px">
-      <div><label for="containerPickupDateInput">Data Retirada Container</label><input id="containerPickupDateInput" type="date"></div>
+      <div><label for="containerPickupDateInput">Data Retirada Container</label><input id="containerPickupDateInput" type="date" min="2000-01-01" max="9999-12-31" required></div>
       <div><label for="containerDetentionLimitInput">Data Limite Detention</label><input id="containerDetentionLimitInput" type="date" readonly></div>
-      <div><label for="containerTransferDateInput">Data prevista transferência</label><input id="containerTransferDateInput" type="date"><div class="sub">Carregada do Stage da Order.</div></div>
+      <div><label for="containerTransferDateInput">Data prevista transferência</label><div class="lookup"><input id="containerTransferDateInput" type="date" min="2000-01-01" max="9999-12-31" required><button type="button" id="containerTransferDateSave" class="btn">Salvar data</button></div><div id="containerTransferDateHint" class="sub" aria-live="polite"></div></div>
     </div>
 
     <div class="grid3" style="margin-top:10px">
@@ -6492,11 +6492,17 @@ window.detentionTariffMaster={
   'COSCO': {'40HC':{rate:115,currency:'USD'}}
 };
 
-function addDaysToDate(dateStr,days){
-  if(!dateStr) return '';
-  const date=new Date(dateStr+'T00:00:00Z');
-  date.setUTCDate(date.getUTCDate()+Number(days||0));
-  return Number.isFinite(date.getTime())?date.toISOString().slice(0,10):'';
+function validContainerDate(value){
+  if(typeof value!=='string'||!/^([2-9]\d{3})-\d{2}-\d{2}$/.test(value))return '';
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value?value:'';
+}
+function detentionLimitDate(pickupDate,freeTime){
+  const pickup=validContainerDate(pickupDate),days=Number(freeTime);
+  if(!pickup||freeTime==null||String(freeTime).trim()===''||!Number.isSafeInteger(days)||days<0)return '';
+  const limit=new Date(pickup+'T00:00:00Z');
+  limit.setUTCDate(limit.getUTCDate()+days);
+  return Number.isFinite(limit.getTime())?validContainerDate(limit.toISOString().split('T')[0]):'';
 }
 function daysBetween(start,end){
   if(!start || !end) return null;
@@ -6519,7 +6525,7 @@ function money(v,currency){
 function refreshDetentionLimit(){
   const pickup=getVal('containerPickupDateInput');
   const free=document.getElementById('containerFreeTimeInput');
-  const limit=free.validity.valid?addDaysToDate(pickup,free.value):'';
+  const limit=free.validity.valid?detentionLimitDate(pickup,free.value):'';
   document.getElementById('containerDetentionLimitInput').value=limit;
   return limit;
 }
@@ -6541,9 +6547,22 @@ function openContainerModal(order,booking,total){
   const ft=document.getElementById('containerFreeTimeInput'); if(ft) ft.value='14';
   const transfer=document.getElementById('containerTransferDateInput');
   if(transfer){
-    let stageDate='';try{const tasks=JSON.parse(localStorage.getItem('aes_schedule_tasks_v1')||'[]');stageDate=tasks.filter(t=>t.order===order&&t.stage==='Full Container Transfer Date').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]?.date||''}catch(e){}
-    transfer.value=window.aesTransferDateForOrder?.(order)||stageDate;
-    transfer.onchange=()=>window.aesSaveFullContainerTransferDate?.(order,transfer);
+    const loaded=window.aesTransferDateForOrder?.(order)||window.aesLocalTransferDate?.(order)||'';
+    transfer.value=loaded;
+    const hint=document.getElementById('containerTransferDateHint');
+    hint.textContent=loaded?'Data da Programação da ordem.':'Informe a data com o ano completo.';
+    const save=document.getElementById('containerTransferDateSave');
+    save.onclick=async()=>{
+      if(!transfer.reportValidity())return;
+      const date=transfer.value;
+      save.disabled=transfer.disabled=true;
+      try{
+        if(await window.aesSaveFullContainerTransferDate(order,date)){
+          window.aesSyncTransferStageDate?.(order,date);
+          if(window.currentContainerOrder===order)hint.textContent='Data salva na Programação da ordem.';
+        }
+      }finally{save.disabled=transfer.disabled=false;}
+    };
   }
 
   const row=document.querySelector('#orderContainersTable tr[data-order="'+order+'"]');
@@ -6570,18 +6589,20 @@ function getContainerTypeForOrder(order){
 }
 
 function calcContainerDetention(record){
-  if(!record.pickupDate){
+  const pickup=validContainerDate(record.pickupDate);
+  if(!pickup){
     return {used:null,remaining:null,days:0,amount:0,status:'No Pickup Date',className:'badge'};
   }
   const free=Number(record.freeTime||0);
-  const endDate=record.returnDate || todayISO();
-  const used=Math.max(daysBetween(record.pickupDate,endDate),0);
+  const returned=validContainerDate(record.returnDate);
+  const endDate=returned||todayISO();
+  const used=Math.max(daysBetween(pickup,endDate),0);
   const remaining=Math.max(free-used,0);
   const detentionDays=Math.max(used-free,0);
   const rate=Number(record.tariffRate||0);
   const amount=detentionDays*rate;
 
-  if(record.returnDate){
+  if(returned){
     if(detentionDays>0) return {used,remaining,days:detentionDays,amount,status:'Returned - Detention Due',className:'badge bad'};
     return {used,remaining,days:0,amount:0,status:'Returned Within Free Time',className:'badge good'};
   }
@@ -6630,7 +6651,7 @@ function renderContainerRecords(order){
       '<td>'+(r.freeTime||0)+' days</td>'+
       '<td><b>'+((det.used===null)?'—':det.used+' days')+'</b></td>'+
       '<td><b>'+((det.remaining===null)?'—':det.remaining+' days')+'</b></td>'+
-      '<td>'+formatDateBR(r.detentionLimit)+'</td>'+
+      '<td>'+formatDateBR(detentionLimitDate(r.pickupDate,r.freeTime)||validContainerDate(r.detentionLimit))+'</td>'+
       '<td>'+formatDateBR(r.returnDate)+'</td>'+
       '<td class="oc-terminal-delivery"></td>'+
       '<td>'+(det.days>0?det.days+' day(s)':'0')+'</td>'+
@@ -6764,7 +6785,7 @@ async function saveContainerRecord(){
   const tariffCurrency=getVal('containerTariffCurrency')||'USD';
 
   if(!number){ notify('Informe o número do container.'); return; }
-  if(!pickupDate){ notify('Informe a data de retirada do container.'); return; }
+  if(!validContainerDate(pickupDate)||!detentionLimit){notify('Informe uma data de retirada válida e o prazo livre de detention em dias.');return;}
   if(!window.orderContainerRecords[order]) window.orderContainerRecords[order]=[];
   if(window.orderContainerRecords[order].some(r=>r.number===number)){notify('Este contêiner já está cadastrado nesta Order.');return;}
   if(window.orderContainerRecords[order].length>=window.currentContainerTotal){
@@ -12184,6 +12205,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 (()=>{
   const $=id=>document.getElementById(id);
   const KEY='aes_schedule_tasks_v1';
+  const transferStage='Full Container Transfer Date';
   const loadingStage='Date Loading';
   const pickupStage='Date Pick-up Container';
   const stuffingStage='Date Unloading / Stuffing Container';
@@ -12237,6 +12259,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const programs=()=>{try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')}catch{return []}};
   const tasks=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}};
   const saveTasks=items=>{localStorage.setItem(KEY,JSON.stringify(items));render()};
+  const transferTask=(items,current)=>[...items].reverse().find(task=>task.order===current&&task.stage===transferStage);
+  window.aesLocalTransferDate=current=>validContainerDate(transferTask(tasks(),current)?.date);
+  window.aesSyncTransferStageDate=(current,date)=>{
+    const items=tasks(),task=transferTask(items,current);
+    if(task)task.date=date;
+    else items.push({id:crypto.randomUUID(),order:current,stage:transferStage,date,description:'Transferência do contêiner cheio',owner:'',completed:false});
+    saveTasks(items);
+  };
 
  const order=()=>typeof selectedScheduleOrder!=='undefined'?(selectedScheduleOrder?.dataset.order||''):'';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
@@ -12264,7 +12294,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   function combinedTasks(all,planned){
     const byOrder=new Map(planned.map(program=>[program.order,program]));
     const orders=new Set([...byOrder.keys(),...all.filter(task=>isFumigation(task.stage)).map(task=>task.order)]);
-    return all.filter(task=>!isFumigation(task.stage)).concat(
+    return all.filter(task=>!isFumigation(task.stage)&&(task.stage!==transferStage||validContainerDate(task.date))).concat(
       [...orders].map(current=>fumigationTask(current,all,byOrder.get(current))).filter(Boolean));
   }
   function events(date,all,planned){
@@ -12620,7 +12650,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       suggestedLocation=$(location.field).value.trim()||location.description;
       description.value=suggestedLocation;
     });
-    $('aesStageTaskForm').onsubmit=event=>{
+    $('aesStageTaskForm').onsubmit=async event=>{
       event.preventDefault();const current=order();if(!current)return;
       const stage=$('aesTaskStage').value==='__new__'?$('aesTaskNewStage').value.trim():$('aesTaskStage').value;
       const date=$('aesTaskDate').value,isLoading=stage===loadingStage;
@@ -12644,7 +12674,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const next=tasks(),editId=$('aesStageTaskForm').dataset.editId;
       const index=editId?next.findIndex(task=>task.id===editId&&task.order===current):-1;
       if(editId&&index<0){window.notify?.('Esta tarefa não foi encontrada. Reabra a Programação e selecione a tarefa.');return}
-      if(stage==='Full Container Transfer Date' && typeof window.aesSaveFullContainerTransferDate==='function')window.aesSaveFullContainerTransferDate(current,date);
+      if(stage===transferStage){
+        const submit=event.currentTarget.querySelector('[type="submit"]');
+        submit.disabled=true;
+        try{
+          if(!await window.aesSaveFullContainerTransferDate(current,date))return;
+        }finally{submit.disabled=false;}
+      }
       const existing=next[index];
       const owner=isLoading?(existing?.stage===loadingStage?existing.owner||'':''):searchValue;
       const record={id:existing?.id||crypto.randomUUID(),order:current,date,stage,description,owner,completed:existing?.completed||false};
@@ -12869,7 +12905,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
      const numbers=cell(tr,'—');numbers.id='ocNumbers-'+order;
      const risk=tr.insertCell(),riskBadge=document.createElement('span');riskBadge.id='ocDetention-'+order;riskBadge.className='badge';riskBadge.textContent='No data';risk.append(riskBadge);
      const remaining=cell(tr,'—');remaining.id='ocRemaining-'+order;
-     const transfer=cell(tr,fmtDate(d.full_container_transfer_date));transfer.id='ocTransferDate-'+order;
+     const transfer=cell(tr,fmtDate(validContainerDate(d.full_container_transfer_date)));transfer.id='ocTransferDate-'+order;
      const state=tr.insertCell(),stateBadge=document.createElement('span');stateBadge.id='ocStatus-'+order;stateBadge.className='badge warn';state.append(stateBadge);
      const add=button(!qty?'Informe Cntrs Amount':records.length?'Ver / Adicionar':'+ Adicionar Container',()=>window.openContainerModal(order,b.number||'',qty));
      add.disabled=!qty;tr.insertCell().append(add);
@@ -13051,21 +13087,29 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
    const action=$('after')?.querySelector('.card:last-child > .toolbar button');
    if(action){action.textContent='↻ Atualizar Orders com Booking';action.onclick=()=>refresh()}
  }
- window.aesTransferDateForOrder=order=>contracts.find(c=>c.order_number===order)?.details?.full_container_transfer_date||'';
- window.aesSaveFullContainerTransferDate=async(order,input)=>{
-   const element=typeof input==='string'?null:input,date=typeof input==='string'?input:input.value;
-   const contract=contracts.find(c=>c.order_number===order),old=contract?.details?.full_container_transfer_date||'';
-   const client=window.aesSharedClient;if(!contract||!client){if(element)element.value=old;window.notify?.('Contrato indisponível. Data não salva.');return false}
-   if(element)element.disabled=true;
+ window.aesTransferDateForOrder=order=>validContainerDate(contracts.find(c=>c.order_number===order)?.details?.full_container_transfer_date);
+ window.aesSaveFullContainerTransferDate=async(order,value)=>{
+   const date=validContainerDate(value);
+   if(!date){window.notify?.('Informe uma data de transferência válida, com o ano completo.');return false;}
+   const client=window.aesSharedClient;
+   if(!client){window.notify?.('Contrato indisponível. Data não salva.');return false;}
    try{
-     const {data:latest,error:readError}=await client.from('contracts').select('id,details').eq('id',contract.id).single();if(readError)throw readError;
+     const {data:latest,error:readError}=await client.from('contracts').select('id,details,save_revision').eq('order_number',order).single();
+     if(readError)throw readError;
      const details={...(latest.details||{}),full_container_transfer_date:date};
-     const {data:updated,error:writeError}=await client.from('contracts').update({details}).eq('id',contract.id).select('id');if(writeError)throw writeError;if(!updated?.length)throw Error('Contrato não atualizado.');
-     contract.details=details;
-     const listed=$('ocTransferDate-'+order);if(listed)listed.textContent=fmtDate(date);
-     window.notify?.('Data prevista salva na Order '+order+'.');return true;
-   }catch(error){if(element)element.value=old;window.notify?.('Data não salva: '+error.message);return false}
-   finally{if(element)element.disabled=false}
+     const update=client.from('contracts').update({details}).eq('id',latest.id);
+     const matched=latest.save_revision==null?update.is('save_revision',null):update.eq('save_revision',latest.save_revision);
+     const {data:updated,error:writeError}=await matched.select('id');
+     if(writeError)throw writeError;
+     if(!updated?.length)throw Error('A ordem foi alterada. Tente salvar a data novamente.');
+     const contract=contracts.find(c=>c.order_number===order);
+     if(contract)contract.details=details;
+     const listed=$('ocTransferDate-'+order);
+     if(listed)listed.textContent=fmtDate(date);
+     window.dispatchEvent(new Event('aes-shipping-program-updated'));
+     window.notify?.('Data prevista salva na Order '+order+'.');
+     return true;
+   }catch(error){window.notify?.('Data não salva: '+error.message);return false;}
  };
  window.aesRefreshContainerOverview=async()=>{
    const client=window.aesSharedClient;if(!client)return;
