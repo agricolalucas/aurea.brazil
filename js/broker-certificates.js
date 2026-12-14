@@ -287,7 +287,7 @@
     </style></head><body>${markup}<div class="print"><button type="button" onclick="window.print()">Salvar PDF</button></div></body></html>`;
   }
 
-  async function showCertificate(title, render, openEditor, paper = 'A4') {
+  async function showCertificate(kind, title, render, openEditor, paper = 'A4') {
     const order = brokerOrderData();
     if (!order.order) return notify('Selecione uma ordem para gerar o certificado.');
     const preview = window.open('', '_blank');
@@ -299,13 +299,13 @@
       preview.document.open();
       preview.document.write(certificateHtml(title + ' ' + order.order, render(data), paper));
       preview.document.close();
-      window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print', openEditor});
+      await window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print', order: order.order, kind, openEditor});
     } catch (error) {
       if (!preview.closed) preview.document.body.textContent = 'Não foi possível gerar o certificado. ' + error.message;
     }
   }
 
-  window.generateFiepOriginDraft = openEditor => showCertificate('Certificate of Origin', origin, openEditor);
-  window.generateMapaPhytoDraft = openEditor => showCertificate('Phytosanitary Certificate', phyto, openEditor);
-  window.generateFumigationCertificate = openEditor => showCertificate('Fumigation Certificate', fumigation, openEditor, 'letter');
+  window.generateFiepOriginDraft = openEditor => showCertificate('origin', 'Certificate of Origin', origin, openEditor);
+  window.generateMapaPhytoDraft = openEditor => showCertificate('phyto', 'Phytosanitary Certificate', phyto, openEditor);
+  window.generateFumigationCertificate = openEditor => showCertificate('fumigation', 'Fumigation Certificate', fumigation, openEditor, 'letter');
 })();

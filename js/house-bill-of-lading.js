@@ -52,6 +52,7 @@
     const loading = booked.brPOL || savedBL.blf_port_loading || order.origin;
     const discharge = booked.brPOD || savedBL.blf_port_discharge || order.destiny;
     const containers = weights.containers.map(container => ({
+        number: container.number || container.container,
         mark: [container.number || container.container, container.seal || container.carrierSeal, container.otherSeal].filter(Boolean).join(' / '),
         type: container.sizeType || container.containerType || order.containerType,
         bags: container.bagCount ?? container.items, net: container.netWeightKg ?? container.netWeight,
@@ -104,8 +105,8 @@
     };
   }
 
-  const field = (name, value, x, y, width, height, style = '', group = 'Conhecimento de embarque') =>
-    `<div class="field ${style}" data-field="${esc(name)}" data-broker-field="${esc(name)}" data-broker-group="${esc(group)}" style="left:${x}pt;top:${y}pt;width:${width}pt;height:${height}pt">${esc(value ?? '')}</div>`;
+  const field = (name, value, x, y, width, height, style = '', group = 'Conhecimento de embarque', row = '') =>
+    `<div class="field ${style}" data-field="${esc(name)}" data-broker-field="${esc(name)}" data-broker-group="${esc(group)}" data-broker-row="${esc(row)}" style="left:${x}pt;top:${y}pt;width:${width}pt;height:${height}pt">${esc(value ?? '')}</div>`;
   const page = (index, body = '') => `<section class="sheet">
     <img class="template" alt="Bill of Lading template, page ${index}" src="${esc(templateUrl(index))}">${body}
   </section>`;
@@ -150,7 +151,7 @@
     const table = d.containers.slice(0, 18).map((container, index) =>
       rowValues(container, d).map((value, column) => {
         const [left,width] = columns[column];
-        return field(continuationColumns[column], value, left, 74 + index * 7, width, 6.7, 'center bold single', 'Contêiner ' + (index + 1));
+        return field(continuationColumns[column], value, left, 74 + index * 7, width, 6.7, 'center bold single', 'Contêiner ' + (index + 1), container.number);
       }).join('')
     ).join('');
     return page(2, table + field('Total Number of Containers and/or Packages', d.packagesInWords, 42, 246, 220, 26, 'bold'));
@@ -158,7 +159,7 @@
 
   function appendix(d) {
     const extraRows = d.containers.slice(18).map(container =>
-      '<tr>' + rowValues(container, d).map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>'
+      `<tr data-broker-row="${esc(container.number)}">` + rowValues(container, d).map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>'
     ).join('');
     return `<section class="appendix" data-has-containers="${extraRows ? 'yes' : 'no'}" ${extraRows ? '' : 'hidden'}><h2>Bill of Lading · Continuation</h2>
       <p>${esc(d.bill || d.booking)}</p>${extraRows ?
@@ -243,7 +244,7 @@
       const button = doc.querySelector('.print-bar button');
       button.disabled = false;
       button.onclick = () => preview.print();
-      window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print-bar', openEditor, onApply: () => fitFields(doc)});
+      await window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print-bar', order: order.order, kind: 'bl', openEditor, onApply: () => fitFields(doc)});
     } catch (error) {
       if (!preview.closed) preview.document.body.textContent = 'Não foi possível abrir a minuta do BL. ' + error.message;
     }

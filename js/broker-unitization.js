@@ -51,6 +51,7 @@
         ['RUC', details.ruc ?? savedBL.blf_ruc]
       ],
       containers: containers.map(container => ({
+        sourceNumber: container.number,
         number: container.number,
         tare: amount(container.tareKg ?? container.tare, tareFormat),
         seal: container.seal || container.carrierSeal,
@@ -131,26 +132,41 @@
     return doc.output('blob');
   }
 
+  function editableUnitizationFields({exporter, references, containers}) {
+    const field = (label, value, update, group, identity = group) => ({
+      label, value: String(value ?? ''), update, group, key: JSON.stringify([identity, label])
+    });
+    return [
+      ...[['Empresa', 'company'], ['Endereço', 'address'], ['País', 'country'], ['E-mail', 'email'],
+        ['Telefone', 'phone'], ['CNPJ', 'tax']].map(([label, key]) =>
+          field(label, exporter[key], value => { exporter[key] = value; }, 'Exportador')),
+      ...references.map(reference =>
+        field(reference[0], reference[1], value => { reference[1] = value; }, 'Referências')),
+      ...containers.flatMap((container, index) =>
+        [['Número', 'number'], ['Tara', 'tare'], ['Lacre', 'seal'], ['NF-e', 'invoice'],
+          ['Peso', 'weight'], ['Sacas', 'bags']].map(([label, key]) =>
+            field(label, container[key], value => { container[key] = value; },
+              'Contêiner ' + (index + 1), container.sourceNumber)))
+    ];
+  }
+
   window.generateBrokerUnitization = () => {
+    const { loadDraft, saveDraft, editFields } = window.aesBrokerPdfEditor;
     const order = brokerOrderData();
     if (!order.order) return notify('Selecione uma ordem para emitir a minuta de unitização.');
-    const data = unitizationData(order);
+    const kind = 'unitization';
+    const data = Promise.all([unitizationData(order), loadDraft(order.order, kind)]).then(([record, version]) => {
+      for (const field of editableUnitizationFields(record)) {
+        if (Object.hasOwn(version?.fields || {}, field.key)) field.update(version.fields[field.key]);
+      }
+      return record;
+    });
     return window.aesPreviewPdf('Minuta de unitização', ['unitizacao', order.order],
       async Pdf => buildPdf(Pdf, await data, order.order), async refresh => {
-        const { exporter, references, containers } = await data;
-        const field = (label, value, update, group) => ({label, value: String(value ?? ''), update, group});
-        const fields = [
-          ...[['Empresa', 'company'], ['Endereço', 'address'], ['País', 'country'], ['E-mail', 'email'],
-            ['Telefone', 'phone'], ['CNPJ', 'tax']].map(([label, key]) =>
-              field(label, exporter[key], value => { exporter[key] = value; }, 'Exportador')),
-          ...references.map(reference =>
-            field(reference[0], reference[1], value => { reference[1] = value; }, 'Referências')),
-          ...containers.flatMap((container, index) =>
-            [['Número', 'number'], ['Tara', 'tare'], ['Lacre', 'seal'], ['NF-e', 'invoice'],
-              ['Peso', 'weight'], ['Sacas', 'bags']].map(([label, key]) =>
-                field(label, container[key], value => { container[key] = value; }, 'Contêiner ' + (index + 1))))
-        ];
-        window.aesBrokerPdfEditor.editFields(document, fields, refresh);
+        editFields(document, editableUnitizationFields(await data), {
+          persist: changes => saveDraft(order.order, kind, changes),
+          onApply: refresh
+        });
       });
   };
 })();

@@ -1,5 +1,39 @@
 (() => {
   const styleId = 'broker-pdf-editor-style';
+  const draftKey = 'broker_pdf_drafts';
+
+  async function loadDraft(order, kind) {
+    const client = window.aesSharedClient;
+    if (!client || !order) throw Error('Conexão com a ordem indisponível.');
+    const { data, error } = await client.from('contracts')
+      .select('drafts:details->broker_pdf_drafts').eq('order_number', order).single();
+    if (error) throw Error('Não foi possível carregar a última versão salva.');
+    return data.drafts?.[kind] || null;
+  }
+
+  async function saveDraft(order, kind, fields) {
+    const client = window.aesSharedClient;
+    if (!client || !order) throw Error('Conexão com a ordem indisponível.');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: contract, error: readError } = await client.from('contracts')
+        .select('id,status,details,save_revision').eq('order_number', order).single();
+      if (readError) throw Error('Não foi possível consultar a ordem para salvar a minuta.');
+      if (isCancelledExportContract(contract)) throw Error('Esta ordem foi cancelada.');
+      const drafts = contract.details?.[draftKey] || {};
+      const version = {
+        savedAt: new Date().toISOString(),
+        fields: {...drafts[kind]?.fields, ...fields}
+      };
+      const details = {...contract.details, [draftKey]: {...drafts, [kind]: version}};
+      const update = client.from('contracts').update({details}).eq('id', contract.id);
+      if (contract.save_revision == null) update.is('save_revision', null);
+      else update.eq('save_revision', contract.save_revision);
+      const { data, error } = await update.select('id');
+      if (error) throw Error('Não foi possível salvar a minuta. Confira sua permissão de edição.');
+      if (data?.length) return version;
+    }
+    throw Error('A ordem foi alterada ou o acesso foi bloqueado. Tente salvar novamente.');
+  }
 
   function style(doc) {
     if (doc.getElementById(styleId)) return;
@@ -25,13 +59,15 @@
       .broker-pdf-editor button, .broker-pdf-edit { cursor:pointer; padding:.46rem .7rem; border:1px solid #173b66; border-radius:.35rem; font:inherit }
       .broker-pdf-editor button[type=submit], .broker-pdf-edit { background:#173b66; color:white }
       .broker-pdf-editor button[type=button] { background:white; color:#173b66 }
+      .broker-pdf-editor .editor-status { flex:1 0 100%; margin:0 }
+      .broker-pdf-saved { display:block; margin:.4rem 0; color:#173b66; font:13px/1.4 Arial,sans-serif }
       [data-broker-edited] { white-space:pre-wrap; overflow-wrap:anywhere }
       @media print { .broker-pdf-editor, .broker-pdf-edit { display:none !important } }
     `;
     doc.head.append(css);
   }
 
-  function editFields(doc, fields, onApply, onSave) {
+  function editFields(doc, fields, {persist, onApply, onSave} = {}) {
     style(doc);
     const make = (tag, text) => {
       const node = doc.createElement(tag);
@@ -43,7 +79,7 @@
     dialog.setAttribute('aria-label', 'Editar campos do PDF');
     const form = make('form');
     const header = make('header');
-    header.append(make('h2', 'Editar campos do PDF'), make('p', 'As alterações são aplicadas à minuta em exibição.'));
+    header.append(make('h2', 'Editar campos do PDF'), make('p', 'Salve as alterações para usar esta versão ao reabrir o documento.'));
     const body = make('div');
     body.className = 'editor-body';
     const groups = new Map();
@@ -70,9 +106,13 @@
     const cancel = make('button', 'Cancelar');
     cancel.type = 'button';
     cancel.addEventListener('click', () => dialog.close());
-    const apply = make('button', 'Aplicar alterações');
+    const apply = make('button', 'Aplicar e salvar versão');
     apply.type = 'submit';
-    footer.append(cancel, apply);
+    const status = make('p');
+    status.className = 'editor-status';
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    footer.append(status, cancel, apply);
     const save = make('button', 'Aplicar e salvar PDF');
     if (onSave) {
       save.type = 'submit';
@@ -82,12 +122,38 @@
     dialog.append(form);
     doc.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {once:true});
-    form.addEventListener('submit', event => {
+    let writing = false;
+    dialog.addEventListener('cancel', event => {
+      if (writing) event.preventDefault();
+    });
+    form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (writing) return;
       const changed = fields.filter(field => field.input.value !== field.value);
-      changed.forEach(field => field.update(field.input.value));
+      let version;
+      if (changed.length) {
+        writing = true;
+        const patch = Object.fromEntries(changed.map(field => [field.key, field.input.value]));
+        const controls = [cancel, apply, save, ...fields.map(field => field.input)];
+        controls.forEach(control => { control.disabled = true; });
+        status.hidden = false;
+        status.textContent = 'Salvando última versão…';
+        try {
+          version = await persist(patch);
+        } catch (error) {
+          status.textContent = error.message;
+          return;
+        } finally {
+          writing = false;
+          controls.forEach(control => { control.disabled = false; });
+        }
+        for (const field of changed) {
+          field.value = patch[field.key];
+          field.update(field.value);
+        }
+      }
       dialog.close();
-      if (changed.length) onApply?.();
+      if (version) onApply?.(version);
       if (event.submitter === save) onSave();
     });
     dialog.showModal();
@@ -97,59 +163,91 @@
     return node.innerText.trim();
   }
 
-  function attach(preview, {toolbar, onApply, openEditor = false} = {}) {
+  async function attach(preview, {toolbar, order, kind, onApply, openEditor = false}) {
     const doc = preview.document;
     const printBar = doc.querySelector(toolbar);
     if (!printBar) return;
     style(doc);
+    const print = printBar.querySelector('button');
+    if (print) print.disabled = true;
     const edit = doc.createElement('button');
     edit.type = 'button';
     edit.className = 'broker-pdf-edit';
     edit.textContent = 'Editar campos';
+    edit.disabled = true;
+    const saved = doc.createElement('span');
+    saved.className = 'broker-pdf-saved';
+    saved.setAttribute('role', 'status');
     printBar.prepend(edit);
-    edit.addEventListener('click', () => {
-      const fields = [];
-      const links = new Map();
-      const add = (node, label, group) => {
-        const key = node.dataset.brokerLink;
-        if (key && links.has(key)) {
-          links.get(key).push(node);
-          return;
-        }
-        const nodes = [node];
-        const field = {
-          label, group, value: readValue(node),
-          update(value) {
-            for (const target of nodes) {
-              target.textContent = value;
-              target.dataset.brokerEdited = '';
-              const optional = target.closest('[data-broker-optional]');
-              if (optional) optional.hidden = !value.trim();
-            }
-          }
-        };
-        if (key) links.set(key, nodes);
-        fields.push(field);
-      };
-      for (const node of doc.querySelectorAll('[data-broker-field], table[data-broker-table]')) {
-        if (!node.matches('table')) {
-          add(node, node.dataset.brokerField, node.dataset.brokerGroup);
-          continue;
-        }
-        const headers = node.tHead?.rows[0]?.cells;
-        const first = Number(node.dataset.brokerFirstColumn || 0);
-        const group = node.dataset.brokerTable;
-        const rows = [...node.tBodies].flatMap(body => [...body.rows]);
-        rows.forEach((row, index) => [...row.cells].forEach((cell, column) => {
-          if (cell.tagName !== 'TD' || column < first || cell.querySelector('[data-broker-field]')) return;
-          const label = headers?.[column]?.textContent.trim() || row.cells[column - 1]?.textContent.trim();
-          if (label) add(cell, rows.length > 1 ? `${index + 1} · ${label}` : label, group);
-        }));
+    printBar.append(saved);
+    const showVersion = version => {
+      saved.textContent = version?.savedAt
+        ? 'Última versão salva em ' + new Date(version.savedAt).toLocaleString('pt-BR', {timeZone:'America/Cuiaba'})
+        : '';
+    };
+    const fields = [];
+    const links = new Map();
+    const add = (node, label, group, identity) => {
+      const key = node.dataset.brokerLink;
+      if (key && links.has(key)) {
+        links.get(key).push(node);
+        return;
       }
-      editFields(doc, fields, onApply, () => preview.print());
-    });
+      const nodes = [node];
+      const field = {
+        label, group, key: key || JSON.stringify(identity), value: readValue(node),
+        update(value) {
+          for (const target of nodes) {
+            target.textContent = value;
+            target.dataset.brokerEdited = '';
+            const optional = target.closest('[data-broker-optional]');
+            if (optional) optional.hidden = !value.trim();
+          }
+        }
+      };
+      if (key) links.set(key, nodes);
+      fields.push(field);
+    };
+    for (const node of doc.querySelectorAll('[data-broker-field], table[data-broker-table]')) {
+      if (!node.matches('table')) {
+        const {brokerField, brokerGroup, brokerRow} = node.dataset;
+        add(node, brokerField, brokerGroup, [brokerRow || brokerGroup || '', brokerField]);
+        continue;
+      }
+      const headers = node.tHead?.rows[0]?.cells;
+      const first = Number(node.dataset.brokerFirstColumn || 0);
+      const group = node.dataset.brokerTable;
+      const rows = [...node.tBodies].flatMap(body => [...body.rows]);
+      rows.forEach((row, index) => [...row.cells].forEach((cell, column) => {
+        if (cell.tagName !== 'TD' || column < first || cell.querySelector('[data-broker-field]')) return;
+        const label = headers?.[column]?.textContent.trim() || row.cells[column - 1]?.textContent.trim();
+        if (label) add(cell, rows.length > 1 ? `${index + 1} · ${label}` : label, group,
+          [group, row.dataset.brokerRow || index, column]);
+      }));
+    }
+    const paint = version => {
+      for (const field of fields) {
+        if (!Object.hasOwn(version?.fields || {}, field.key)) continue;
+        const value = version.fields[field.key];
+        if (typeof value !== 'string') continue;
+        if (value !== field.value) field.update(value);
+        field.value = value;
+      }
+      showVersion(version);
+    };
+    const version = await loadDraft(order, kind);
+    if (preview.closed) return;
+    paint(version);
+    if (version) onApply?.();
+    edit.disabled = false;
+    if (print) print.disabled = false;
+    edit.addEventListener('click', () => editFields(doc, fields, {
+      persist: patch => saveDraft(order, kind, patch),
+      onApply: latest => { paint(latest); onApply?.(); },
+      onSave: () => preview.print()
+    }));
     if (openEditor) edit.click();
   }
 
-  window.aesBrokerPdfEditor = {attach, editFields};
+  window.aesBrokerPdfEditor = {attach, editFields, loadDraft, saveDraft};
 })();

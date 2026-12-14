@@ -6,6 +6,7 @@
   const rows = document.getElementById('brokerVgmContainers');
   const fields = document.getElementById('brokerVgmFields');
   const generate = document.getElementById('brokerVgmGenerate');
+  const cancel = document.getElementById('brokerVgmCancel');
   const submitter = form.elements.namedItem('submitter');
   const documentType = form.elements.namedItem('documentType');
   const documentNumber = form.elements.namedItem('documentNumber');
@@ -18,6 +19,7 @@
   let shipment;
   let containerRows = [];
   let request = 0;
+  let saving = false;
 
   function savedWeight(value) {
     let text = String(value ?? '').trim();
@@ -159,12 +161,14 @@
     status.textContent = 'Carregando booking e contêineres…';
     dialog.showModal();
     try {
-      const [data, { containers }] = await Promise.all([
-        loadPackingShipment(order), aesLoadBrokerDocumentCargo(order)
+      const [data, { containers }, savedVersion] = await Promise.all([
+        loadPackingShipment(order), aesLoadBrokerDocumentCargo(order),
+        window.aesBrokerPdfEditor.loadDraft(order.order, 'vgm')
       ]);
       if (!dialog.open || request !== version) return;
       if (!containers.length) throw Error('Cadastre os contêineres da ordem para emitir a declaração VGM.');
-      const booking = String(data.booking ?? '').trim();
+      const saved = savedVersion?.fields || {};
+      const booking = String(saved.booking ?? data.booking ?? '').trim();
       if (!booking || /^(—|-|pending|aguardando booking)$/i.test(booking)) {
         throw Error('Cadastre o número do booking desta ordem.');
       }
@@ -174,8 +178,18 @@
         origin: data.booked.brPOL || order.origin,
         destination: data.booked.brPOD || order.destiny
       };
-      routeFields.forEach(key => { form.elements.namedItem(key).value = shipment[key] || ''; });
-      containerRows = containers.map(containerRow);
+      routeFields.forEach(key => { form.elements.namedItem(key).value = saved[key] ?? shipment[key] ?? ''; });
+      submitter.value = saved.submitter || '';
+      documentType.value = saved.documentType || 'CPF';
+      documentNumber.value = saved.documentNumber || '';
+      commonDate.value = saved.commonDate || '';
+      const stored = saved.containers || {};
+      containerRows = containers.map(container => {
+        const previous = stored[container.number];
+        const row = containerRow(previous ? {...container, tareKg: previous.tare, grossWeightKg: previous.cargo} : container);
+        row.date.value = previous?.date || '';
+        return row;
+      });
       status.textContent = 'Booking ' + booking;
       fields.hidden = false;
       generate.disabled = false;
@@ -184,16 +198,17 @@
     }
   };
 
-  document.getElementById('brokerVgmCancel').addEventListener('click', () => dialog.close());
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   dialog.addEventListener('close', () => {
     if (!dialog.open) form.reset();
   });
   form.addEventListener('input', event => {
     if (event.target !== confirmed) confirmed.checked = false;
   });
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!shipment) return;
+    if (!shipment || saving) return;
     const route = Object.fromEntries(routeFields.map(key => [key, form.elements.namedItem(key).value.trim()]));
     if (!route.booking || !submitter.value.trim() || !documentNumber.value.trim()) {
       status.textContent = 'Informe o booking, o responsável e o número do documento.';
@@ -213,7 +228,25 @@
       order: shipment.order, ...route, containers, submitter: submitter.value.trim(),
       documentType: documentType.value, documentNumber: documentNumber.value.trim()
     };
-    status.textContent = 'Booking ' + route.booking;
+    const savedContainers = Object.fromEntries(containers.map((item, index) => [item.number, {
+      tare: item.tare, cargo: item.cargo, date: containerRows[index].date.value
+    }]));
+    saving = true;
+    generate.disabled = cancel.disabled = fields.inert = true;
+    status.textContent = 'Salvando última versão…';
+    try {
+      await window.aesBrokerPdfEditor.saveDraft(data.order, 'vgm', {
+        ...route, submitter: data.submitter, documentType: data.documentType,
+        documentNumber: data.documentNumber, commonDate: commonDate.value, containers: savedContainers
+      });
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    } finally {
+      saving = false;
+      generate.disabled = cancel.disabled = fields.inert = false;
+    }
+    status.textContent = 'Última versão salva · Booking ' + route.booking;
     window.aesPreviewPdf('Declaração VGM', ['vgm', data.order], Pdf => buildPdf(Pdf, data), (_, closePreview) => {
       closePreview();
       submitter.focus();
