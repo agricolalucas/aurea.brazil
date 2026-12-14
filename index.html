@@ -8966,7 +8966,7 @@ async function generateModernPackingDraft(){
   const cargo=weights.containers.map(container=>({
     number:container.number,seal:container.seal||container.carrierSeal,
     type:container.sizeType||container.containerType||d.containerType,
-    bags:container.bagCount,net:container.netWeightKg,gross:container.grossWeightKg,cbm:container.cbm
+    bags:container.bagCount,net:container.netWeightKg,gross:container.grossWeightKg
   }));
   const total=key=>{
     const values=cargo.map(row=>Number(String(row[key]??'').trim().replace(',','.')));
@@ -8976,9 +8976,9 @@ async function generateModernPackingDraft(){
   const value=entry=>esc(entry==null||entry===''?'—':entry);
   const totalBags=weights.bags??(cargo.length?total('bags'):d.totalBags||null);
   const netKg=weights.net;
-  const grossKg=weights.gross,volume=total('cbm');
-  const rows=cargo.length?cargo.map((c,i)=>`<tr><td>${i+1}</td><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${value(d.product)}</td><td>${value(c.bags)}</td><td>${value(d.packing||'BAGS')}</td><td>${value(c.net)}</td><td>${c.gross==null?'—':formatTotal(c.gross)}</td><td>${value(c.cbm)}</td></tr>`).join('')
-    :`<tr><td>1</td><td>—</td><td>—</td><td>${value(d.containerType)}</td><td>${value(d.product)}</td><td>${value(totalBags)}</td><td>${value(d.packing)}</td><td>${netKg==null?'—':formatTotal(netKg)}</td><td>${grossKg==null?'—':formatTotal(grossKg)}</td><td>—</td></tr>`;
+  const grossKg=weights.gross;
+  const rows=cargo.length?cargo.map((c,i)=>`<tr><td>${i+1}</td><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${value(d.product)}</td><td>${value(c.bags)}</td><td>${value(d.packing||'BAGS')}</td><td>${value(c.net)}</td><td>${c.gross==null?'—':formatTotal(c.gross)}</td></tr>`).join('')
+    :`<tr><td>1</td><td>—</td><td>—</td><td>${value(d.containerType)}</td><td>${value(d.product)}</td><td>${value(totalBags)}</td><td>${value(d.packing)}</td><td>${netKg==null?'—':formatTotal(netKg)}</td><td>${grossKg==null?'—':formatTotal(grossKg)}</td></tr>`;
   w.document.open();
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Packing List ${esc(d.order)}</title><style>
   @page{size:A4;margin:10mm}
@@ -8998,7 +8998,7 @@ async function generateModernPackingDraft(){
   th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}
   thead{display:table-header-group}
   tr{break-inside:avoid}
-  .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:5px;break-inside:avoid}
+  .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:5px;break-inside:avoid}
   .sum b{font-size:11px}
   .signature{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:22px}
   .line{border-top:1px solid #172033;padding-top:3px}
@@ -9023,8 +9023,8 @@ async function generateModernPackingDraft(){
     ${shipmentBox('Shipment Date',shipment.shipmentDate)}${shipmentBox('Incoterm',shipment.incoterm)}${shipmentBox('HS Code',shipment.hsCode)}${shipmentBox('Container Type',d.containerType)}${shipmentBox('No. of Containers',d.containerQty)}
   </div>
   <div class="section">Packing Details</div>
-  <table><colgroup><col style="width:3%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:18%"><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:9%"><col style="width:7%"></colgroup><thead><tr><th>#</th><th>Container No.</th><th>Seal No.</th><th>Size / Type</th><th>Description of Goods</th><th>No. Packages</th><th>Package Type</th><th>Net Wt. KG</th><th>Gross Wt. KG</th><th>CBM</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Quantity / Total Net Weight</div><b>${netKg==null?'—':formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Volume</div><b>${volume==null?'—':formatTotal(volume)+' CBM'}</b></div></div>
+  <table><colgroup><col style="width:3%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:9%"></colgroup><thead><tr><th>#</th><th>Container No.</th><th>Seal No.</th><th>Size / Type</th><th>Description of Goods</th><th>No. Packages</th><th>Package Type</th><th>Net Wt. KG</th><th>Gross Wt. KG</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Quantity / Total Net Weight</div><b>${netKg==null?'—':formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div></div>
   ${d.invoiceRemark?'<div class="section">Remark</div><div class="remarks" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(d.invoiceRemark)+'</div>':''}
   <div class="signature"><div class="line"><b>Prepared / Authorized by Exporter</b><br>${esc(exp.company||'')}</div><div class="line"><b>Date / Signature</b></div></div>
   <div class="footer">PACKING LIST · ${esc(d.order)}</div>
