@@ -625,6 +625,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </style>
 <style id="aesTraderReconciledRows">#aesTraderRows tr.aes-trade-reconciled>td:not(.trade-booking-pending-cell){background:#dff4e9!important}#aesTraderRows tr.aes-trade-reconciled>td.trade-status{color:#197a50}</style>
 <link rel="stylesheet" href="css/freight-trade.css?v=20261024-1">
+<link rel="stylesheet" href="css/compact-order-tables.css?v=20261126-2">
+<script src="js/compact-number-headings.js?v=20261126-1" defer></script>
 
 <style id="contracts-list-columns-20261129">
 /* Keep internal cell positions used by operational screens. */
@@ -16959,6 +16961,16 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   min-height:25px;
   padding:2px 5px;
   font-size:11px;
+}
+#aesLoadingExport .aes-arrivals-table th {
+  max-width:16ch;
+}
+#aesLoadingExport .aes-arrivals-table td {
+  max-width:none;
+  overflow-wrap:normal;
+}
+#aesLoadingExport .aes-arrivals-table td:last-child {
+  white-space:nowrap;
 }
 #contractsTable td:nth-child(3),#contractsTable td:nth-child(4),#releasedContractsTable td:nth-child(2),#releasedContractsTable td:nth-child(3) {
   max-width:24ch;

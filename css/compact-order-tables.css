@@ -1,0 +1,17 @@
+@media screen {
+body table:not(#dashboard table) {border-collapse:collapse!important;table-layout:auto!important;width:max-content!important;min-width:0!important;max-width:none!important;font-size:11px!important}
+body table:not(#dashboard table) th,body table:not(#dashboard table) td {padding:4px 6px!important;height:auto!important;min-width:0!important;width:auto!important;line-height:1.25!important;vertical-align:middle!important;border-right:1px solid #e2e8f0}
+body table:not(#dashboard table) th {font-size:10px!important;letter-spacing:0!important}
+body table:not(#dashboard table) td small,body table:not(#dashboard table) th small,body table:not(#dashboard table) td .sub {margin-top:2px!important;line-height:1.25!important;font-size:10px!important}
+body table:not(#dashboard table) td .btn,body table:not(#dashboard table) td button {padding:3px 6px!important;min-height:24px!important;height:auto!important;margin:1px 2px 1px 0!important;border-radius:4px!important;font-size:10px!important;line-height:1.2!important}
+body table:not(#dashboard table) td .badge,body table:not(#dashboard table) td .aes-status {padding:2px 5px!important;margin:1px 0!important;font-size:10px!important;line-height:1.2!important}
+body table:not(#dashboard table) td input:not([type=checkbox]):not([type=radio]),body table:not(#dashboard table) td select {padding:3px 5px!important;min-height:26px!important;font-size:11px!important;border-radius:4px!important}
+body table:not(#dashboard table) td input[type=checkbox],body table:not(#dashboard table) td input[type=radio] {width:14px!important;min-height:14px!important;height:14px!important}
+body .tablewrap:not(#dashboard .tablewrap) {overflow-x:auto}
+body table:not(#dashboard table) .aes-vessel-courier,body table:not(#dashboard table) .aes-vessel-count {padding:3px 5px!important;min-height:0!important}
+body table:not(#dashboard table) [id^="truckSummary-"] {margin-top:3px!important}
+}
+@media screen {
+body table:not(#dashboard table) th[data-compact-number] {white-space:nowrap!important;line-height:1.15!important;padding:3px 4px!important;max-width:none!important;min-width:0!important}
+body table:not(#dashboard table) td {padding-left:4px!important;padding-right:4px!important}
+}
