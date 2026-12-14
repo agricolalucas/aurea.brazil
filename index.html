@@ -4889,7 +4889,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label for="truckUnloadingPlace">Local de Descarga</label><input id="truckUnloadingPlace" placeholder="Buscar local no Cadastro" autocomplete="off"></div>
       <div><label for="truckCarrier">Transportadora</label><input id="truckCarrier" placeholder="Buscar transportadora no Cadastro" autocomplete="off"></div>
       <div><label for="truckGrossWeight">Peso Bruto (KG)</label><input id="truckGrossWeight" type="number" min="0.01" step="0.01" placeholder="Peso bruto em kg"></div>
-      <div><label for="truckBagTare">Tara da sacaria (kg)</label><input id="truckBagTare" type="number" min="0" step="any" placeholder="Tara total das embalagens"></div>
+      <div><label for="truckBagTare">Tara por saca (kg)</label><input id="truckBagTare" type="number" min="0" step="any" placeholder="Ex.: 0,072 kg por saca"></div>
     </div>
     <div class="toolbar" style="margin-top:12px;justify-content:flex-end">
       <button class="btn" onclick="generateLoadingOrderPDF()">Gerar Ordem de Carregamento PDF</button>
@@ -14985,11 +14985,12 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    const count=bagWeight?quantity/bagWeight:0,rounded=Math.round(count);
    const bags=whole&&Number.isInteger(fullBags)?fullBags:
     rounded>0&&Math.abs(count-rounded)<0.00001?rounded:null;
+   const tareKgPerBag=load.bagTare!=null&&String(load.bagTare).trim()!==''?Number(load.bagTare):NaN;
    const fullGross=positive(load.grossWeight);
-   const tare=load.bagTare!=null&&load.bagTare!==''?Number(load.bagTare):NaN;
-   const allocatedTare=whole?tare:bags!=null&&fullBags&&bags<=fullBags?bags*tare/fullBags:NaN;
-   const gross=whole&&fullGross!=null&&fullGross>=quantity?fullGross:
-    Number.isFinite(allocatedTare)&&allocatedTare>=0?quantity+allocatedTare:null;
+   const computedGross=bags!=null&&bagWeight!=null&&Number.isFinite(tareKgPerBag)&&tareKgPerBag>=0
+    ? (bagWeight+tareKgPerBag)*bags
+    : null;
+   const gross=computedGross??(whole&&fullGross!=null&&fullGross>=quantity?fullGross:null);
    return {
     net:quantity,bags,bagWeight,gross,number:remessa.xml?.number||remessa.invoiceNumber||remessa.number,
     key:remessa.xml?.key||remessa.accessKey,plate:load.plate,quantity:fmt(quantity),cfop:remessa.cfop
@@ -15047,7 +15048,8 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
      price:Number(invoice.unit_price_contract_mt??c.unit_price),priceBrlKg:positive(invoice.unit_price_brl_kg)
     },
     prepared:{
-     ...totals,bags:volume.bags??totals.bags,gross:volume.gross??totals.gross,packageUnit:volume.bags?'volumes':'sacos',
+     ...totals,bags:totals.bags??volume.bags,gross:totals.gross??volume.gross,
+     packageUnit:totals.bags==null&&volume.bags!=null?'volumes':'sacos',
      invoiceNumber:invoice.invoice_number,invoiceKey:invoice.invoice_key,
      status:invoice.status==='issued'?'XML autorizado vinculado':invoice.invoice_number?'XML sem protocolo':'Draft para emissão',
      mode:invoice.mode==='single'?'Nota única':'Por contêiner',
