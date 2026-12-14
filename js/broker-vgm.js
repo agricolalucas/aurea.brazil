@@ -158,8 +158,8 @@
     status.textContent = 'Carregando booking e contêineres…';
     dialog.showModal();
     try {
-      const [data, containers] = await Promise.all([
-        loadPackingShipment(order), loadBrokerRegisteredContainers(order.order)
+      const [data, { containers }] = await Promise.all([
+        loadPackingShipment(order), aesLoadBrokerDocumentCargo(order)
       ]);
       if (!dialog.open || request !== version) return;
       if (!containers.length) throw Error('Cadastre os contêineres da ordem para emitir a declaração VGM.');

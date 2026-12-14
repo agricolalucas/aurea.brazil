@@ -4888,8 +4888,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label>Placa</label><input id="truckPlate" placeholder="Placa"></div>
       <div><label for="truckUnloadingPlace">Local de Descarga</label><input id="truckUnloadingPlace" placeholder="Buscar local no Cadastro" autocomplete="off"></div>
       <div><label for="truckCarrier">Transportadora</label><input id="truckCarrier" placeholder="Buscar transportadora no Cadastro" autocomplete="off"></div>
-      <div><label for="truckGrossWeight">Peso Bruto (KG)</label><input id="truckGrossWeight" type="number" min="0.01" step="0.01" placeholder="Peso bruto em kg"></div>
-      <div><label for="truckBagTare">Tara por saca (kg)</label><input id="truckBagTare" type="number" min="0" step="any" placeholder="Ex.: 0,072 kg por saca"></div>
+      <div><label for="truckGrossWeight">Peso Bruto (KG)</label><input id="truckGrossWeight" type="number" min="0.001" step="0.001" placeholder="Calculado com a tara por saca"></div>
+      <div><label for="truckBagTare">Tara por saca (kg)</label><input id="truckBagTare" type="number" min="0" step="any" placeholder="Ex.: 0,072 kg por saca" oninput="calculateTruckBags()"></div>
     </div>
     <div class="toolbar" style="margin-top:12px;justify-content:flex-end">
       <button class="btn" onclick="generateLoadingOrderPDF()">Gerar Ordem de Carregamento PDF</button>
@@ -5970,6 +5970,8 @@ function openTruckModal(contractNumber, editIndex=null){
     if(programmed && programmed.value) document.getElementById('truckLoadingPlace').value=programmed.value;
     document.getElementById('truckSaveBtn').textContent='Salvar Caminhão';
   }
+  document.getElementById('truckGrossWeight').readOnly=false;
+  calculateTruckBags();
   document.getElementById('truckModal').classList.add('open');
 }
 function closeTruckModal(){
@@ -5980,14 +5982,16 @@ function closeTruckModal(){
 }
 
 function calculateTruckBags(){
-  const total=parseFloat(getVal('truckWeight').replace(',','.'))||0;
-  const bag=parseFloat(getVal('truckBagWeight').replace(',','.'))||0;
-  const el=document.getElementById('truckBagTotal');
-  if(!el)return;
-  if(total>0 && bag>0){
-    const qty=total/bag;
-    el.value=Number.isInteger(qty)?String(qty):qty.toFixed(2);
-  }else el.value='';
+  const total=aesCargoAmount(getVal('truckWeight'));
+  const bag=aesCargoAmount(getVal('truckBagWeight'));
+  const packages=document.getElementById('truckBagTotal');
+  const grossInput=document.getElementById('truckGrossWeight');
+  const count=total>0&&bag>0?total/bag:0;
+  packages.value=count>0?String(Number(count.toFixed(2))):'';
+  const gross=aesGrossFromSacks(bag,getVal('truckBagTare'),packages.value);
+  if(gross!=null)grossInput.value=String(Number(gross.toFixed(3)));
+  else if(grossInput.readOnly)grossInput.value='';
+  grossInput.readOnly=gross!=null;
 }
 
 function currentTruckRecord(){
@@ -6198,7 +6202,7 @@ async function generateLoadingOrderPDF(){
     <div class="grid meta">${cell('Ordem / Contrato',contract)}${cell('Data',r.date)}</div>
     <div class="grid parties">${parties.map(party).join('')}</div>
     <div class="grid driver">${cell('Motorista',r.driver)}${cell('Placa',r.plate)}</div>
-    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Produto',product)}${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Líquido',kg(r.weight))}${cell('Peso bruto',kg(r.grossWeight))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
+    <div class="grid weights${r.bagTare!==''?' with-tare':''}">${cell('Produto',product)}${cell('Sacaria',r.bagWeight+' KG / saco')}${cell('Peso Líquido',kg(r.weight))}${cell('Peso bruto',kg(aesRemittanceCargo(r).gross))}${cell('Quantidade total de sacos',r.bagTotal)}${r.bagTare!==''?cell('Tara da sacaria',kg(r.bagTare)):''}</div>
     <div class="sign"><div>Responsável pela Ordem</div></div>
   </section>`;
   w.document.open();
@@ -8746,23 +8750,23 @@ window.aesBLDraftSaved=window.aesBLDraftSaved||{};
 
 function blv(id){const e=document.getElementById(id);return e?e.value:'';}
 function blset(id,v){const e=document.getElementById(id);if(e)e.value=v??'';}
-function openBLReview(){
+async function openBLReview(){
   const d=brokerOrderData();
+  const weights=await aesBLDocumentWeights(d);
+  if(!weights||brokerOrderData().order!==d.order)return;
   blset('blf_order',d.order); blset('blf_booking',d.booking); blset('blf_shipment',d.shipment);
   blset('blf_exporter',d.exporter.company||''); blset('blf_importer',d.importer.company||''); blset('blf_notify',d.importer.company||'');
   blset('blf_place_receipt',d.origin); blset('blf_port_loading',d.origin); blset('blf_port_discharge',d.destiny); blset('blf_place_delivery',d.destiny);
   blset('blf_product',d.product); blset('blf_container_quantity',d.containerQty); blset('blf_container_type',d.containerType);
   blset('blf_package_quantity',d.totalBags||''); blset('blf_net',d.totalKg||''); blset('blf_po',d.order);
   blset('blf_package_type','BAGS'); blset('blf_demurrage','14'); blset('blf_detention','0');
-  const tbody=document.querySelector('#blContainerReviewTable tbody'); tbody.innerHTML='';
-  (d.containers||[]).forEach(c=>addBLContainerRow(c));
-  if(!(d.containers||[]).length) addBLContainerRow();
+  fillBLDocumentWeights(d,weights);
   document.getElementById('blReviewModal').classList.add('show');
 }
 function closeBLReview(){document.getElementById('blReviewModal').classList.remove('show');}
 function blConsigneeTypeChanged(){}
 function addBLContainerRow(c={}){
- const tr=document.createElement('tr'); const vals=[c.container||c.number||'',c.carrierSeal||c.seal||'',c.otherSeal||'',c.packing||'',c.items||'',c.grossWeight||'',c.cbm||'',c.netWeight||'',c.tare||'',c.comments||''];
+ const tr=document.createElement('tr'); const vals=[c.container||c.number||'',c.carrierSeal||c.seal||'',c.otherSeal||'',c.packing||'',c.bagCount??c.items??'',c.grossWeightKg??c.grossWeight??'',c.cbm||'',c.netWeightKg??c.netWeight??'',c.tareKg??c.tare??'',c.comments||''];
  tr.innerHTML=vals.map(v=>'<td><input value="'+escContract(v)+'" style="min-width:90px"></td>').join(''); document.querySelector('#blContainerReviewTable tbody').appendChild(tr);
 }
 function blContainerRows(){
@@ -8778,9 +8782,9 @@ function blValidation(){
 function blPartyText(name){
  const p=lookupUserDetails(name)||{company:name}; return [p.company,p.address,p.country,p.email,p.phone,p.tax?'CNPJ / TAX ID: '+p.tax:''].filter(Boolean).map(escContract).join('<br>');
 }
-function blExactDocument(printNow){
+function blExactDocument(printNow,preview){
  const missing=blValidation(), isDraft=!blv('blf_bl_number').trim();
- if(missing.length && !isDraft){document.getElementById('blValidationMessage').style.display='block';document.getElementById('blValidationMessage').innerHTML='<b>BL definitivo bloqueado.</b><br>Campos obrigatórios faltando: '+missing.join(', ');return;}
+ if(missing.length && !isDraft){document.getElementById('blValidationMessage').style.display='block';document.getElementById('blValidationMessage').innerHTML='<b>BL definitivo bloqueado.</b><br>Campos obrigatórios faltando: '+missing.join(', ');if(preview)preview.close();return;}
  const consigneeType=blv('blf_consignee_type');
  const consignee=consigneeType==='to_order'?'TO ORDER':consigneeType==='bank'?'TO ORDER OF BANK':blPartyText(blv('blf_importer'));
  const delivery=blv('blf_delivery_agent')||'NÃO PREENCHER';
@@ -8792,7 +8796,7 @@ function blExactDocument(printNow){
  const shipper=blPartyText(blv('blf_exporter')), notify=blPartyText(blv('blf_notify'));
  const issue=`Origem ( ${freight==='PREPAID'?'X':' '} ) PREPAID<br>Destino ( ${freight==='COLLECT'?'X':' '} )<br>Express Release ( ${blv('blf_express_release')==='yes'?'X':' '} )`;
  const freightInfo=blv('blf_freight_amount')?escContract(blv('blf_freight_currency'))+' '+escContract(blv('blf_freight_amount')):'NÃO PREENCHER';
- const w=window.open('','_blank'); if(!w)return;
+ const w=preview||window.open('','_blank'); if(!w)return;
  aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>BL ${escContract(blv('blf_order'))}</title><style>
  @page{size:A4;margin:0}html,body{margin:0;background:#ccc;font-family:Arial,sans-serif}.page{position:relative;width:210mm;height:297mm;margin:0 auto;background:#fff;page-break-after:always;overflow:hidden}.bg{position:absolute;inset:0;width:100%;height:100%}.wipe{position:absolute;background:#fff}.t{position:absolute;font-size:7.1pt;line-height:1.13;color:#000;overflow:hidden}.b{font-weight:700}.draft{position:absolute;left:47%;bottom:2.4%;font-weight:800;font-size:17pt}.crow{position:absolute;left:4.05%;width:91.1%;height:2.1%;font-size:7pt;border-bottom:1px solid #111}.crow span{position:absolute;padding:2px 3px;overflow:hidden;white-space:nowrap}.c0{left:0;width:14%}.c1{left:14%;width:13%}.c2{left:27%;width:11%}.c3{left:38%;width:10%}.c4{left:48%;width:9%}.c5{left:57%;width:11%}.c6{left:68%;width:5%}.c7{left:73%;width:10%}.c8{left:83%;width:6%}.c9{left:89%;width:11%}.noprint{width:210mm;margin:8px auto;text-align:right}.noprint button{padding:10px 14px}@media print{html,body{background:#fff}.noprint{display:none}.page{margin:0}}</style></head><body>
  <div class="page"><img class="bg" src="${window.aesBLTemplatePage1}">
@@ -8835,8 +8839,29 @@ function approveBLDraft(){
 }
 
 
-function generateBLDirect(){
+async function aesBLDocumentWeights(d){
+  try{return await aesLoadBrokerDocumentCargo(d);}
+  catch(error){notify(error.message);return null;}
+}
+function fillBLDocumentWeights(d,weights){
+  const saved=window.aesBLDraftSaved?.[d.order]?.fields||{};
+  blset('blf_package_quantity',weights.bags??d.totalBags??'');
+  blset('blf_net',weights.net??d.totalKg??'');
+  blset('blf_gross',weights.gross==null?saved.blf_gross||'':Number(weights.gross.toFixed(3)));
+  const tbody=document.querySelector('#blContainerReviewTable tbody');
+  tbody.replaceChildren();
+  weights.containers.forEach(container=>addBLContainerRow(container));
+  if(!weights.containers.length)addBLContainerRow();
+}
+
+async function generateBLDirect(){
   const d=brokerOrderData();
+  const preview=window.open('','_blank');
+  if(!preview){notify('Permita pop-ups para visualizar o BL.');return;}
+  preview.document.body.textContent='Carregando Bill of Lading…';
+  const weights=await aesBLDocumentWeights(d);
+  if(preview.closed)return;
+  if(!weights){preview.close();return;}
   blset('blf_order',d.order); blset('blf_booking',d.booking); blset('blf_shipment',d.shipment);
   blset('blf_exporter',d.exporter.company||''); blset('blf_importer',d.importer.company||''); blset('blf_notify',d.importer.company||'');
   blset('blf_place_receipt',d.origin); blset('blf_port_loading',d.origin); blset('blf_port_discharge',d.destiny); blset('blf_place_delivery',d.destiny);
@@ -8845,11 +8870,8 @@ function generateBLDirect(){
   blset('blf_package_type','BAGS');
   if(!blv('blf_demurrage')) blset('blf_demurrage','14');
   if(!blv('blf_detention')) blset('blf_detention','0');
-  const tbody=document.querySelector('#blContainerReviewTable tbody');
-  tbody.innerHTML='';
-  (d.containers||[]).forEach(c=>addBLContainerRow(c));
-  if(!(d.containers||[]).length) addBLContainerRow();
-  blExactDocument(false);
+  fillBLDocumentWeights(d,weights);
+  blExactDocument(false,preview);
 }
 
 
@@ -8859,23 +8881,6 @@ async function loadBrokerRegisteredContainers(order){
  const {data,error}=await client.from('aes_export_containers').select('number,payload').eq('order_number',order).order('number');
  if(error)throw Error('Não foi possível consultar os contêineres da ordem.');
  return (data||[]).map(row=>({...row.payload,number:row.number}));
-}
-
-async function loadBrokerExportQuantityKg(order){
- const client=window.aesSharedClient;
- if(!client)throw Error('Nota de exportação indisponível para consulta.');
- let totalGrams=0;
- const pageSize=500;
- for(let offset=0;;offset+=pageSize){
-  const {data,error}=await client.from('aes_export_invoice_allocations')
-   .select('quantity_kg,aes_export_invoices!inner()')
-   .eq('aes_export_invoices.order_number',order)
-   .order('invoice_id').order('truck_id').order('quantity_kg')
-   .range(offset,offset+pageSize-1);
-  if(error)throw Error('Não foi possível consultar a quantidade da nota de exportação.');
-  for(const allocation of data)totalGrams+=Math.round(Number(allocation.quantity_kg)*1000);
-  if(data.length<pageSize)return totalGrams>0?totalGrams/1000:null;
- }
 }
 
 function brokerDocumentBooking(order,details,cloudBooking){
@@ -8949,34 +8954,26 @@ async function generateModernPackingDraft(){
   const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Packing List.');return;}
   w.document.body.textContent='Carregando Packing List…';
   try{
-  const [registered,shipment,netKg]=await Promise.all([
-    loadBrokerRegisteredContainers(d.order),loadPackingShipment(d),loadBrokerExportQuantityKg(d.order)
-  ]);
+  const [weights,shipment]=await Promise.all([aesLoadBrokerDocumentCargo(d),loadPackingShipment(d)]);
   if(w.closed)return;
   const exp=lookupUserDetails(shipment.details.cExporter||d.exporter?.company,shipment.exporterId);
   const shipmentBox=(label,value)=>`<div class="box"><div class="lbl">${label}</div>${esc(value||'—')}</div>`;
-  const trucks=d.trucks||[];
-  const containers=(registered.length?registered:d.containers||[]).filter(c=>c.number||c.container);
-  const cargo=containers.map((container,index)=>{
-    const truck=registered.length?{}:(trucks[index]||{});
-    return {
-      number:container.number||container.container,seal:container.seal||container.carrierSeal,
-      type:container.sizeType||container.containerType||d.containerType,
-      bags:container.bagCount??container.items??truck.bags,
-      net:container.netWeightKg??container.netWeight??truck.netWeight??truck.totalKg,
-      gross:container.grossWeightKg??container.grossWeight??truck.grossWeight,cbm:container.cbm
-    };
-  });
+  const cargo=weights.containers.map(container=>({
+    number:container.number,seal:container.seal||container.carrierSeal,
+    type:container.sizeType||container.containerType||d.containerType,
+    bags:container.bagCount,net:container.netWeightKg,gross:container.grossWeightKg,cbm:container.cbm
+  }));
   const total=key=>{
     const values=cargo.map(row=>Number(String(row[key]??'').trim().replace(',','.')));
     return values.length&&values.every(value=>Number.isFinite(value)&&value>0)?values.reduce((sum,value)=>sum+value,0):null;
   };
   const formatTotal=amount=>Number(amount).toLocaleString('en-US',{maximumFractionDigits:3});
   const value=entry=>esc(entry==null||entry===''?'—':entry);
-  const totalBags=cargo.length?total('bags'):d.totalBags||null;
-  const grossKg=total('gross'),volume=total('cbm');
-  const rows=cargo.length?cargo.map((c,i)=>`<tr><td>${i+1}</td><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${value(d.product)}</td><td>${value(c.bags)}</td><td>${value(d.packing||'BAGS')}</td><td>${value(c.net)}</td><td>${value(c.gross)}</td><td>${value(c.cbm)}</td></tr>`).join('')
-    :`<tr><td>1</td><td>—</td><td>—</td><td>${value(d.containerType)}</td><td>${value(d.product)}</td><td>${value(totalBags)}</td><td>${value(d.packing)}</td><td>${netKg==null?'—':formatTotal(netKg)}</td><td>—</td><td>—</td></tr>`;
+  const totalBags=weights.bags??(cargo.length?total('bags'):d.totalBags||null);
+  const netKg=weights.net;
+  const grossKg=weights.gross,volume=total('cbm');
+  const rows=cargo.length?cargo.map((c,i)=>`<tr><td>${i+1}</td><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${value(d.product)}</td><td>${value(c.bags)}</td><td>${value(d.packing||'BAGS')}</td><td>${value(c.net)}</td><td>${c.gross==null?'—':formatTotal(c.gross)}</td><td>${value(c.cbm)}</td></tr>`).join('')
+    :`<tr><td>1</td><td>—</td><td>—</td><td>${value(d.containerType)}</td><td>${value(d.product)}</td><td>${value(totalBags)}</td><td>${value(d.packing)}</td><td>${netKg==null?'—':formatTotal(netKg)}</td><td>${grossKg==null?'—':formatTotal(grossKg)}</td><td>—</td></tr>`;
   w.document.open();
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Packing List ${esc(d.order)}</title><style>
   @page{size:A4;margin:10mm}
@@ -9056,20 +9053,21 @@ async function commercialInvoiceAdvanceCents(order,currency){
  }
 }
 
-async function commercialInvoiceData(order,localTrucks){
+async function commercialInvoiceData(order){
  const client=window.aesSharedClient;
- const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===order);
- if(!client)return {contract:savedContract,trucks:localTrucks,registeredContainers:window.orderContainerRecords?.[order]||[]};
- const [contract,trucks,booking,containers]=await Promise.all([
-  client.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').eq('order_number',order).maybeSingle(),
-  client.from('aes_loading_trucks').select('payload').eq('order_number',order),
-  client.from('aes_booking_requests').select('booking_number,payload').eq('order_number',order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
-  loadBrokerRegisteredContainers(order)
+ const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===order.order);
+ const [contract,booking,weights]=await Promise.all([
+  client?.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').eq('order_number',order.order).maybeSingle(),
+  client?.from('aes_booking_requests').select('booking_number,payload').eq('order_number',order.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
+  aesLoadBrokerDocumentCargo(order)
  ]);
- return {registeredContainers:containers,
-  contract:contract.error?savedContract:contract.data,
-  trucks:trucks.error?localTrucks:(trucks.data||[]).map(row=>row.payload||{}),
-  booking:booking.data};
+ return {
+  contract:contract?.data||savedContract,
+  booking:booking?.data,
+  trucks:weights.trucks,
+  registeredContainers:weights.containers,
+  weights
+ };
 }
 
 async function generateModernCommercialInvoiceDraft(){
@@ -9078,9 +9076,7 @@ async function generateModernCommercialInvoiceDraft(){
  if(!w){notify('Permita pop-ups para visualizar a Commercial Invoice.');return;}
  w.document.body.textContent='Carregando Commercial Invoice…';
  try{
- const [{contract,trucks,booking:cloudBooking,registeredContainers},netKg]=await Promise.all([
-  commercialInvoiceData(d.order,d.trucks),loadBrokerExportQuantityKg(d.order)
- ]);
+ const {contract,trucks,booking:cloudBooking,registeredContainers,weights}=await commercialInvoiceData(d);
  if(w.closed)return;
  if(!contract||isCancelledExportContract(contract))throw Error('Contrato ativo não encontrado para a ordem.');
  const details=contract.details||{};
@@ -9107,8 +9103,7 @@ async function generateModernCommercialInvoiceDraft(){
  const shipmentDate=road?schedule.date:etd;
  const forecast=shipmentDate?'':aesShippingMonth(details.shippingForecastStart||details.shippingForecastEnd);
  const roadValues=key=>[...new Set(trucks.map(truck=>String(truck[key]??'').trim()).filter(Boolean))].join(' / ');
- const grossWeights=trucks.map(truck=>Number(String(truck.grossWeight??'').replace(',','.')));
- const grossKg=grossWeights.length&&grossWeights.every(kg=>Number.isFinite(kg)&&kg>0)?grossWeights.reduce((sum,kg)=>sum+kg,0):null;
+ const grossKg=weights.gross,netKg=weights.net;
  const qty=netKg==null?null:netKg/1000;
  const savedPrice=Number(contract.unit_price);
  const unit=contract.unit_price!=null&&Number.isFinite(savedPrice)&&savedPrice>0?savedPrice:null;
@@ -14007,16 +14002,16 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 
   const sections=[];
   if(exporting){
-   const totalOf=key=>{
+   const totalOf=(key,read=truck=>truck[key])=>{
     let total=0;
     for(const truck of exportTrucks){
-     const value=Number(truck[key]);
+     const value=Number(read(truck));
      if(!Number.isFinite(value)||value<=0)return null;
      total+=value;
     }
     return total;
    };
-   const {bags,net,gross}=prepared||{bags:totalOf('bagTotal'),net:totalOf('weight'),gross:totalOf('grossWeight')};
+   const {bags,net,gross}=prepared||{bags:totalOf('bagTotal'),net:totalOf('weight'),gross:totalOf('grossWeight',truck=>aesRemittanceCargo(truck).gross)};
    const bagSizes=(prepared?.allocations??exportTrucks??[]).map(({bagWeight})=>{
     const kg=Number(bagWeight);
     return Number.isFinite(kg)&&kg>0?weight(kg)+'/saco':'Pendente';
@@ -14134,7 +14129,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
       [field('Sacaria',weight(t.bagWeight))],
       [field('Quantidade de sacos',t.bagTotal)],
       [field('Peso líquido',weight(t.weight))],
-      [field('Peso bruto',weight(t.grossWeight))]
+      [field('Peso bruto',weight(aesRemittanceCargo(t).gross))]
      ],
      weights:[productWidth,bagWidth,quantityWidth,netWidth,grossWidth]
     },
@@ -14979,18 +14974,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   return Array.from(byTruck,([id,weight])=>{
    const quantity=weight/1000;
    const truck=trucksById.get(id),load=truck?.payload||{},remessa=load.remessa||{};
-   const loadNet=positive(truck?kg(truck):null);
-   const whole=loadNet!=null&&Math.abs(loadNet-quantity)<0.0005;
-   const fullBags=positive(load.bagTotal),bagWeight=positive(load.bagWeight);
-   const count=bagWeight?quantity/bagWeight:0,rounded=Math.round(count);
-   const bags=whole&&Number.isInteger(fullBags)?fullBags:
-    rounded>0&&Math.abs(count-rounded)<0.00001?rounded:null;
-   const tareKgPerBag=load.bagTare!=null&&String(load.bagTare).trim()!==''?Number(load.bagTare):NaN;
-   const fullGross=positive(load.grossWeight);
-   const computedGross=bags!=null&&bagWeight!=null&&Number.isFinite(tareKgPerBag)&&tareKgPerBag>=0
-    ? (bagWeight+tareKgPerBag)*bags
-    : null;
-   const gross=computedGross??(whole&&fullGross!=null&&fullGross>=quantity?fullGross:null);
+   const {bags,bagWeight,gross}=aesRemittanceCargo(load,quantity);
    return {
     net:quantity,bags,bagWeight,gross,number:remessa.xml?.number||remessa.invoiceNumber||remessa.number,
     key:remessa.xml?.key||remessa.accessKey,plate:load.plate,quantity:fmt(quantity),cfop:remessa.cfop
@@ -17648,8 +17632,9 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 }
 
 </style>
-<script src="js/broker-certificates.js?v=20261206-phyto-emblem"></script>
-<script src="js/house-bill-of-lading.js?v=20261206-title"></script>
+<script src="js/cargo-document-weights.js?v=20261214-1"></script>
+<script src="js/broker-certificates.js?v=20261214-gross"></script>
+<script src="js/house-bill-of-lading.js?v=20261214-gross"></script>
 <script src="js/broker-unitization.js?v=20261206"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">
@@ -17677,7 +17662,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     </div>
   </form>
 </dialog>
-<script src="js/broker-vgm.js?v=20261207"></script>
+<script src="js/broker-vgm.js?v=20261214-gross"></script>
 <script src="js/contract-list-presentation.js?v=20261211-locais"></script>
 </body>
 </html>

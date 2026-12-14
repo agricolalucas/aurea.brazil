@@ -38,8 +38,8 @@
   }
 
   async function houseData(order) {
-    const [registered, shipment] = await Promise.all([
-      loadBrokerRegisteredContainers(order.order), loadPackingShipment(order)
+    const [weights, shipment] = await Promise.all([
+      aesLoadBrokerDocumentCargo(order), loadPackingShipment(order)
     ]);
     const {details, booked, savedBL} = shipment;
     const exporter = lookupUserDetails(details.cExporter || order.exporter?.company, shipment.exporterId);
@@ -51,9 +51,7 @@
     const notify = shipment.notify1.company ? shipment.notify1 : lookupUserDetails(savedBL.blf_notify);
     const loading = booked.brPOL || savedBL.blf_port_loading || order.origin;
     const discharge = booked.brPOD || savedBL.blf_port_discharge || order.destiny;
-    const containers = (registered.length ? registered : order.containers || [])
-      .filter(container => container.number || container.container)
-      .map(container => ({
+    const containers = weights.containers.map(container => ({
         mark: [container.number || container.container, container.seal || container.carrierSeal, container.otherSeal].filter(Boolean).join(' / '),
         type: container.sizeType || container.containerType || order.containerType,
         bags: container.bagCount ?? container.items, net: container.netWeightKg ?? container.netWeight,
@@ -62,12 +60,14 @@
     const type = order.containerType || containers[0]?.type;
     const count = containers.length || order.containerQty || savedBL.blf_container_quantity;
     const packageType = savedBL.blf_package_type || 'BAGS';
-    const packageCount = total(containers, 'bags', 0, savedBL.blf_package_quantity || order.totalBags);
+    const packageCount = weights.bags == null ? total(containers, 'bags', 0, savedBL.blf_package_quantity || order.totalBags) : format(weights.bags);
     const packages = withUnit(packageCount, packageType);
-    const gross = withUnit(total(containers, 'gross', 3, savedBL.blf_gross), 'KG');
-    const net = withUnit(total(containers, 'net', 3, savedBL.blf_net || order.totalKg), 'KG');
+    const gross = withUnit(weights.gross == null ? total(containers, 'gross', 3, savedBL.blf_gross) : format(weights.gross, 3), 'KG');
+    const net = withUnit(weights.net == null ? total(containers, 'net', 3, savedBL.blf_net || order.totalKg) : format(weights.net, 3), 'KG');
     const volume = withUnit(total(containers, 'cbm', 4, savedBL.blf_cbm), 'CBM');
-    const cargo = details.siGoods || order.description || order.product || '';
+    const savedCargo = details.siGoods || order.description || order.product || '';
+    const cargo = gross ? savedCargo.replace(/\b(?:gross weight total|total gross weight)\s*:?\s*[\d.,]+(?:\s*kgs?\b)?/gi,
+      'GROSS WEIGHT TOTAL: ' + gross) : savedCargo;
     const permit = details.siImportPermit || details.phytosanitary_import_permit || details.import_permit;
     const trade = String(savedBL.blf_freight_status || booked.freightStatus || '').trim().toUpperCase();
     const description = [

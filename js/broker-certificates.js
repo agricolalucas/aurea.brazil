@@ -14,12 +14,11 @@
   };
 
   async function certificateData(order) {
-    const [shipment, registered] = await Promise.all([
-      loadPackingShipment(order), loadBrokerRegisteredContainers(order.order)
+    const [shipment, weights] = await Promise.all([
+      loadPackingShipment(order), aesLoadBrokerDocumentCargo(order)
     ]);
     const {details, booked, savedBL, program} = shipment;
-    const containers = (registered.length ? registered : order.containers || [])
-      .filter(item => item.number || item.container);
+    const containers = weights.containers;
     const sum = (keys, fallback) => {
       if (!containers.length) return format(fallback);
       const values = containers.map(item => Number(keys.map(key => item[key]).find(value => value != null && value !== '')));
@@ -33,7 +32,7 @@
       ? lookupUserDetails(details.siShipper.trim())
       : lookupUserDetails(details.cExporter || order.exporter?.company, shipment.exporterId);
     const consigneeType = savedBL.blf_consignee_type;
-    const bags = sum(['bagCount', 'items', 'bags'], order.totalBags);
+    const bags = weights.bags == null ? sum(['bagCount', 'items', 'bags'], order.totalBags) : format(weights.bags);
     const loading = booked.brPOL || order.origin;
     const discharge = booked.brPOD || order.destiny;
     return {
@@ -50,8 +49,8 @@
       packages: [bags && bags + ' BAGS', order.packing].filter(Boolean).join(' · '),
       containerCount: containers.length || order.containerQty,
       containerList: containers.map(item => item.number || item.container).join(' / '),
-      gross: sum(['grossWeightKg', 'grossWeight', 'gross'], savedBL.blf_gross),
-      net: sum(['netWeightKg', 'netWeight', 'net'], savedBL.blf_net || order.totalKg),
+      gross: weights.gross == null ? sum(['grossWeightKg', 'grossWeight', 'gross'], savedBL.blf_gross) : format(weights.gross),
+      net: weights.net == null ? sum(['netWeightKg', 'netWeight', 'net'], savedBL.blf_net || order.totalKg) : format(weights.net),
       lpco: details.lpco_key || details.lpco_number || details.lpco || savedBL.blf_lpco
     };
   }
