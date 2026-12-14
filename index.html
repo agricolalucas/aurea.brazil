@@ -4467,7 +4467,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-invoice">—</td>
               <td>
                 <button class="btn primary" onclick="generateModernCommercialInvoiceDraft()">Gerar Invoice</button>
-                <button class="btn" onclick="generateModernCommercialInvoiceDraft()">Visualizar</button>
+                <button class="btn" onclick="generateModernCommercialInvoiceDraft()">Visualizar / Editar</button>
               </td>
               <td><textarea id="brokerInvoiceRemark" aria-label="REMARK" rows="2" style="min-width:180px;margin:0;padding:4px 6px;resize:vertical" oninput="saveBrokerInvoiceRemark()"></textarea></td>
             </tr>
@@ -4478,7 +4478,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-packing">—</td>
               <td>
                 <button class="btn primary" onclick="generateModernPackingDraft()">Gerar PDF</button>
-                <button class="btn" onclick="generateModernPackingDraft()">Visualizar</button>
+                <button class="btn" onclick="generateModernPackingDraft()">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4489,7 +4489,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-bl">—</td>
               <td>
                 <button class="btn primary" onclick="generateCarrierStyleBL()">Gerar PDF</button>
-                <button class="btn" onclick="generateCarrierStyleBL()">Visualizar</button>
+                <button class="btn" onclick="generateCarrierStyleBL()">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4500,7 +4500,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-origin">—</td>
               <td>
                 <button class="btn primary" onclick="generateFiepOriginDraft()">Gerar PDF</button>
-                <button class="btn" onclick="generateFiepOriginDraft()">Visualizar</button>
+                <button class="btn" onclick="generateFiepOriginDraft()">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4511,7 +4511,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-phyto">—</td>
               <td>
                 <button class="btn primary" onclick="generateMapaPhytoDraft()">Gerar PDF</button>
-                <button class="btn" onclick="generateMapaPhytoDraft()">Visualizar</button>
+                <button class="btn" onclick="generateMapaPhytoDraft()">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4536,7 +4536,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td colspan="3"></td>
               <td>
                 <button class="btn primary" onclick="generateFumigationCertificate()">Gerar PDF</button>
-                <button class="btn" onclick="generateFumigationCertificate()">Visualizar</button>
+                <button class="btn" onclick="generateFumigationCertificate()">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4825,6 +4825,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="toolbar">
     <strong id="aesRemessaPreviewTitle">Nota de remessa</strong>
     <a id="aesRemessaPreviewDownload" class="btn primary" download hidden>Baixar PDF</a>
+    <button id="aesRemessaPreviewEdit" class="btn" type="button" hidden>Editar campos</button>
     <form method="dialog"><button class="btn" autofocus>Fechar</button></form>
   </div>
   <p id="aesRemessaPreviewStatus" class="sub" role="status" hidden>Gerando PDF da minuta…</p>
@@ -7078,9 +7079,6 @@ function saveBrokerInvoiceRemark(){
   }
 }
 
-function renderBrokerInvoiceRemark(remark){
-  return remark?'<div class="section">Remark</div><div class="terms" style="min-height:0;white-space:pre-wrap;overflow-wrap:anywhere">'+escContract(remark)+'</div>':'';
-}
 
 function openBrokerOrder(order,booking,importer,product,origin,destiny){
   window.currentBrokerOrder=order;
@@ -8934,7 +8932,7 @@ async function loadPackingShipment(d){
 const brokerTradeHeaderCss=`
 .trade-document-header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid #172033;padding:0 0 6px;break-inside:avoid}
 .trade-exporter{display:flex;align-items:center;gap:9px;min-width:0}
-.trade-exporter-logo{width:65px;max-height:42px;object-fit:contain;flex:none}
+.trade-exporter-logo{width:31mm;height:18mm;object-fit:contain;flex:none}
 .trade-exporter-info{min-width:0;overflow-wrap:anywhere;white-space:pre-line;line-height:1.25}
 .trade-exporter-name{font-size:12px;font-weight:800}
 .trade-document-title{flex:none;text-align:right}
@@ -8962,7 +8960,7 @@ async function generateModernPackingDraft(){
   const [weights,shipment]=await Promise.all([aesLoadBrokerDocumentCargo(d),loadPackingShipment(d)]);
   if(w.closed)return;
   const exp=lookupUserDetails(shipment.details.cExporter||d.exporter?.company,shipment.exporterId);
-  const shipmentBox=(label,value)=>`<div class="box"><div class="lbl">${label}</div>${esc(value||'—')}</div>`;
+  const shipmentBox=(label,value)=>`<div class="box"><div class="lbl">${label}</div><span data-broker-field="${esc(label)}" data-broker-group="Embarque">${esc(value||'—')}</span></div>`;
   const cargo=weights.containers.map(container=>({
     number:container.number,seal:container.seal||container.carrierSeal,
     type:container.sizeType||container.containerType||d.containerType,
@@ -9010,12 +9008,12 @@ async function generateModernPackingDraft(){
   </style></head><body>
   <main class="page">
   ${brokerTradeDocumentHeader(exp,'PACKING LIST','International Export Shipment')}
-  <div class="ref"><div class="box"><div class="lbl">Packing List / Reference</div><b>${esc(d.order)}</b></div><div class="box"><div class="lbl">Mode of Transport</div>MARITIME</div></div>
+  <div class="ref"><div class="box"><div class="lbl">Packing List / Reference</div><b data-broker-field="Packing List / Reference">${esc(d.order)}</b></div><div class="box"><div class="lbl">Mode of Transport</div><span data-broker-field="Mode of Transport">MARITIME</span></div></div>
   <div class="parties">
-    <div class="party"><div class="lbl">Exporter / Shipper</div>${party(exp)}</div>
-    <div class="party"><div class="lbl">Importer</div>${party(imp)}</div>
-    <div class="party"><div class="lbl">Consignee</div>${party(shipment.consignee)}</div>
-    <div class="party"><div class="lbl">Notify Party</div>${shipment.notify1.company||!shipment.notify2.company?party(shipment.notify1):''}${shipment.notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br>'+party(shipment.notify2)+'</div>':''}</div>
+    <div class="party"><div class="lbl">Exporter / Shipper</div><span data-broker-field="Exporter / Shipper" data-broker-group="Partes">${party(exp)}</span></div>
+    <div class="party"><div class="lbl">Importer</div><span data-broker-field="Importer" data-broker-group="Partes">${party(imp)}</span></div>
+    <div class="party"><div class="lbl">Consignee</div><span data-broker-field="Consignee" data-broker-group="Partes">${party(shipment.consignee)}</span></div>
+    <div class="party"><div class="lbl">Notify Party</div><span data-broker-field="Notify Party" data-broker-group="Partes">${shipment.notify1.company||!shipment.notify2.company?party(shipment.notify1):''}</span>${shipment.notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br><span data-broker-field="Notify Party 2" data-broker-group="Partes">'+party(shipment.notify2)+'</span></div>':''}</div>
   </div>
   <div class="section">Shipment Information</div>
   <div class="ship">
@@ -9023,14 +9021,15 @@ async function generateModernPackingDraft(){
     ${shipmentBox('Shipment Date',shipment.shipmentDate)}${shipmentBox('Incoterm',shipment.incoterm)}${shipmentBox('HS Code',shipment.hsCode)}${shipmentBox('Container Type',d.containerType)}${shipmentBox('No. of Containers',d.containerQty)}
   </div>
   <div class="section">Packing Details</div>
-  <table><colgroup><col style="width:3%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:9%"></colgroup><thead><tr><th>#</th><th>Container No.</th><th>Seal No.</th><th>Size / Type</th><th>Description of Goods</th><th>No. Packages</th><th>Package Type</th><th>Net Wt. KG</th><th>Gross Wt. KG</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b>${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Quantity / Total Net Weight</div><b>${netKg==null?'—':formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b>${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div></div>
-  ${d.invoiceRemark?'<div class="section">Remark</div><div class="remarks" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(d.invoiceRemark)+'</div>':''}
+  <table data-broker-table="Contêineres e mercadoria" data-broker-first-column="1"><colgroup><col style="width:3%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:25%"><col style="width:8%"><col style="width:13%"><col style="width:9%"><col style="width:9%"></colgroup><thead><tr><th>#</th><th>Container No.</th><th>Seal No.</th><th>Size / Type</th><th>Description of Goods</th><th>No. Packages</th><th>Package Type</th><th>Net Wt. KG</th><th>Gross Wt. KG</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="summary"><div class="sum"><div class="lbl">Total Packages</div><b data-broker-field="Total Packages" data-broker-group="Totais">${totalBags==null?'—':formatTotal(totalBags)}</b></div><div class="sum"><div class="lbl">Quantity / Total Net Weight</div><b data-broker-field="Quantity / Total Net Weight" data-broker-group="Totais">${netKg==null?'—':formatTotal(netKg)+' KG'}</b></div><div class="sum"><div class="lbl">Total Gross Weight</div><b data-broker-field="Total Gross Weight" data-broker-group="Totais">${grossKg==null?'—':formatTotal(grossKg)+' KG'}</b></div></div>
+  <div data-broker-optional ${d.invoiceRemark?'':'hidden'}><div class="section">Remark</div><div class="remarks" style="white-space:pre-wrap;overflow-wrap:anywhere" data-broker-field="Remark">${esc(d.invoiceRemark||'')}</div></div>
   <div class="signature"><div class="line"><b>Prepared / Authorized by Exporter</b><br>${esc(exp.company||'')}</div><div class="line"><b>Date / Signature</b></div></div>
   <div class="footer">PACKING LIST · ${esc(d.order)}</div>
   </main>
   <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
   w.document.close();
+ window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint'});
   }catch(error){
     if(!w.closed)w.document.body.textContent='Não foi possível abrir o Packing List. '+error.message;
   }
@@ -9130,12 +9129,12 @@ async function generateModernCommercialInvoiceDraft(){
    return `<tr><td>${value(container.number)}</td><td>${value(container.seal||container.carrierSeal)}</td><td class="right">${tare}</td><td class="right">${weight(net>0?net:null)}</td><td class="right">${weight(gross>0?gross:null)}</td><td class="right">${number(bags>0?bags:null,0)}</td></tr>`;
  }).join('');
  const containerList=containerRows
-   ? `<table class="invoice-containers"><thead><tr><th>Container</th><th>Seal</th><th class="right">Tare</th><th class="right">Net Weight</th><th class="right">Gross Weight</th><th class="right">Bags</th></tr></thead><tbody>${containerRows}</tbody></table>`
+   ? `<table class="invoice-containers" data-broker-table="Contêineres"><thead><tr><th>Container</th><th>Seal</th><th class="right">Tare</th><th class="right">Net Weight</th><th class="right">Gross Weight</th><th class="right">Bags</th></tr></thead><tbody>${containerRows}</tbody></table>`
    : (road?'':'<div>No containers registered</div>');
  const advance=Number(details.contractAdvancePercent);
  const paymentAdvance=details.contractAdvanceRequired==='yes'&&advance>0?'<b>Advance payment</b> '+esc(advance)+'%<br>':'';
  const bank=details._selectedBankData?renderPdfBankDetails(details._selectedBankData):value(details.contractBankData);
- const shippingBox=(label,text)=>`<div class="box"><div class="lbl">${label}</div>${value(text)}</div>`;
+ const shippingBox=(label,text)=>`<div class="box"><div class="lbl">${label}</div><span data-broker-field="${esc(label)}" data-broker-group="Embarque">${value(text)}</span></div>`;
  const showForecast=Boolean(forecast&&forecast!=='—');
  const routeFields=road
    ? shippingBox('Place of Loading',details.contractRoadLoading||contract.port_of_loading||roadValues('loadingPlace')||schedule.loadingPlace||schedule.programLoadingPlace||schedule.origin)
@@ -9177,24 +9176,25 @@ async function generateModernCommercialInvoiceDraft(){
  </style></head><body>
  <div class="page">
  ${brokerTradeDocumentHeader(exp,'COMMERCIAL INVOICE','International Trade Document')}
- <div class="ref"><div class="box"><div class="lbl">Invoice / Order Reference</div><b>${esc(d.order)}</b></div>${road?shippingBox('Means of Transport','Road'):shippingBox('Booking',bookingNumber)}<div class="box"><div class="lbl">Currency</div><b>${value(currency)}</b></div></div>
- <div class="parties"><div class="party"><div class="lbl">Exporter / Seller</div>${party(exp)}</div><div class="party"><div class="lbl">Importer / Buyer</div>${party(imp)}</div>
- <div class="party"><div class="lbl">Consignee</div>${party(consignee)}</div>
- <div class="party"><div class="lbl">Notify Party</div>${notify1.company||!notify2.company?party(notify1):''}${notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br>'+party(notify2)+'</div>':''}</div></div>
+ <div class="ref"><div class="box"><div class="lbl">Invoice / Order Reference</div><b data-broker-field="Invoice / Order Reference">${esc(d.order)}</b></div>${road?shippingBox('Means of Transport','Road'):shippingBox('Booking',bookingNumber)}<div class="box"><div class="lbl">Currency</div><b data-broker-field="Currency">${value(currency)}</b></div></div>
+ <div class="parties"><div class="party"><div class="lbl">Exporter / Seller</div><span data-broker-field="Exporter / Seller" data-broker-group="Partes">${party(exp)}</span></div><div class="party"><div class="lbl">Importer / Buyer</div><span data-broker-field="Importer / Buyer" data-broker-group="Partes">${party(imp)}</span></div>
+ <div class="party"><div class="lbl">Consignee</div><span data-broker-field="Consignee" data-broker-group="Partes">${party(consignee)}</span></div>
+ <div class="party"><div class="lbl">Notify Party</div><span data-broker-field="Notify Party" data-broker-group="Partes">${notify1.company||!notify2.company?party(notify1):''}</span>${notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br><span data-broker-field="Notify Party 2" data-broker-group="Partes">'+party(notify2)+'</span></div>':''}</div></div>
  <div class="section">Shipment & Commercial Terms</div>
  <div class="ship">${routeFields}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
  <div class="section">Goods & Values</div>
- <table class="goods"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil<br>Incoterm: ${value(incoterm)}<br>Packing: ${value(packing)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b>${money(total)}</b></td></tr></tbody></table>
- <div class="summary"><div><span>Advance</span><b>${money(advanceCents/100)}</b></div><div><span>Balance</span><span>${money(balance)}</span></div><div class="total"><span>TOTAL</span><span>${money(total)}</span></div></div>
+ <table class="goods" data-broker-table="Mercadoria e valores"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil<br>Incoterm: ${value(incoterm)}<br>Packing: ${value(packing)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b data-broker-field="Total Amount" data-broker-group="Mercadoria e valores" data-broker-link="invoice-total">${money(total)}</b></td></tr></tbody></table>
+ <div class="summary"><div><span>Advance</span><b data-broker-field="Advance" data-broker-group="Mercadoria e valores">${money(advanceCents/100)}</b></div><div><span>Balance</span><span data-broker-field="Balance" data-broker-group="Mercadoria e valores">${money(balance)}</span></div><div class="total"><span>TOTAL</span><span data-broker-field="TOTAL" data-broker-group="Mercadoria e valores" data-broker-link="invoice-total">${money(total)}</span></div></div>
  <div class="section">Shipment Weights & Payment</div>
  <div class="grid2 invoice-payment">
- <div class="terms">${containerList}<div class="invoice-weights"><div><div class="lbl">Total Net Weight</div><b>${weight(netKg)}</b></div><div><div class="lbl">Total Gross Weight</div><b>${weight(grossKg)}</b></div></div></div>
- <div><div class="terms"><div class="lbl">Payment Terms / Order</div>${paymentAdvance}${multiline(details.contractPaymentDescription)}</div><div class="terms"><div class="lbl">Bank Details</div>${bank}</div></div>
+ <div class="terms">${containerList}<div class="invoice-weights"><div><div class="lbl">Total Net Weight</div><b data-broker-field="Total Net Weight" data-broker-group="Totais">${weight(netKg)}</b></div><div><div class="lbl">Total Gross Weight</div><b data-broker-field="Total Gross Weight" data-broker-group="Totais">${weight(grossKg)}</b></div></div></div>
+ <div><div class="terms"><div class="lbl">Payment Terms / Order</div><span data-broker-field="Payment Terms / Order" data-broker-group="Pagamento">${paymentAdvance}${multiline(details.contractPaymentDescription)}</span></div><div class="terms"><div class="lbl">Bank Details</div><div data-broker-field="Bank Details" data-broker-group="Pagamento">${bank}</div></div></div>
  </div>
- ${renderBrokerInvoiceRemark(d.invoiceRemark)}
+ <div data-broker-optional ${d.invoiceRemark?'':'hidden'}><div class="section">Remark</div><div class="terms" style="min-height:0;white-space:pre-wrap;overflow-wrap:anywhere" data-broker-field="Remark">${esc(d.invoiceRemark||'')}</div></div>
  <div class="invoice-seller-signature line"><b>EXPORTER / SELLER</b><br>${esc(exp.company||'')}</div>
  </div><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
  w.document.close();
+ window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint'});
  }catch(error){
   if(!w.closed)w.document.body.textContent='Não foi possível abrir a Commercial Invoice. '+error.message;
  }
@@ -14208,12 +14208,14 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  const remessaPreview=$('aesRemessaPreview');
  const remessaStatus=$('aesRemessaPreviewStatus');
  const remessaFrame=$('aesRemessaPreviewFrame');
- const remessaDownload=$('aesRemessaPreviewDownload');
+ const remessaDownload=$('aesRemessaPreviewDownload'),remessaEdit=$('aesRemessaPreviewEdit');
  let remessaPreviewUrl,remessaPreviewVersion=0;
  function clearRemessaPreview(){
   remessaFrame.hidden=true;
   remessaFrame.removeAttribute('src');
   remessaDownload.hidden=true;
+  remessaEdit.hidden=true;
+  remessaEdit.onclick=null;
   remessaDownload.removeAttribute('href');
   if(remessaPreviewUrl)URL.revokeObjectURL(remessaPreviewUrl);
   remessaPreviewUrl=undefined;
@@ -14223,15 +14225,18 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   remessaPreviewVersion++;
   clearRemessaPreview();
  });
- async function showMinutaPdf(title,parts,build){
+ async function showMinutaPdf(title,parts,build,edit){
   if(remessaPreview.open)return;
+  remessaPreview.showModal();
+  return renderMinutaPdf(title,parts,build,edit);
+ }
+ async function renderMinutaPdf(title,parts,build,edit){
   const version=++remessaPreviewVersion;
   clearRemessaPreview();
   $('aesRemessaPreviewTitle').textContent=title;
   remessaFrame.title='PDF · '+title;
   remessaStatus.textContent='Gerando PDF…';
   remessaStatus.hidden=false;
-  remessaPreview.showModal();
   try{
    const pdf=await build(await loadRemessaPdfLibrary());
    if(!remessaPreview.open||version!==remessaPreviewVersion)return;
@@ -14242,6 +14247,10 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    remessaFrame.src=remessaPreviewUrl;
    remessaFrame.hidden=false;
    remessaDownload.hidden=false;
+   if(edit){
+    remessaEdit.hidden=false;
+    remessaEdit.onclick=()=>edit(()=>renderMinutaPdf(title,parts,build,edit),()=>remessaPreview.close());
+   }
    remessaStatus.hidden=true;
   }catch(e){
    if(!remessaPreview.open||version!==remessaPreviewVersion)return;
@@ -17664,14 +17673,22 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 
 </style>
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
-<script src="js/broker-certificates.js?v=20261214-order-bl"></script>
-<script src="js/house-bill-of-lading.js?v=20261214-order-bl"></script>
-<script src="js/broker-unitization.js?v=20261206"></script>
+<script src="js/broker-pdf-editor.js?v=20261214"></script>
+<script src="js/broker-certificates.js?v=20261214-pdf-editor"></script>
+<script src="js/house-bill-of-lading.js?v=20261214-pdf-editor"></script>
+<script src="js/broker-unitization.js?v=20261214-pdf-editor"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">
     <h2 id="brokerVgmTitle">Declaração VGM</h2>
     <p id="brokerVgmStatus" role="status"></p>
     <div id="brokerVgmFields" hidden>
+      <div class="grid4">
+        <label>Booking<input name="booking" maxlength="40" required></label>
+        <label>Navio<input name="vessel" maxlength="80"></label>
+        <label>Viagem<input name="voyage" maxlength="40"></label>
+        <label>Porto de embarque<input name="origin" maxlength="80"></label>
+        <label>Porto de descarga<input name="destination" maxlength="80"></label>
+      </div>
       <div class="grid4">
         <label>Responsável<input name="submitter" maxlength="100" required></label>
         <label>Tipo de documento<select name="documentType"><option>CPF</option><option>Passport</option><option>Other</option></select></label>
@@ -17693,7 +17710,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     </div>
   </form>
 </dialog>
-<script src="js/broker-vgm.js?v=20261214-gross"></script>
+<script src="js/broker-vgm.js?v=20261214-pdf-editor"></script>
 <script src="js/contract-list-presentation.js?v=20261211-locais"></script>
 </body>
 </html>

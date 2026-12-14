@@ -121,7 +121,7 @@
         doc.addPage();
         y = 12;
         heading();
-        row(['PO:', order], referenceWidths);
+        row(references.find(([label]) => label === 'PO'), referenceWidths);
         y += 4;
         row(columns, widths, { bold: true });
       }
@@ -134,8 +134,23 @@
   window.generateBrokerUnitization = () => {
     const order = brokerOrderData();
     if (!order.order) return notify('Selecione uma ordem para emitir a minuta de unitização.');
-    return window.aesPreviewPdf('Minuta de unitização', ['unitizacao', order.order], async Pdf => {
-      return buildPdf(Pdf, await unitizationData(order), order.order);
-    });
+    const data = unitizationData(order);
+    return window.aesPreviewPdf('Minuta de unitização', ['unitizacao', order.order],
+      async Pdf => buildPdf(Pdf, await data, order.order), async refresh => {
+        const { exporter, references, containers } = await data;
+        const field = (label, value, update, group) => ({label, value: String(value ?? ''), update, group});
+        const fields = [
+          ...[['Empresa', 'company'], ['Endereço', 'address'], ['País', 'country'], ['E-mail', 'email'],
+            ['Telefone', 'phone'], ['CNPJ', 'tax']].map(([label, key]) =>
+              field(label, exporter[key], value => { exporter[key] = value; }, 'Exportador')),
+          ...references.map(reference =>
+            field(reference[0], reference[1], value => { reference[1] = value; }, 'Referências')),
+          ...containers.flatMap((container, index) =>
+            [['Número', 'number'], ['Tara', 'tare'], ['Lacre', 'seal'], ['NF-e', 'invoice'],
+              ['Peso', 'weight'], ['Sacas', 'bags']].map(([label, key]) =>
+                field(label, container[key], value => { container[key] = value; }, 'Contêiner ' + (index + 1))))
+        ];
+        window.aesBrokerPdfEditor.editFields(document, fields, refresh);
+      });
   };
 })();

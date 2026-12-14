@@ -104,8 +104,8 @@
     };
   }
 
-  const field = (name, value, x, y, width, height, style = '') => value
-    ? `<div class="field ${style}" data-field="${esc(name)}" style="left:${x}pt;top:${y}pt;width:${width}pt;height:${height}pt">${esc(value)}</div>` : '';
+  const field = (name, value, x, y, width, height, style = '', group = 'Conhecimento de embarque') =>
+    `<div class="field ${style}" data-field="${esc(name)}" data-broker-field="${esc(name)}" data-broker-group="${esc(group)}" style="left:${x}pt;top:${y}pt;width:${width}pt;height:${height}pt">${esc(value ?? '')}</div>`;
   const page = (index, body = '') => `<section class="sheet">
     <img class="template" alt="Bill of Lading template, page ${index}" src="${esc(templateUrl(index))}">${body}
   </section>`;
@@ -130,7 +130,7 @@
       field('Voyage No.', d.voyage, 156, 286.4, 107, 6.4, 'single'),
       field('Port of Discharge', d.discharge, 41, 302.9, 108, 6.4, 'single'),
       field('Place of Delivery', d.delivery, 156, 302.9, 107, 6.4, 'single'),
-      field('Marks header', 'CONTAINER NO. / SEAL NO.:', 40, 355, 108, 6.7, 'center bold single'),
+      '<div class="field center bold single" style="left:40pt;top:355pt;width:108pt;height:6.7pt">CONTAINER NO. / SEAL NO.:</div>',
       field('Marks and Numbers', d.marks, 40, 362, 108, 314, 'center bold'),
       field('Packages', d.packages, 154, 355, 62, 323, 'center bold'),
       field('Description of Goods', d.description, 223, 355, 180, 326, 'bold'),
@@ -150,7 +150,7 @@
     const table = d.containers.slice(0, 18).map((container, index) =>
       rowValues(container, d).map((value, column) => {
         const [left,width] = columns[column];
-        return field(continuationColumns[column], value, left, 74 + index * 7, width, 6.7, 'center bold single');
+        return field(continuationColumns[column], value, left, 74 + index * 7, width, 6.7, 'center bold single', 'Contêiner ' + (index + 1));
       }).join('')
     ).join('');
     return page(2, table + field('Total Number of Containers and/or Packages', d.packagesInWords, 42, 246, 220, 26, 'bold'));
@@ -160,9 +160,9 @@
     const extraRows = d.containers.slice(18).map(container =>
       '<tr>' + rowValues(container, d).map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>'
     ).join('');
-    return `<section class="appendix" ${extraRows ? '' : 'hidden'}><h2>Bill of Lading · Continuation</h2>
+    return `<section class="appendix" data-has-containers="${extraRows ? 'yes' : 'no'}" ${extraRows ? '' : 'hidden'}><h2>Bill of Lading · Continuation</h2>
       <p>${esc(d.bill || d.booking)}</p>${extraRows ?
-      '<table><thead><tr>' + continuationColumns.map(title => '<th>' + title + '</th>').join('') + '</tr></thead><tbody>' + extraRows + '</tbody></table>' : ''}
+      '<table data-broker-table="Contêineres adicionais"><thead><tr>' + continuationColumns.map(title => '<th>' + title + '</th>').join('') + '</tr></thead><tbody>' + extraRows + '</tbody></table>' : ''}
       <div data-overflow-fields></div>
     </section>`;
   }
@@ -204,7 +204,11 @@
 
   function fitFields(document) {
     const extra = document.querySelector('[data-overflow-fields]');
-    for (const field of document.querySelectorAll('.field')) {
+    extra.replaceChildren();
+    extra.parentElement.hidden = extra.parentElement.dataset.hasContainers !== 'yes';
+    for (const field of document.querySelectorAll('.field[data-field]')) {
+      field.style.removeProperty('font-size');
+      field.style.removeProperty('letter-spacing');
       const size = parseFloat(document.defaultView.getComputedStyle(field).fontSize);
       if (field.scrollHeight > field.clientHeight + 1 || field.scrollWidth > field.clientWidth + 1) {
         field.style.fontSize = (size * .88) + 'px';
@@ -239,6 +243,7 @@
       const button = doc.querySelector('.print-bar button');
       button.disabled = false;
       button.onclick = () => preview.print();
+      window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print-bar', onApply: () => fitFields(doc)});
     } catch (error) {
       if (!preview.closed) preview.document.body.textContent = 'Não foi possível abrir a minuta do BL. ' + error.message;
     }

@@ -55,7 +55,7 @@
     };
   }
 
-  const field = (label, value, className = '') => `<div class="field ${className}"><b>${label}</b><div>${esc(value)}</div></div>`;
+  const field = (label, value, className = '') => `<div class="field ${className}"><b>${label}</b><div data-broker-field="${esc(label || 'Additional declaration')}">${esc(value)}</div></div>`;
   const band = label => `<div class="band">${label}</div>`;
   const kg = value => value && value + ' KG';
   const row = (label, value) => `<tr><th scope="row">${label}</th><td>${esc(value)}</td></tr>`;
@@ -103,7 +103,7 @@
               labeled('Date', date(details.commercial_invoice_date))].filter(Boolean).join('     '))}
           </div>
         </div>
-        <table class="origin-goods">
+        <table class="origin-goods" data-broker-table="Mercadoria">
           <colgroup><col style="width:10%"><col style="width:62%"><col style="width:11%"><col style="width:17%"></colgroup>
           <thead><tr><th>7. Tariff item number</th><th>8. Goods Description</th><th>9. Origin Criteria</th><th>10. Gross Mass (Kg) or other Measure (litres, m³, etc)</th></tr></thead>
           <tbody><tr><td>${esc(String(d.hsCode || '').replace(/\D/g, '').slice(0, 6))}</td><td>${esc(lines(d.product, labeled('NCM / H.S. CODE', d.hsCode)))}</td><td>${esc(details.origin_criterion)}</td><td>${esc(kg(d.gross))}</td></tr></tbody>
@@ -126,7 +126,7 @@
       <div class="form government">
         <img class="phyto-logo" alt="Brasão do Brasil" src="${esc(emblem)}">
         <h1>CERTIFICADO FITOSSANITÁRIO<br><strong>PHYTOSANITARY CERTIFICATE</strong></h1>
-        <div class="serial">Nº ${esc(d.lpco)}</div>
+        <div class="serial">Nº <span data-broker-field="LPCO / Número do certificado">${esc(d.lpco)}</span></div>
         <p>MINISTÉRIO DA AGRICULTURA, PECUÁRIA E ABASTECIMENTO<br>DEPARTAMENTO DE SANIDADE VEGETAL<br>
           ORGANIZAÇÃO NACIONAL DE PROTEÇÃO FITOSSANITÁRIA DO BRASIL<br><b>PLANT PROTECTION ORGANIZATION OF BRAZIL</b></p>
       </div>
@@ -190,16 +190,16 @@
     const treatmentRow = (label, value) => `<tr><th scope="row">${label}</th><td colspan="3">${esc(value)}</td></tr>`;
     return `<main class="fumigation">
       <h1>FUMIGATION / FUMIGAÇÃO</h1>
-      <p class="fumigation-number"><b>No ${esc(details.fumigation_certificate_number)}</b></p>
+      <p class="fumigation-number"><b>No <span data-broker-field="Número do certificado">${esc(details.fumigation_certificate_number)}</span></b></p>
       <p><b>We hereby certify that the undermentioned goods, installations or accommodations are treated according to international regulations and under the supervision of the Ministry of Agriculture.</b></p>
-      <table class="fumigation-shipment"><tbody>${rows([
+      <table class="fumigation-shipment" data-broker-table="Embarque"><tbody>${rows([
         ['VESSEL', d.vessel], ['SHIPPER', party(d.exporter)], ['DESCRIPTION OF GOODS', d.product],
         ['QUANTITY OF PACKAGES', [d.packages, d.containerCount && 'IN ' + d.containerCount + ' CONTAINERS'].filter(Boolean).join(', ')],
         ['GROSS WEIGHT', kg(d.gross)], ['NET WEIGHT', kg(d.net)], ['PORT OF LOADING', d.loading],
         ['PORT OF DISCHARGE', d.discharge], ['CONSIGNEE', d.consigneeName], ['NOTIFY', d.notify],
         ['ALSO NOTIFY', d.alsoNotify], ['HOUSE BILL OF LADING', d.bill], ['LOT NUMBER', order.order], ['H.S. CODE', d.hsCode]
       ])}</tbody></table>
-      <table class="fumigation-treatment"><colgroup><col style="width:27.5%"><col style="width:26%"><col style="width:20%"><col style="width:26.5%"></colgroup><tbody>
+      <table class="fumigation-treatment" data-broker-table="Tratamento"><colgroup><col style="width:27.5%"><col style="width:26%"><col style="width:20%"><col style="width:26.5%"></colgroup><tbody>
         ${treatmentRow('DATE OF FUMIGATION', date(program.fumigationDate))}
         ${timeRow(program.fumigationTime, conclusion)}
         ${treatmentRow('DATE OF VENTILATION', date(details.fumigation_ventilation_date || program.fumigationVentilationDate))}
@@ -212,7 +212,7 @@
         ${treatmentRow('EXPOSURE TIME', program.fumigationExposureTime)}
         ${treatmentRow('CONTAINERS NUMBERS', d.containerList)}
       </tbody></table>
-      <p class="fumigation-issue">Place and date: ${esc([details.fumigation_issue_place, date(details.fumigation_issue_date)].filter(Boolean).join(', '))}</p>
+      <p class="fumigation-issue">Place and date: <span data-broker-field="Place and date">${esc([details.fumigation_issue_place, date(details.fumigation_issue_date)].filter(Boolean).join(', '))}</span></p>
     </main>`;
   }
 
@@ -299,6 +299,7 @@
       preview.document.open();
       preview.document.write(certificateHtml(title + ' ' + order.order, render(data), paper));
       preview.document.close();
+      window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print'});
     } catch (error) {
       if (!preview.closed) preview.document.body.textContent = 'Não foi possível gerar o certificado. ' + error.message;
     }

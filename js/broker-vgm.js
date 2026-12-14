@@ -11,6 +11,7 @@
   const documentNumber = form.elements.namedItem('documentNumber');
   const commonDate = form.elements.namedItem('verificationDate');
   const confirmed = form.elements.namedItem('confirmed');
+  const routeFields = ['booking', 'vessel', 'voyage', 'origin', 'destination'];
   const weightFormat = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 3, maximumFractionDigits: 3
   });
@@ -173,6 +174,7 @@
         origin: data.booked.brPOL || order.origin,
         destination: data.booked.brPOD || order.destiny
       };
+      routeFields.forEach(key => { form.elements.namedItem(key).value = shipment[key] || ''; });
       containerRows = containers.map(containerRow);
       status.textContent = 'Booking ' + booking;
       fields.hidden = false;
@@ -192,8 +194,9 @@
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!shipment) return;
-    if (!submitter.value.trim() || !documentNumber.value.trim()) {
-      status.textContent = 'Informe o responsável e o número do documento.';
+    const route = Object.fromEntries(routeFields.map(key => [key, form.elements.namedItem(key).value.trim()]));
+    if (!route.booking || !submitter.value.trim() || !documentNumber.value.trim()) {
+      status.textContent = 'Informe o booking, o responsável e o número do documento.';
       return;
     }
     const missingDate = containerRows.find(item => !item.date.value && !commonDate.value);
@@ -207,10 +210,13 @@
       date: date.value || commonDate.value
     }));
     const data = {
-      ...shipment, containers, submitter: submitter.value.trim(),
+      order: shipment.order, ...route, containers, submitter: submitter.value.trim(),
       documentType: documentType.value, documentNumber: documentNumber.value.trim()
     };
-    status.textContent = 'Booking ' + shipment.booking;
-    window.aesPreviewPdf('Declaração VGM', ['vgm', data.order], Pdf => buildPdf(Pdf, data));
+    status.textContent = 'Booking ' + route.booking;
+    window.aesPreviewPdf('Declaração VGM', ['vgm', data.order], Pdf => buildPdf(Pdf, data), (_, closePreview) => {
+      closePreview();
+      submitter.focus();
+    });
   });
 })();
