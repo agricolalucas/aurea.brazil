@@ -233,9 +233,16 @@ function tradeOrder(d,side){const flow=d[side+'_flow']||{},c=flow.commercial||{}
 return {key:'trade:'+d.id+':'+side,source:'trade',id:d.id,side,label:d.trade_number+' · '+(side==='purchase'?'Compra':'Revenda'),number:d.trade_number,contract:side==='purchase'?d.purchase_contract_number:d.sale_proforma_number,exporter:companyName(flow.parties?.exporter||(side==='purchase'?d.supplier_id:d.trader_company_id)),importer:companyName(flow.parties?.importer||(side==='purchase'?d.trader_company_id:d.buyer_id)),booking:si.booking||'',bl:si.bl||'',vessel:si.vessel||'',voyage:si.voyage||'',pol:si.pol||flow.model?.pol||'',pod:si.pod||flow.model?.pod||'',etd:si.etd||'',eta:si.eta||'',product:c.product||d.product||'',quantity:qty,unit:c.unit||d.unit||'',unit_price:price,total:Math.round(qty*price*100)/100,currency:d.currency||'USD'};}
 async function load(){if(!db())throw Error('Entre no sistema para acessar as notas.');let deals,contracts,bookings;[records,companies,deals,contracts,bookings,banks]=await Promise.all([all('aes_claim_notes'),all('companies','id,name,address,tax_id,country,email,logo_data'),all('aes_trader_deals'),all('contracts'),all('aes_booking_requests'),all('bank_accounts')]);
 linkedOrders=deals.filter(d=>!d.sale_flow?.deleted_at).flatMap(d=>['purchase','sale'].map(side=>tradeOrder(d,side)));
-for(const c of contracts){const bs=bookings.filter(b=>String(b.contract_id)===String(c.id)||b.order_number===c.order_number),values=k=>[...new Set(bs.map(b=>k==='booking'?(b.booking_number||b.payload?.brBookingNo):b.payload?.[k]).filter(Boolean))].join(' / ');linkedOrders.push({key:'contract:'+c.id,source:'contract',id:c.id,label:c.order_number+' · Contrato de exportação',number:c.order_number,contract:c.contract_number||'',exporter:companyName(c.exporter_id),importer:companyName(c.importer_id),product:c.product||'',quantity:Number(c.quantity_mt)||0,unit:'MT',unit_price:Number(c.unit_price)||0,total:Math.round(Number(c.quantity_mt||0)*Number(c.unit_price||0)*100)/100,currency:c.currency||'USD',booking:values('booking'),vessel:values('brVessel'),voyage:values('brVoyage'),pol:values('brPOL')||c.port_of_loading||'',pod:values('brPOD')||c.port_of_discharge||'',etd:values('brETD'),eta:values('brETA'),bl:c.details?.bl||c.details?.bl_number||''});}
+for(const c of contracts){const bs=bookings.filter(b=>String(b.contract_id)===String(c.id)||b.order_number===c.order_number),values=k=>[...new Set(bs.map(b=>k==='booking'?(b.booking_number||b.payload?.brBookingNo):b.payload?.[k]).filter(Boolean))].join(' / ');linkedOrders.push({key:'contract:'+c.id,source:'contract',id:c.id,label:c.order_number+' · Contrato de exportação',number:c.order_number,contract:c.contract_number||'',exporter:companyName(c.exporter_id),importer:companyName(c.importer_id),product:c.product||'',quantity:Number(c.quantity_mt)||0,unit:'MT',unit_price:Number(c.unit_price)||0,total:Math.round(Number(c.quantity_mt||0)*Number(c.unit_price||0)*100)/100,currency:c.currency||'USD',booking:values('booking'),vessel:values('brVessel'),voyage:values('brVoyage'),pol:values('brPOL')||c.port_of_loading||'',pod:values('brPOD')||c.port_of_discharge||'',etd:values('brETD'),eta:values('brETA'),bl:aesOrderBLNumber(c.details||{},bs.slice().sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0]?.payload||c.details?.booking_request||{})});}
 records.sort((a,b)=>b.issue_date.localeCompare(a.issue_date)||b.created_at.localeCompare(a.created_at));}
 function resolveOrder(r){return r.order_details?.key?r.order_details:{};}
+async function updateClaimBLReference(note){
+ const order=resolveOrder(note);
+ if(order.source!=='contract'&&!String(order.key||'').startsWith('contract:'))return note;
+ const bl=await aesReadOrderBLNumber(order.number,order.id).catch(()=>null);
+ return bl==null?note:{...note,order_details:{...order,bl}};
+}
+
 function showOrder(f,o){f.dataset.orderDetails=JSON.stringify(o||{});const box=f.querySelector('[data-order-preview]');box.textContent=o?.key?[o.product,o.quantity?o.quantity+' '+o.unit:'',o.booking?'Booking: '+o.booking:'',o.vessel,o.eta?'ETA: '+o.eta:''].filter(Boolean).join(' · '):'Selecione a ordem vinculada para trazer os dados para o PDF.';}
 
 const noteStates={pending:'Pendente',sent:'Enviada',paid:'Paga',cancelled:'Cancelada'};
@@ -282,7 +289,7 @@ async function pdf(r){if(!r)return;const w=window.open('','_blank');if(!w)return
    if(error)throw error;
    registry=data;
   }
-  w.document.write(pdfHtml(r,registry));w.document.close();
+  w.document.write(pdfHtml(await updateClaimBLReference(r),registry));w.document.close();
  }catch(error){w.close();throw Error('Não foi possível atualizar os dados do cadastro para o PDF: '+error.message);}
 const images=[...w.document.images];Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=img.onerror=resolve;setTimeout(resolve,10000);}))).then(()=>{w.focus();w.print();});}
 

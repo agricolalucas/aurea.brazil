@@ -90,7 +90,7 @@
     return {
       exporter, movement, shipper:party(shipper), carrier:party(carrier), consignee:party(consignee),
       notify:party(notify), notify2:party(shipment.notify2), loading, discharge, description,
-      booking:shipment.booking, bill:aesOrderBLNumber(details, booked, savedBL),
+      booking:shipment.booking, bill:shipment.blNumber,
       receipt:savedBL.blf_place_receipt || booked.placeOfReceipt || loading,
       delivery:savedBL.blf_place_delivery || booked.placeOfDelivery || discharge,
       vessel:shipment.vessel, voyage:booked.brVoyage || booked.voyage || savedBL.blf_voyage,

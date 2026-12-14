@@ -5764,9 +5764,9 @@ function updateLabelPreview(){
 });
 function aesSIRequired(label,value){const clean=String(value||'').trim();const missing=!clean||clean==='—'||clean==='-';return '<div style="padding:3px 5px;'+(missing?'background:#fff2a8;color:#713f12;font-weight:700;':'')+'"><b>'+escContract(label)+':</b> '+(missing?'OBRIGATÓRIO — NÃO PREENCHIDO':escContract(clean))+'</div>'}
 function aesSIPartyComplete(id,title){const name=fieldVal(id),d=lookupUserDetails(name);return '<div style="border:1px solid #d9dee5;padding:8px;margin-bottom:8px;break-inside:avoid"><div style="font-weight:700;margin-bottom:4px">'+escContract(title)+'</div>'+aesSIRequired('Nome',name)+aesSIRequired('Endereço',d.address)+aesSIRequired('País',d.country)+aesSIRequired('Identificação fiscal / registro',d.tax)+aesSIRequired('Email',d.email)+aesSIRequired('Nome de Contato',d.contact)+aesSIRequired('Phone',d.phone)+'</div>'}
-function aesSICompletePreview(){
+function aesSICompletePreview(blNumber=aesCachedOrderBLNumber(fieldVal('contractOrderNumber'))){
  const parties=[['siShipper','Embarcador'],['siConsignee','Consignatário'],['siNotify1','Notificado 1'],['siNotify2','Notificado 2']];
- document.getElementById('siPreviewBl').innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+parties.map(([id,title])=>aesSIPartyComplete(id,title)).join('')+'</div>'+aesSIRequired('Descrição das mercadorias (somente BL)',fieldVal('siGoods'))+aesSIRequired('HS Code',fieldVal('contractHsCode'))+aesSIRequired('Prazo livre no destino',fieldVal('siFreeTime'));
+ document.getElementById('siPreviewBl').innerHTML=(blNumber?'<div><b>BL Nº:</b> '+escContract(blNumber)+'</div>':'')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+parties.map(([id,title])=>aesSIPartyComplete(id,title)).join('')+'</div>'+aesSIRequired('Descrição das mercadorias (somente BL)',fieldVal('siGoods'))+aesSIRequired('HS Code',fieldVal('contractHsCode'))+aesSIRequired('Prazo livre no destino',fieldVal('siFreeTime'));
  const country=lookupUserDetails(fieldVal('siConsignee')).country;
  const egypt=/(?:egypt|egito|egypte|\bEG\b)/i.test(country+' '+fieldVal('contractPortDestiny'));
  const phyto=document.getElementById('siPreviewPhyto');
@@ -7140,7 +7140,7 @@ function brokerOrderData(){
   const containers=(window.containerRecordsByOrder&&window.containerRecordsByOrder[order])||[];
   const totalKg=trucks.reduce((a,x)=>a+Number(x.totalKg||x.weight||0),0);
   const totalBags=trucks.reduce((a,x)=>a+Number(x.bags||0),0);
-  return {order,booking,importer,exporter,product,origin,destiny,trucks,containers,totalKg,totalBags,
+  return {order,booking,blNumber:aesCachedOrderBLNumber(order),importer,exporter,product,origin,destiny,trucks,containers,totalKg,totalBags,
     packing:row?.children[4]?.innerText||'', containerType:row?.children[5]?.innerText||'',
     containerQty:row?.children[6]?.innerText||'', description:row?.children[7]?.innerText||product,
     quantityTon:row?.children[8]?.innerText||'', shipment:row?.children[14]?.innerText||'',
@@ -7153,7 +7153,7 @@ function brokerParty(title,p){
 }
 function brokerDraftHTML(id,name,d){
   const containerText=d.containers.length?d.containers.map(x=>escContract(x.container||x.number||'')).filter(Boolean).join(' / '):'Pulled from Order Containers when registered';
-  const common=`<div class="head"><div><div class="brand">${escContract(d.exporter.company||'EXPORTER')}</div><div class="small">${escContract(d.exporter.address||'')} ${escContract(d.exporter.country||'')}</div></div><div class="meta"><b>ORDER ${escContract(d.order)}</b><br>BOOKING ${escContract(d.booking)}</div></div>`;
+  const common=`<div class="head"><div><div class="brand">${escContract(d.exporter.company||'EXPORTER')}</div><div class="small">${escContract(d.exporter.address||'')} ${escContract(d.exporter.country||'')}</div></div><div class="meta"><b>ORDER ${escContract(d.order)}</b><br>BOOKING ${escContract(d.booking)}${d.blNumber?'<br>BL Nº '+escContract(d.blNumber):''}</div></div>`;
   if(id==='invoice') return common+`<h1>COMMERCIAL INVOICE - DRAFT</h1><div class="parties">${brokerParty('EXPORTER / SHIPPER',d.exporter)}${brokerParty('IMPORTER',d.importer)}</div><h2>Commercial / Shipment Data</h2><table><tr><th>Product</th><th>Quantity</th><th>Packing</th><th>Port of Loading</th><th>Port of Discharge</th><th>Shipment</th></tr><tr><td>${escContract(d.product)}</td><td>${escContract(d.quantityTon)} MT</td><td>${escContract(d.packing)}</td><td>${escContract(d.origin)}</td><td>${escContract(d.destiny)}</td><td>${escContract(d.shipment)}</td></tr></table><h2>Containers / Loading</h2><div class="note">Containers: ${containerText}<br>Total loaded: ${d.totalKg?d.totalKg.toLocaleString('en-US')+' KG':'Pulled from Loading when registered'}<br>Total bags: ${d.totalBags||'Pulled from Loading when registered'}</div>`;
   if(id==='packing') return common+`<h1>PACKING LIST - DRAFT</h1><div class="parties">${brokerParty('EXPORTER / SHIPPER',d.exporter)}${brokerParty('IMPORTER',d.importer)}</div><h2>Shipment</h2><table><tr><th>Product</th><th>Packing</th><th>Container Type</th><th>Qty Containers</th><th>Port of Loading</th><th>Port of Discharge</th></tr><tr><td>${escContract(d.product)}</td><td>${escContract(d.packing)}</td><td>${escContract(d.containerType)}</td><td>${escContract(d.containerQty)}</td><td>${escContract(d.origin)}</td><td>${escContract(d.destiny)}</td></tr></table><h2>Container Details</h2><div class="note">${containerText}<br>Net / loaded weight: ${d.totalKg?d.totalKg.toLocaleString('en-US')+' KG':escContract(d.quantityTon)+' MT'}<br>Bags: ${d.totalBags||'-'}</div>`;
   if(id==='bl') return common+`<h1>DRAFT FOR THE BILL OF LADING</h1><div class="parties">${brokerParty('SHIPPER',d.exporter)}${brokerParty('CONSIGNEE / IMPORTER',d.importer)}</div><h2>Routing</h2><table><tr><th>Booking No.</th><th>Port of Loading</th><th>Port of Discharge</th><th>Product</th><th>Packages</th></tr><tr><td>${escContract(d.booking)}</td><td>${escContract(d.origin)}</td><td>${escContract(d.destiny)}</td><td>${escContract(d.description)}</td><td>${d.totalBags||escContract(d.packing)}</td></tr></table><h2>Particulars Furnished by Shipper</h2><div class="note">Containers: ${containerText}<br>Gross / Net weight: pulled from Loading / Order Containers when registered.<br>${escContract(d.notes)}</div>`;
@@ -7213,7 +7213,7 @@ function exactDraftTemplate(id,name,printNow){
       <div class="cover" style="left:2%;top:31%;width:47%;height:11%"></div>
       <div class="txt strong" style="left:2.5%;top:31.8%;width:45%">Place of Receipt: ${escContract(d.origin)}<br>Port of Loading: ${escContract(d.origin)}<br>Port of Discharge: ${escContract(d.destiny)}<br>Place of Delivery: ${escContract(d.destiny)}</div>
       <div class="cover" style="left:22%;top:47%;width:42%;height:34%"></div>
-      <div class="txt strong" style="left:35%;top:48%;width:28%"> ${escContract(d.description)}<br>${d.totalBags||''} BAGS (${escContract(d.packing)})<br><br>GROSS/NET WEIGHT: ${weight}<br>PO ${escContract(d.order)}<br>CONTAINERS: ${escContract(containers)}</div>`;
+      <div class="txt strong" style="left:35%;top:48%;width:28%"> ${escContract(d.description)}<br>${d.totalBags||''} BAGS (${escContract(d.packing)})<br><br>GROSS/NET WEIGHT: ${weight}<br>PO ${escContract(d.order)}${d.blNumber?'<br>BL Nº: '+escContract(d.blNumber):''}<br>CONTAINERS: ${escContract(containers)}</div>`;
   } else if(id==='origin'){
     overlays=`<div class="cover" style="left:4%;top:24.8%;width:91%;height:23%"></div>
       <div class="txt" style="left:5%;top:26%;width:43%;height:11%"><b>Exporter / Name / Address / Country</b><br>${party(exp)}</div>
@@ -8750,7 +8750,27 @@ window.aesBLDraftSaved=window.aesBLDraftSaved||{};
 
 function aesOrderBLNumber(details={},booking={},savedBL={}){
  if(details.bl_number!=null)return String(details.bl_number).trim();
- return String(booking.brBLNo||booking.blNumber||details.blNumber||savedBL.blf_bl_number||'').trim();
+ return [booking.brBLNo,booking.blNumber,details.blNumber,details.bl,savedBL.blf_bl_number]
+  .map(value=>String(value??'').trim()).find(Boolean)||'';
+}
+
+function aesCachedOrderBLNumber(order){
+ const details=(window.aesPdfContracts||[]).find(contract=>contract.order_number===order)?.details||{};
+ return aesOrderBLNumber(details,brokerDocumentBooking(order,details),window.aesBLDraftSaved?.[order]?.fields);
+}
+
+async function aesReadOrderBLNumber(order,contractId){
+ const client=window.aesSharedClient;
+ if(!order||!client)return aesCachedOrderBLNumber(order);
+ const contracts=client.from('contracts').select('details');
+ const [contract,cloudBooking]=await Promise.all([
+  (contractId?contracts.eq('id',contractId):contracts.eq('order_number',order)).maybeSingle(),
+  client.from('aes_booking_requests').select('payload').eq('order_number',order).order('updated_at',{ascending:false}).limit(1).maybeSingle()
+ ]);
+ if(contract.error)throw Error('Não foi possível consultar o número do BL.');
+ if(!contract.data)return null;
+ const details=contract.data.details||{};
+ return aesOrderBLNumber(details,brokerDocumentBooking(order,details,cloudBooking.data),window.aesBLDraftSaved?.[order]?.fields);
 }
 
 function blv(id){const e=document.getElementById(id);return e?e.value:'';}
@@ -8847,7 +8867,7 @@ function approveBLDraft(){
 async function aesBLDocumentWeights(d){
   try{
     const [weights,shipment]=await Promise.all([aesLoadBrokerDocumentCargo(d),loadPackingShipment(d)]);
-    return {...weights,blNumber:aesOrderBLNumber(shipment.details,shipment.booked,shipment.savedBL)};
+    return {...weights,blNumber:shipment.blNumber};
   }catch(error){notify(error.message);return null;}
 }
 function fillBLDocumentWeights(d,weights){
@@ -8928,6 +8948,7 @@ async function loadPackingShipment(d){
   incoterm:resolveContractIncoterm(details),
   hsCode:details.contractHsCode,
   booking:cloudBooking?.booking_number||booked.brBookingNo||booked.booking_number||details.booking_number||savedBL.blf_booking||d.booking,
+  blNumber:aesOrderBLNumber(details,booked,savedBL),
   blDate:booked.blDate||booked.bl_date||details.bl_date||details.blDate||issueDate,
   shipmentDate:savedBL.blf_onboard_date||booked.brETD||booked.etd||schedule?.payload?.etd||schedule?.shipping_date||localProgram?.etd||localProgram?.date||d.shipment,
   vessel:booked.brVessel||booked.vessel||schedule?.vessel||schedule?.payload?.vessel||localProgram?.vessel||savedBL.blf_vessel
@@ -9022,7 +9043,7 @@ async function generateModernPackingDraft(){
   </div>
   <div class="section">Shipment Information</div>
   <div class="ship">
-    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('BL Date',shipment.blDate)}
+    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}${shipmentBox('BL Date',shipment.blDate)}
     ${shipmentBox('Shipment Date',shipment.shipmentDate)}${shipmentBox('Incoterm',shipment.incoterm)}${shipmentBox('HS Code',shipment.hsCode)}${shipmentBox('Container Type',d.containerType)}${shipmentBox('No. of Containers',d.containerQty)}
   </div>
   <div class="section">Packing Details</div>
@@ -12155,9 +12176,21 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  function close(){$('newLabelModelModal').classList.remove('open');draft=null}
  async function save(){const name=val('newLabelModelName');if(!name)return msg('Informe o nome do modelo.');const client=window.aesSharedClient;if(!client)return msg('Supabase indisponível.');const button=$('saveLabelModelButton');button.disabled=true;try{draft.veg=$('labelDesignerVeg').checked;draft.imageX=Number($('labelImageX').value)||82;draft.imageY=Number($('labelImageY').value)||5;const record={name,product:val('siLabelProduct')||null,net_weight:val('siLabelNetWeight')||null,country_origin:val('siLabelOrigin')||null,packing_date:val('siLabelPackingDate')||null,expiry_date:val('siLabelExpiryDate')||null,packer:val('siLabelPacker')||null,layout:draft};const {data,error}=await client.from('label_templates').insert(record).select('id').single();if(error)throw error;await load();$('siLabelModel').value='custom-'+data.id;active=clone(draft);close();render('labelPreview');msg('Modelo salvo no Supabase.')}catch(e){msg('Modelo não salvo: '+(e?.message||String(e)))}finally{button.disabled=false}}
  async function upload(ev){const file=ev.target.files?.[0];if(!file)return;if(file.type!=='image/jpeg')return msg('Envie uma imagem JPG.');if(file.size>4e6)return msg('JPG muito grande. Use até 4 MB.');try{const img=new Image(),url=URL.createObjectURL(file);await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const scale=Math.min(1,500/img.width,350/img.height),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);const data=canvas.toDataURL('image/jpeg',.67);if(data.length>240000)throw new Error('Imagem maior que 180 KB após compactação. Use outra imagem.');draft.image=data;render('labelDesignerCanvas',draft,true)}catch(e){msg('JPG não carregado: '+e.message)}}
- function previewSI(){window.generateShippingInstructionPreviewOriginal();aesSICompletePreview();render('siPreviewLabel')}
- function pdf(){const popup=window.open('','_blank');if(!popup)return msg('Permita pop-ups para salvar o PDF.');try{previewSI();const cloneNode=$('shippingInstructionModal').querySelector('.card').cloneNode(true);cloneNode.querySelector('.toolbar')?.remove();if(!$('siIncludeLabelPDF').checked){const label=cloneNode.querySelector('#siPreviewLabel');if(label){const heading=label.previousElementSibling;const divider=heading?.previousElementSibling;if(heading?.tagName==='H3')heading.remove();if(divider?.tagName==='HR')divider.remove();label.remove()}}const order=val('contractOrderNumber')||'SEM-ORDER';const html=`<!doctype html><html><head><meta charset="utf-8"><title>Shipping Instruction ${esc(order)}</title><style>@page{size:A4;margin:14mm}body{font:11px/1.4 Arial,sans-serif;color:#17345d}h1{font-size:20px;border-bottom:3px solid #17345d;padding-bottom:10px}h3{font-size:12px;margin:15px 0 6px}.sub{white-space:pre-wrap}hr{border:0;border-top:1px solid #ddd}.aes-label-canvas{position:relative!important;border:1px solid #333!important;width:160mm!important;height:94mm!important;max-width:none!important;padding:0!important;break-inside:avoid}.aes-label-item{position:absolute;font-size:9px;max-width:43%;white-space:pre-line}.aes-label-item b{font-size:8px}.aes-label-rows{display:flex;flex-direction:column;gap:3mm;padding:5mm 20mm 5mm 5mm!important}.aes-label-rows .aes-label-item{position:static;display:flex;align-items:flex-start;gap:2mm;max-width:100%}.aes-label-rows .aes-label-item span{white-space:pre-line}.aes-label-rows .aes-label-item.aes-label-stacked{display:block}.aes-label-image{position:absolute;max-width:16%;max-height:18%}.aes-veg-logo{position:absolute;border:2px solid green;color:green;padding:1px 6px;font-size:16px}.noprint{text-align:right}@media print{.noprint{display:none}}</style></head><body><h1>SHIPPING INSTRUCTION</h1><b>Order: ${esc(order)}</b> · ${esc(new Date().toLocaleDateString('pt-BR'))}${cloneNode.innerHTML}<div class="noprint"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div></body></html>`;aesWriteOrderPdf(popup.document,html);popup.document.close();popup.focus();setTimeout(()=>popup.print(),450)}catch(e){popup.close();msg('Erro ao gerar PDF: '+e.message)}}
- document.addEventListener('DOMContentLoaded',()=>{window.openNewLabelModel=open;window.closeNewLabelModel=close;window.saveNewLabelModel=save;window.generateShippingInstructionPreviewOriginal=window.generateShippingInstructionPreview;window.generateShippingInstructionPreview=previewSI;window.generateShippingInstructionPDF=pdf;window.applyLabelModel=apply;$('siLabelModel').addEventListener('change',apply);$('labelModelImage').addEventListener('change',upload);$('labelLayoutFlow').addEventListener('change',()=>{draft.flow=$('labelLayoutFlow').value;renderFields();render('labelDesignerCanvas',draft,true)});$('labelDesignerVeg').addEventListener('change',()=>{draft.veg=$('labelDesignerVeg').checked;render('labelDesignerCanvas',draft,true)});for(const id of ['labelImageX','labelImageY'])$(id).addEventListener('input',()=>{draft.imageX=Number($('labelImageX').value)||82;draft.imageY=Number($('labelImageY').value)||5;render('labelDesignerCanvas',draft,true)});for(const id of ['siLabelProduct','siLabelOrigin','siLabelNetWeight','siLabelLot','siLabelPackingDate','siLabelExpiryDate','siLabelPacker','siLabelFssai','siConsignee'])$(id)?.addEventListener('input',()=>{render('labelPreview');if(draft)render('labelDesignerCanvas',draft,true)});render('labelPreview');const gate=$('aesAuthGate');new MutationObserver(()=>{if(gate.style.display==='none')load()}).observe(gate,{attributes:true,attributeFilter:['style']});if(gate.style.display==='none')load()});
+ function previewSI(blNumber){window.generateShippingInstructionPreviewOriginal();aesSICompletePreview(blNumber);render('siPreviewLabel')}
+ function openSIPreview(){
+  const order=val('contractOrderNumber');
+  previewSI();
+  aesReadOrderBLNumber(order).then(blNumber=>{
+   if(val('contractOrderNumber')===order&&$('shippingInstructionModal').classList.contains('open'))aesSICompletePreview(blNumber??undefined);
+  }).catch(()=>{});
+ }
+ async function pdf(){const popup=window.open('','_blank');if(!popup)return msg('Permita pop-ups para salvar o PDF.');try{
+   const selectedOrder=val('contractOrderNumber');
+   const blNumber=await aesReadOrderBLNumber(selectedOrder).catch(()=>null);
+   if(popup.closed)return;
+   if(val('contractOrderNumber')!==selectedOrder){popup.close();return;}
+   previewSI(blNumber??undefined);const cloneNode=$('shippingInstructionModal').querySelector('.card').cloneNode(true);cloneNode.querySelector('.toolbar')?.remove();if(!$('siIncludeLabelPDF').checked){const label=cloneNode.querySelector('#siPreviewLabel');if(label){const heading=label.previousElementSibling;const divider=heading?.previousElementSibling;if(heading?.tagName==='H3')heading.remove();if(divider?.tagName==='HR')divider.remove();label.remove()}}const order=val('contractOrderNumber')||'SEM-ORDER';const html=`<!doctype html><html><head><meta charset="utf-8"><title>Shipping Instruction ${esc(order)}</title><style>@page{size:A4;margin:14mm}body{font:11px/1.4 Arial,sans-serif;color:#17345d}h1{font-size:20px;border-bottom:3px solid #17345d;padding-bottom:10px}h3{font-size:12px;margin:15px 0 6px}.sub{white-space:pre-wrap}hr{border:0;border-top:1px solid #ddd}.aes-label-canvas{position:relative!important;border:1px solid #333!important;width:160mm!important;height:94mm!important;max-width:none!important;padding:0!important;break-inside:avoid}.aes-label-item{position:absolute;font-size:9px;max-width:43%;white-space:pre-line}.aes-label-item b{font-size:8px}.aes-label-rows{display:flex;flex-direction:column;gap:3mm;padding:5mm 20mm 5mm 5mm!important}.aes-label-rows .aes-label-item{position:static;display:flex;align-items:flex-start;gap:2mm;max-width:100%}.aes-label-rows .aes-label-item span{white-space:pre-line}.aes-label-rows .aes-label-item.aes-label-stacked{display:block}.aes-label-image{position:absolute;max-width:16%;max-height:18%}.aes-veg-logo{position:absolute;border:2px solid green;color:green;padding:1px 6px;font-size:16px}.noprint{text-align:right}@media print{.noprint{display:none}}</style></head><body><h1>SHIPPING INSTRUCTION</h1><b>Order: ${esc(order)}</b> · ${esc(new Date().toLocaleDateString('pt-BR'))}${cloneNode.innerHTML}<div class="noprint"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div></body></html>`;aesWriteOrderPdf(popup.document,html);popup.document.close();popup.focus();setTimeout(()=>popup.print(),450)}catch(e){popup.close();msg('Erro ao gerar PDF: '+e.message)}}
+ document.addEventListener('DOMContentLoaded',()=>{window.openNewLabelModel=open;window.closeNewLabelModel=close;window.saveNewLabelModel=save;window.generateShippingInstructionPreviewOriginal=window.generateShippingInstructionPreview;window.generateShippingInstructionPreview=openSIPreview;window.generateShippingInstructionPDF=pdf;window.applyLabelModel=apply;$('siLabelModel').addEventListener('change',apply);$('labelModelImage').addEventListener('change',upload);$('labelLayoutFlow').addEventListener('change',()=>{draft.flow=$('labelLayoutFlow').value;renderFields();render('labelDesignerCanvas',draft,true)});$('labelDesignerVeg').addEventListener('change',()=>{draft.veg=$('labelDesignerVeg').checked;render('labelDesignerCanvas',draft,true)});for(const id of ['labelImageX','labelImageY'])$(id).addEventListener('input',()=>{draft.imageX=Number($('labelImageX').value)||82;draft.imageY=Number($('labelImageY').value)||5;render('labelDesignerCanvas',draft,true)});for(const id of ['siLabelProduct','siLabelOrigin','siLabelNetWeight','siLabelLot','siLabelPackingDate','siLabelExpiryDate','siLabelPacker','siLabelFssai','siConsignee'])$(id)?.addEventListener('input',()=>{render('labelPreview');if(draft)render('labelDesignerCanvas',draft,true)});render('labelPreview');const gate=$('aesAuthGate');new MutationObserver(()=>{if(gate.style.display==='none')load()}).observe(gate,{attributes:true,attributeFilter:['style']});if(gate.style.display==='none')load()});
 })();
 </script>
 <script>/* Booking Pendency usa as mesmas Orders carregadas em Contracts do Supabase. */
@@ -14573,13 +14606,17 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   const schedules=local('aesShippingPrograms',[]);for(const p of Array.isArray(schedules)?schedules:[]){merge(p.order,{vessel:p.vessel,etd:p.etd||p.date,eta:p.eta,pol:p.portOfLoading||p.origin,pod:p.portOfDischarge||p.destination})}
   const bookings=local(KEY,{});for(const [order,b] of Object.entries(bookings||{}))merge(order,{booking:b.brBookingNo,vessel:b.brVessel,etd:b.brETD,eta:b.brETA,pol:b.brPOL,pod:b.brPOD,bl:b.brBLNo||b.blNumber});
   const client=window.aesSharedClient;
-  if(client){const responses=await Promise.all([client.from('aes_shipping_programs').select('order_number,shipping_date,vessel,payload'),client.from('aes_booking_requests').select('order_number,booking_number,payload'),client.from('contracts').select('order_number,port_of_loading,port_of_discharge,status'),loadTradeArrivals(client)]);if(n!==serial)return;
+  if(client){const responses=await Promise.all([client.from('aes_shipping_programs').select('order_number,shipping_date,vessel,payload'),client.from('aes_booking_requests').select('order_number,booking_number,payload'),client.from('contracts').select('order_number,port_of_loading,port_of_discharge,status,bl_number:details->>bl_number,bl_legacy:details->>blNumber,bl_original:details->>bl'),loadTradeArrivals(client)]);if(n!==serial)return;
    if(responses[0].error)errors.push('Programação indisponível');else for(const p of responses[0].data||[]){const d=p.payload||{};merge(p.order_number,{vessel:p.vessel||d.vessel,etd:d.etd||p.shipping_date||d.date,eta:d.eta||d.arrivalDate,pol:d.portOfLoading||d.origin,pod:d.portOfDischarge||d.destination})}
    if(responses[1].error)errors.push('Booking indisponível');else for(const b of responses[1].data||[]){const d=b.payload||{};merge(b.order_number,{booking:b.booking_number||d.brBookingNo,vessel:d.brVessel||d.vessel,etd:d.brETD||d.etd,eta:d.brETA||d.eta,pol:d.brPOL||d.pol,pod:d.brPOD||d.pod,bl:d.brBLNo||d.blNumber})}
    if(responses[2].error)errors.push('Portos do contrato indisponíveis');
    else for(const c of responses[2].data||[]){
     if(isCancelledExportContract(c))records.delete(exportOrderKey(c.order_number));
-    else merge(c.order_number,{pol:c.port_of_loading,pod:c.port_of_discharge});
+    else {
+     merge(c.order_number,{pol:c.port_of_loading,pod:c.port_of_discharge});
+     const record=records.get(exportOrderKey(c.order_number));
+     if(record)record.bl=aesOrderBLNumber({bl_number:c.bl_number,blNumber:c.bl_legacy,bl:c.bl_original},{blNumber:record.bl});
+    }
    }
    for(const order of cancelledExportOrders)records.delete(order);
    if(responses[3].error)errors.push('Embarques de Trade indisponíveis');
@@ -16884,7 +16921,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #claimOrdersDialog input[type=checkbox]{width:16px;height:16px;margin:0;vertical-align:middle;cursor:pointer}
 #claimOrdersDialog .claim-orders-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 </style>
-<script src="js/claim-notes.js?v=20261126-claim-pdf"></script>
+<script src="js/claim-notes.js?v=20261214-order-bl"></script>
 <style id="tradeDocumentsEtaLayout">
 #trAllDocumentsPane>.tablewrap{height:calc(100vh - 215px)!important;min-height:350px}
 #trAllDocumentsPane>.tablewrap>table{width:max-content;min-width:0;border-collapse:collapse}
@@ -17651,8 +17688,8 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 
 </style>
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
-<script src="js/broker-certificates.js?v=20261214-release-bl"></script>
-<script src="js/house-bill-of-lading.js?v=20261214-release-bl"></script>
+<script src="js/broker-certificates.js?v=20261214-order-bl"></script>
+<script src="js/house-bill-of-lading.js?v=20261214-order-bl"></script>
 <script src="js/broker-unitization.js?v=20261206"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">

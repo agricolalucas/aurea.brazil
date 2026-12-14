@@ -43,7 +43,7 @@
       originCountry: details.country_of_origin || exporter?.country,
       destinationCountry: details.country_of_destination || details.destination_country || details.contractDestinationCountry || order.importer?.country,
       vessel: [shipment.vessel, booked.brVoyage || booked.voyage || savedBL.blf_voyage].filter(Boolean).join(' '),
-      bill: aesOrderBLNumber(details, booked, savedBL),
+      bill: shipment.blNumber,
       product: order.description || order.product || details.siGoods,
       hsCode: shipment.hsCode || savedBL.blf_ncm,
       packages: [bags && bags + ' BAGS', order.packing].filter(Boolean).join(' · '),
