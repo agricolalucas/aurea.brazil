@@ -4632,7 +4632,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div class="modalbox">
     <div class="pagehead">
       <div>
-        <h1 style="font-size:18px">Adicionar Container — <span id="containerOrderTitle"></span></h1>
+        <h1 style="font-size:18px"><span id="containerModalAction">Adicionar Contêiner</span> — <span id="containerOrderTitle"></span></h1>
         <div class="sub">Booking: <span id="containerBookingTitle"></span></div>
       </div>
       <button class="btn" onclick="closeContainerModal()">Fechar</button>
@@ -4663,7 +4663,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="grid3" style="margin-top:10px">
       <div><label for="containerPickupDateInput">Data Retirada Container</label><input id="containerPickupDateInput" type="date" min="2000-01-01" max="9999-12-31" required></div>
       <div><label for="containerDetentionLimitInput">Data Limite Detention</label><input id="containerDetentionLimitInput" type="date" readonly></div>
-      <div><label for="containerTransferDateInput">Data prevista transferência</label><div class="lookup"><input id="containerTransferDateInput" type="date" min="2000-01-01" max="9999-12-31" required><button type="button" id="containerTransferDateSave" class="btn">Salvar data</button></div><div id="containerTransferDateHint" class="sub" aria-live="polite"></div></div>
+      <div><label for="containerTransferDateInput">Data prevista transferência</label><div class="container-transfer-control"><input id="containerTransferDateInput" type="date" min="2000-01-01" max="9999-12-31" required><button type="button" id="containerTransferDateSave" class="btn">Salvar data</button></div><div id="containerTransferDateHint" class="sub" aria-live="polite"></div></div>
     </div>
 
     <div class="grid3" style="margin-top:10px">
@@ -4689,7 +4689,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
 
     <div class="toolbar" style="margin-top:12px">
-      <button class="btn primary" onclick="saveContainerRecord()">+ Adicionar Container</button>
+      <button id="containerRecordSave" type="button" class="btn primary" onclick="saveContainerRecord()">+ Adicionar Contêiner</button>
+      <button id="containerRecordCancel" type="button" class="btn" onclick="resetContainerRecordForm()" hidden>Cancelar edição</button>
     </div>
 
     <div class="tablewrap" style="margin-top:12px">
@@ -4697,6 +4698,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <thead>
           <tr>
             <th>Container</th>
+            <th>Ações</th>
             <th>Shipping Line</th>
             <th>Seal Number</th>
             <th>Tara (kg)</th>
@@ -6541,10 +6543,7 @@ function openContainerModal(order,booking,total){
   window.currentContainerTotal=total;
   document.getElementById('containerOrderTitle').textContent=order;
   document.getElementById('containerBookingTitle').textContent=booking;
-  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.value='';
-  });
-  const ft=document.getElementById('containerFreeTimeInput'); if(ft) ft.value='14';
+  resetContainerRecordForm();
   const transfer=document.getElementById('containerTransferDateInput');
   if(transfer){
     const loaded=window.aesTransferDateForOrder?.(order)||window.aesLocalTransferDate?.(order)||'';
@@ -6565,13 +6564,6 @@ function openContainerModal(order,booking,total){
     };
   }
 
-  const row=document.querySelector('#orderContainersTable tr[data-order="'+order+'"]');
-  if(row){
-    const line=(row.dataset.line||'');
-    const sel=document.getElementById('containerShippingLineInput');
-    if(sel && line) sel.value=line;
-  }
-
   renderContainerRecords(order);
   filterOrderContainers();
   window.aesLoadRegisteredContainers?.(order);
@@ -6579,6 +6571,7 @@ function openContainerModal(order,booking,total){
 }
 
 function closeContainerModal(){
+  containerEditRequest++;
   document.getElementById('containerModal').classList.remove('open');
 }
 
@@ -6631,6 +6624,87 @@ function readContainerCargo(inputs){
   return cargo;
 }
 
+let containerEdit=null,containerEditRequest=0;
+const containerRecordFields=[
+  ['number','containerNumberInput'],['seal','containerSealInput'],['tareKg','containerTareInput'],
+  ...containerCargoFields.map(({key,id})=>[key,id]),
+  ['shippingLine','containerShippingLineInput'],['pickupDate','containerPickupDateInput'],
+  ['freeTime','containerFreeTimeInput'],['returnDate','containerReturnDateInput'],
+  ['tariffRate','containerTariffInput'],['tariffCurrency','containerTariffCurrency']
+];
+
+function setContainerRecordForm(record){
+  for(const [key,id] of containerRecordFields){
+    const input=document.getElementById(id);
+    if(key==='shippingLine'&&record[key]&&![...input.options].some(option=>option.value===record[key])){
+      input.add(new Option(record[key],record[key]));
+    }
+    input.value=record[key]??'';
+    if(key==='shippingLine')input.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  refreshDetentionLimit();
+}
+
+function setContainerEditMode(editing){
+  document.getElementById('containerModalAction').textContent=editing?'Editar Contêiner':'Adicionar Contêiner';
+  document.getElementById('containerRecordSave').textContent=editing?'Salvar alterações':'+ Adicionar Contêiner';
+  document.getElementById('containerRecordCancel').hidden=!editing;
+}
+
+function resetContainerRecordForm(){
+  containerEditRequest++;
+  containerEdit=null;
+  const order=window.currentContainerOrder;
+  const row=[...document.querySelectorAll('#orderContainersTable tr[data-order]')].find(row=>row.dataset.order===order);
+  setContainerRecordForm({shippingLine:row?.dataset.line||'',freeTime:14,tariffCurrency:'USD'});
+  setContainerEditMode(false);
+}
+
+async function editContainerRecord(order,number,button){
+  const client=window.aesSharedClient;
+  if(!client){notify('Conexão Supabase indisponível.');return;}
+  const request=++containerEditRequest;
+  button.disabled=true;
+  try{
+    const {data,error}=await client.from('aes_export_containers').select('payload').eq('order_number',order).eq('number',number).single();
+    if(error)throw error;
+    if(request!==containerEditRequest||window.currentContainerOrder!==order)return;
+    containerEdit={order,number,payload:data.payload};
+    setContainerRecordForm({...data.payload,number});
+    setContainerEditMode(true);
+    const input=document.getElementById('containerNumberInput');
+    input.scrollIntoView({block:'center'});
+    input.focus();
+  }catch(error){
+    notify('Contêiner não carregado: '+error.message);
+  }finally{button.disabled=false;}
+}
+
+function refreshSavedContainerRows(order,total){
+  updateOrderContainerRow(order,total);
+  if(window.currentContainerOrder===order)renderContainerRecords(order);
+  filterOrderContainers();
+}
+
+async function deleteContainerRecord(order,number,button){
+  if(!confirm('Excluir o contêiner '+number+' da ordem '+order+'?'))return;
+  const client=window.aesSharedClient;
+  if(!client){notify('Conexão Supabase indisponível.');return;}
+  const total=window.currentContainerTotal;
+  button.disabled=true;
+  try{
+    const {data,error}=await client.from('aes_export_containers').delete().eq('order_number',order).eq('number',number).select('number').maybeSingle();
+    if(error)throw error;
+    if(!data)throw Error('Contêiner não encontrado ou sem permissão para excluir.');
+    window.orderContainerRecords[order]=(window.orderContainerRecords[order]||[]).filter(record=>record.number!==number);
+    if(containerEdit?.order===order&&containerEdit.number===number)resetContainerRecordForm();
+    refreshSavedContainerRows(order,total);
+    notify('Contêiner '+number+' excluído.');
+  }catch(error){
+    notify('Contêiner não excluído: '+error.message);
+  }finally{button.disabled=false;}
+}
+
 function renderContainerRecords(order){
   const tbody=document.querySelector('#containerRecordsTable tbody');
   if(!tbody) return;
@@ -6641,6 +6715,7 @@ function renderContainerRecords(order){
     const tr=document.createElement('tr');
     tr.innerHTML=
       '<td>'+(r.number?escHtml(r.number):'Container '+(i+1))+'</td>'+
+      '<td><div class="oc-container-actions"></div></td>'+
       '<td>'+escHtml(r.shippingLine||'—')+'</td>'+
       '<td>'+(r.seal?escHtml(r.seal):'—')+'</td>'+
       '<td class="oc-container-tare"></td>'+
@@ -6703,6 +6778,16 @@ function renderContainerRecords(order){
       if(cargo)saveContainerDetails(order,r.number,saveCargo,cargo,'Pesos e sacos');
     };
     tr.querySelector('.oc-container-bags').append(saveCargo);
+    const actions=tr.querySelector('.oc-container-actions');
+    for(const [label,action] of [['Editar',editContainerRecord],['Excluir',deleteContainerRecord]]){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='btn';
+      button.textContent=label;
+      button.setAttribute('aria-label',label+' contêiner '+r.number);
+      button.onclick=()=>action(order,r.number,button);
+      actions.append(button);
+    }
     tbody.appendChild(tr);
   });
   updateOrderDetentionRisk(order);
@@ -6766,51 +6851,63 @@ function syncContainerTracking(){
 }
 
 async function saveContainerRecord(){
-  const order=window.currentContainerOrder;
-  const number=getVal('containerNumberInput');
-  const seal=getVal('containerSealInput');
-  const tare=document.getElementById('containerTareInput');
-  if(!tare.reportValidity())return;
-  const tareKg=tare.value===''?null:tare.valueAsNumber;
-  const cargo=readContainerCargo(containerCargoFields.map(({key,id})=>({key,input:document.getElementById(id)})));
+  const order=window.currentContainerOrder,total=window.currentContainerTotal,editing=containerEdit;
+  const request=containerEditRequest;
+  const fields=Object.fromEntries(containerRecordFields.map(([key,id])=>[key,document.getElementById(id)]));
+  const number=fields.number.value.trim();
+  if(!number){notify('Informe o número do contêiner.');return;}
+  if(!fields.tareKg.reportValidity())return;
+  const cargo=readContainerCargo(containerCargoFields.map(({key})=>({key,input:fields[key]})));
   if(!cargo)return;
-  const shippingLine=getVal('containerShippingLineInput');
-  const pickupDate=getVal('containerPickupDateInput');
-  const returnDate=getVal('containerReturnDateInput');
-  const freeTimeInput=document.getElementById('containerFreeTimeInput');
-  if(!freeTimeInput.reportValidity())return;
-  const freeTime=Number(freeTimeInput.value);
-  const detentionLimit=refreshDetentionLimit();
-  const tariffRate=Number(getVal('containerTariffInput')||0);
-  const tariffCurrency=getVal('containerTariffCurrency')||'USD';
-
-  if(!number){ notify('Informe o número do container.'); return; }
-  if(!validContainerDate(pickupDate)||!detentionLimit){notify('Informe uma data de retirada válida e o prazo livre de detention em dias.');return;}
-  if(!window.orderContainerRecords[order]) window.orderContainerRecords[order]=[];
-  if(window.orderContainerRecords[order].some(r=>r.number===number)){notify('Este contêiner já está cadastrado nesta Order.');return;}
-  if(window.orderContainerRecords[order].length>=window.currentContainerTotal){
-    notify('Quantidade total de containers deste pedido já foi atingida.');
-    return;
+  const pickupDate=fields.pickupDate.value;
+  const freeTime=fields.freeTime.value===''?null:fields.freeTime.valueAsNumber;
+  const previous=editing?.payload||{};
+  const pickupChanged=pickupDate!==(validContainerDate(previous.pickupDate)||'');
+  const freeTimeChanged=freeTime!==(previous.freeTime==null||previous.freeTime===''?null:Number(previous.freeTime));
+  const recalculate=!editing||pickupChanged||freeTimeChanged;
+  const limit=refreshDetentionLimit();
+  if(recalculate&&(!fields.freeTime.reportValidity()||!fields.pickupDate.reportValidity()||!limit))return;
+  if(!editing&&(window.orderContainerRecords[order]?.length||0)>=total){
+    notify('Quantidade total de contêineres desta ordem já atingida.');return;
   }
 
-  const savedContainer={
-    number,seal,tareKg,...cargo,shippingLine,pickupDate,freeTime,detentionLimit,returnDate,
-    tariffRate,tariffCurrency
+  const payload={
+    ...previous,number,seal:fields.seal.value.trim(),
+    tareKg:fields.tareKg.value===''?null:fields.tareKg.valueAsNumber,...cargo,
+    shippingLine:fields.shippingLine.value,returnDate:fields.returnDate.value,
+    tariffRate:Number(fields.tariffRate.value||0),tariffCurrency:fields.tariffCurrency.value||'USD'
   };
-  const client=window.aesSharedClient;if(!client){notify('Conexão Supabase indisponível.');return;}
-  const {data:{user},error:authError}=await client.auth.getUser();if(authError||!user){notify('Faça login para salvar o contêiner.');return;}
-  const {error:saveError}=await client.from('aes_export_containers').upsert({order_number:order,number,payload:savedContainer,created_by:user.id},{onConflict:'order_number,number'});
-  if(saveError){notify('Contêiner não salvo: '+saveError.message);return;}
-  window.orderContainerRecords[order].push(savedContainer);
-
-  updateOrderContainerRow(order,window.currentContainerTotal);
-  renderContainerRecords(order);
-  filterOrderContainers();
-
-  ['containerNumberInput','containerSealInput','containerTareInput',...containerCargoFields.map(field=>field.id),'containerPickupDateInput','containerReturnDateInput','containerDetentionLimitInput','containerTariffInput'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.value='';
-  });
-  notify('Container adicionado ao '+order+' com controle de free time e detention.');
+  if(recalculate)Object.assign(payload,{pickupDate,freeTime,detentionLimit:limit});
+  const client=window.aesSharedClient;
+  if(!client){notify('Conexão Supabase indisponível.');return;}
+  const button=document.getElementById('containerRecordSave');
+  button.disabled=true;
+  try{
+    const table=client.from('aes_export_containers');
+    let change;
+    if(editing){
+      change=table.update({number,payload}).eq('order_number',order).eq('number',editing.number)
+        .eq('payload',JSON.stringify(editing.payload));
+    }else{
+      const {data:{user},error}=await client.auth.getUser();
+      if(error||!user)throw Error('Faça login para salvar o contêiner.');
+      change=table.insert({order_number:order,number,payload,created_by:user.id});
+    }
+    const {data:saved,error}=await change.select('number,payload').maybeSingle();
+    if(error?.code==='23505')throw Error('Este número de contêiner já está cadastrado nesta ordem.');
+    if(error)throw error;
+    if(!saved)throw Error('O contêiner foi alterado ou removido. Abra a edição novamente.');
+    const list=window.orderContainerRecords[order]??=[];
+    const index=list.findIndex(item=>item.number===(editing?.number||number));
+    const record={...saved.payload,number:saved.number};
+    if(index<0)list.push(record);
+    else list[index]=record;
+    if(window.currentContainerOrder===order&&containerEditRequest===request)resetContainerRecordForm();
+    refreshSavedContainerRows(order,total);
+    notify(editing?'Alterações do contêiner salvas.':'Contêiner adicionado à ordem '+order+'.');
+  }catch(error){
+    notify('Contêiner não salvo: '+error.message);
+  }finally{button.disabled=false;}
 }
 
 function updateOrderContainerRow(order,total){
@@ -12157,6 +12254,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 #ocViews [data-view-filter="booking-confirmed"]{flex-direction:column;gap:2px}
 #ocViews [data-view-filter="booking-confirmed"] small{font-size:10px}
 #orderContainersTable tr[hidden]{display:none!important}
+#containerRecordsTable .oc-container-actions{display:flex;gap:4px;white-space:nowrap}
+#containerModal .container-transfer-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center}
 #containerRecordsTable .oc-terminal-delivery{white-space:nowrap}
 #containerRecordsTable .oc-terminal-delivery input{width:auto;margin-right:4px}
 #containerRecordsTable .oc-container-tare{white-space:nowrap}
