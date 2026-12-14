@@ -1375,14 +1375,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
             <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Service provider</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
           </div>
-          <div class="card aes-stage-card">
-            <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Mês completo · tarefas e etapas operacionais por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
+          <div class="card aes-stage-card" id="aesOperationalCalendar">
+            <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Ordens e serviços programados por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
+            <div class="aes-calendar-filter" data-aes-no-search><label for="aesStageFilter">Serviço</label><select id="aesStageFilter"><option value="">Todos os serviços</option></select></div>
             <div id="aesStageCalendar" class="aes-stage-calendar"></div>
             <div id="aesStageDay" class="aes-stage-day" aria-live="polite" hidden></div>
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
               <div id="aesTaskBaseFields" class="grid4">
                 <div id="aesTaskDateField"><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
-                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
+                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option>Data Vistoria MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div id="aesTaskDescriptionField"><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div id="aesTaskOwnerField"><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
@@ -1418,7 +1419,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <p id="vesselHint" class="sub">Escolha uma Order e consulte horários diretamente no armador. Confirme ETD e ETA antes de programar.</p>
           <div id="vesselTable" style="display:none"></div>
         </div>
-        <div id="aesScheduleSteps" class="aes-schedule-steps">
+        <div id="aesScheduleSteps" hidden>
         <div class="card aes-schedule-step">
 <h2 style="font-size:18px;margin-top:0">4. Dados da Programação</h2>
 <div class="sub" style="margin-bottom:12px">Cronograma operacional organizado por etapa, com os campos relacionados na mesma linha.</div>
@@ -1486,22 +1487,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       </section>
 
       <style>
-/* Etapas operacionais: formulário 4–6 em cartões compactos. */
-#aesScheduleSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;margin-bottom:16px}
-#aesScheduleFumigationMirror[hidden]{display:none!important}
-#aesScheduleSteps>.aes-schedule-step{min-width:0;margin:0;padding:14px;overflow:visible}
-#aesScheduleSteps h2,#aesScheduleSteps h3{font-size:15px!important;line-height:1.3;margin:0 0 10px!important}
-#aesScheduleSteps label{font-size:11px;line-height:1.25;display:block;margin-bottom:4px}
-#aesScheduleSteps input{min-width:0;width:100%;box-sizing:border-box}
-#aesScheduleSteps .lookup,#aesScheduleSteps .lookup input{min-width:0}
-#aesScheduleSteps .aes-scheduling-fields{overflow:visible}
-#aesScheduleSteps .aes-scheduling-fields-inner{min-width:0}
-#aesScheduleSteps .aes-scheduling-fields-inner>div[style*="display:grid"]{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:9px!important}
-#aesScheduleSteps .aes-scheduling-fields-inner>div[style*="display:grid"]>div{min-width:0}
-#aesScheduleSteps .aes-schedule-step:nth-child(3) .grid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#aesScheduleSteps .aes-schedule-step .toolbar .btn{white-space:normal}
-@media(max-width:760px){#aesScheduleSteps{grid-template-columns:1fr}}
-@media(max-width:440px){#aesScheduleSteps .aes-scheduling-fields-inner>div[style*="display:grid"],#aesScheduleSteps .aes-schedule-step:nth-child(3) .grid2{grid-template-columns:1fr!important}}
+#aesScheduleSteps[hidden],#aesScheduleFumigationMirror[hidden]{display:none!important}
 </style>
 
 <style>
@@ -1523,7 +1509,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 .aes-plan-tabs button{border:0;border-bottom:3px solid transparent;background:transparent;padding:12px 10px;color:#233f69;white-space:nowrap;cursor:pointer;font:inherit;font-size:12px}
 .aes-plan-tabs button.active{border-bottom-color:#1760cc;color:#1354b6;font-weight:700}.aes-plan-panel{display:none}.aes-plan-panel.active{display:block}
 #aesPlanProgram>.card,#aesPlanVessels>.card,#aesPlanServices>.card{box-shadow:none;border:1px solid var(--aes-plan-border);margin-bottom:12px}
-#aesPlanProgram #aesScheduleSteps{margin-top:12px}#aesPlanProgram>.card[hidden]{display:none!important}
+#aesPlanProgram>.card[hidden]{display:none!important}
 .aes-treatment-control{display:flex;gap:5px;align-items:center}.aes-treatment-control select{min-width:0;flex:1}.aes-treatment-control .btn{flex:none;padding:7px 9px}.aes-treatment-modal{max-width:720px}.aes-treatment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.aes-treatment-fields label{display:block;margin-bottom:4px;font-weight:700}.aes-treatment-fields input{box-sizing:border-box;width:100%}@media(max-width:590px){.aes-treatment-fields{grid-template-columns:1fr}}.aes-plan-modal[hidden]{display:none!important}.aes-plan-modal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;background:rgba(11,26,49,.57)}
 .aes-plan-modal-box{background:#fff;width:min(940px,100%);max-height:88vh;overflow:auto;border-radius:13px;padding:18px 20px;box-shadow:0 24px 65px rgba(0,0,0,.24)}
 .aes-plan-modal-head{display:flex;align-items:start;justify-content:space-between;gap:12px;border-bottom:1px solid var(--aes-plan-border);padding-bottom:12px;margin-bottom:15px}
@@ -1556,7 +1542,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const flow=$('aesPlanFlow');flow.replaceChildren();
    for(let i=0;i<definitions.length;i++){const [icon,label,when]=definitions[i],item=document.createElement('div');item.className='aes-plan-flow-item';const badgeIcon=document.createElement('span');badgeIcon.className='aes-plan-flow-icon';badgeIcon.textContent=icon;const copy=document.createElement('div'),heading=document.createElement('b'),sub=document.createElement('small');heading.textContent=(i+1)+'. '+label;sub.textContent=when?date(when):'Pendente';copy.append(heading,sub);item.append(badgeIcon,copy);flow.append(item)}
  }
- function tab(name){document.querySelectorAll('#aesPlanWorkspace [data-plan-tab]').forEach(b=>b.classList.toggle('active',b.dataset.planTab===name));for(const [n,id] of [['services','aesPlanServices'],['program','aesPlanProgram']])$(id).classList.toggle('active',name===n)}
+ function tab(name){
+   document.querySelectorAll('#aesPlanWorkspace [data-plan-tab]').forEach(b=>b.classList.toggle('active',b.dataset.planTab===name));
+   for(const [n,id] of [['services','aesPlanServices'],['program','aesPlanProgram']])$(id).classList.toggle('active',name===n);
+   const calendar=$('aesOperationalCalendar');
+   const panel=name==='program'?$('aesPlanProgram'):document.querySelector('.aes-schedule-top-grid');
+   if(calendar.parentElement!==panel)panel.append(calendar);
+ }
  let routeVessels=[],routeRequest=0;
  const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(port of|porto|port)\b/g,'').replace(/[^a-z0-9]/g,'');
  const knownPorts={santos:'BRSSZ',paranagua:'BRPNG',navegantes:'BRNVT',itajai:'BRITJ',riogrande:'BRRIG',itapoa:'BRIOA',suape:'BRSUA',pecem:'BRPEC',jebelali:'AEJEA',dubai:'AEDXB',nhavasheva:'INNSA',mundra:'INMUN',qingdao:'CNTAO',shanghai:'CNSHA',damietta:'EGDAM'};
@@ -5383,6 +5375,10 @@ const schedulePickupDepot=program=>String(program?.containerPickupDepot||'').tri
 const scheduleStuffingDescription='Local da Estufagem dos Contêineres';
 const scheduleMapaStage='Data Posicionamento MAPA';
 const scheduleMapaDescription='Local Posicionamento MAPA';
+const scheduleMapaInspectionStage='Data Vistoria MAPA';
+const scheduleMapaInspectionDescription='Local MAPA';
+const scheduleMapaLocationLabel=stage=>stage===scheduleMapaInspectionStage?scheduleMapaInspectionDescription:stage===scheduleMapaStage?scheduleMapaDescription:'';
+const scheduleMapaPlace=program=>String(program?.mapaPositionPlace||'').trim();
 const scheduleCustomsFields=[
   ['customsFacilityName','aesTaskCustomsFacilityName'],
   ['customsFacilityCode','aesTaskCustomsFacilityCode']
@@ -10184,7 +10180,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
     if(document.getElementById('scheduledOrdersListCard'))return;const section=document.getElementById('schedule');if(!section)return;const cards=section.querySelectorAll('.card');if(!cards.length)return;
     const card=document.createElement('div');card.className='card';card.id='scheduledOrdersListCard';
     card.innerHTML='<div class="pagehead"><div><h3 style="margin:0">Orders Programadas</h3><div class="sub">Ordens salvas na Programação e respectivas informações operacionais.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" id="refreshScheduledOrders">↻ Atualizar</button><button type="button" class="btn" id="exportScheduledExcel">⬇ Excel</button><button type="button" class="btn" id="exportScheduledPdf">🖨 PDF</button></div></div>'+buildTable();
-    cards[cards.length-1].insertAdjacentElement('afterend',card);document.getElementById('refreshScheduledOrders').onclick=render;document.getElementById('exportScheduledExcel').onclick=exportExcel;document.getElementById('exportScheduledPdf').onclick=exportPdf;render();
+    (document.getElementById('aesPlanWorkspace')||cards[cards.length-1]).insertAdjacentElement('afterend',card);document.getElementById('refreshScheduledOrders').onclick=render;document.getElementById('exportScheduledExcel').onclick=exportExcel;document.getElementById('exportScheduledPdf').onclick=exportPdf;render();
   }
   function buildTable(){return '<div class="tablewrap" style="margin-top:10px"><table id="scheduledOrdersListTable" style="min-width:2300px"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Qty MT</th><th>Shipping Line</th><th>Vessel</th><th>Voyage</th><th>ETD</th><th>ETA</th><th>Deadline / Cut-off</th><th>Local de Embarque</th>'+FIELDS.map(x=>'<th>'+x[1]+'</th>').join('')+'<th>Status</th></tr></thead><tbody></tbody></table></div><div class="sub" style="margin-top:8px"><span class="badge warn">In Processing</span> possui datas pendentes &nbsp; <span class="badge ok">Releasing</span> datas operacionais estabelecidas.</div>';}
   function render(){const tb=document.querySelector('#scheduledOrdersListTable tbody');if(!tb)return;const a=programs().filter(p=>!isCancelledExportOrder(p.order)).sort((x,y)=>String(x.date||'9999').localeCompare(String(y.date||'9999'))||String(x.order||'').localeCompare(String(y.order||'')));if(!a.length){tb.innerHTML='<tr><td colspan="19" class="sub">Nenhuma Order programada.</td></tr>';return;}tb.innerHTML=a.map(r=>{const vals=FIELDS.map(f=>r[f[0]]||''),complete=vals.every(Boolean);return '<tr><td><b>'+esc(r.order||'—')+'</b></td><td>'+esc(r.importer||'—')+'</td><td>'+esc(r.product||'—')+'</td><td>'+Number(r.qty||0).toLocaleString('pt-BR',{maximumFractionDigits:3})+'</td><td>'+esc(r.shippingLine||'—')+'</td><td>'+esc(r.vessel||'—')+'</td><td>'+esc(r.voyage||'—')+'</td><td>'+esc(r.etd||br(r.date)||'—')+'</td><td>'+esc(r.eta||'—')+'</td><td>'+esc(r.deadline||'—')+'</td><td>'+esc(r.loadingPlace||'—')+'</td>'+vals.map(v=>'<td style="background:'+(v?'#eef8f1':'#fff8e6')+'"><span class="badge '+(v?'ok':'warn')+'">'+(v?br(v):'Pendente')+'</span></td>').join('')+'<td><span class="badge '+(complete?'ok':'warn')+'">'+(complete?'Releasing':'In Processing')+'</span></td></tr>';}).join('');syncLoading();}
@@ -11716,11 +11712,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     function show(){
       const stage=document.getElementById('aesTaskStage')?.value;
       const isStuffing=isStuffingField||(isTaskDescription&&stage==='Date Unloading / Stuffing Container');
-      const isMapa=isMapaField||(isTaskDescription&&stage===scheduleMapaStage);
+      const mapaLabel=isMapaField?scheduleMapaDescription:isTaskDescription?scheduleMapaLocationLabel(stage):'';
+      const isMapa=Boolean(mapaLabel);
       if(input.readOnly||input.disabled||(isTaskDescription&&!isStuffing&&!isMapa&&stage!=='Date Pick-up Container'))return;
       close();menu.replaceChildren();
       const q=norm(input.value);
-      const locationLabel=isStuffing?scheduleStuffingDescription:isMapa?scheduleMapaDescription:schedulePickupDescription;
+      const locationLabel=isStuffing?scheduleStuffingDescription:mapaLabel||schedulePickupDescription;
       if((isTaskSearch&&!q)||(isTaskDescription&&q===norm(locationLabel)))return;
       const registered=customsCodeField?(window.aesCustomsFacilities||[]):isRestrictedLookup?
         rows().filter(u=>pickupProfiles.includes(norm(u.profile))||((isStuffing||isMapa)&&norm(u.profile)==='local')):rows();
@@ -11770,7 +11767,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const stage=document.getElementById('aesTaskStage')?.value;
       if(isTaskDescription&&((stage==='Date Pick-up Container'&&input.value===schedulePickupDescription)||
         (stage==='Date Unloading / Stuffing Container'&&input.value===scheduleStuffingDescription)||
-        (stage===scheduleMapaStage&&input.value===scheduleMapaDescription)))input.select();
+        input.value===scheduleMapaLocationLabel(stage)))input.select();
       if(!isTaskDescription)show();
     });
     input.addEventListener('input',()=>{input.dataset.companyId='';if(customsCodeField)document.getElementById(customsCodeField).value='';if(input.id==='cConsignee'&&document.getElementById('consigneeSameAsImporter')?.checked){close();return}show()});
@@ -12163,7 +12160,13 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
 .aes-stage-calendar button[data-selected=true]{border:2px solid #1655b5;background:#e9f1ff}.aes-stage-calendar button:hover{background:#f0f6ff}
 .aes-stage-calendar small{display:block;color:#315f95;margin-top:4px;font-size:10px}
 .aes-stage-day{padding:12px;margin-top:12px;background:#f8fbff;border:1px solid #dbe6f5;border-radius:9px}
-.aes-stage-day article{padding:8px 0;border-bottom:1px solid #e6edf7}.aes-stage-day article:last-child{border-bottom:0}.aes-stage-day article .btn{margin:5px 6px 0 0}.aes-stage-complete{background:#e9f8ed;color:#146236}.aes-stage-calendar small{line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aes-calendar-filter{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.aes-calendar-filter select{width:auto;max-width:100%;min-width:0}
+.aes-stage-calendar button[data-scheduled=true]:not([data-selected=true]){background:#f2f7ff;border-color:#a9c6ed}
+.aes-stage-day h4{margin:0 0 7px}
+.aes-stage-day table{width:100%;border-collapse:collapse}
+.aes-stage-day td,.aes-stage-day th{padding:5px 8px;text-align:left;border-bottom:1px solid #e6edf7}
+.aes-stage-calendar small{line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:720px){.aes-stage-calendar{grid-template-columns:repeat(7,minmax(75px,1fr))}}
 </style>
 <script>
@@ -12192,13 +12195,25 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const locationStages=new Map([
     [pickupStage,{field:'containerPickupDepot',description:schedulePickupDescription,read:schedulePickupDepot}],
     [stuffingStage,{field:'containerStuffingPlace',description:scheduleStuffingDescription,read:scheduleStuffingPlace}],
-    [scheduleMapaStage,{field:'mapaPositionPlace',description:scheduleMapaDescription,read:program=>String(program?.mapaPositionPlace||'').trim()}]
+    [scheduleMapaStage,{field:'mapaPositionPlace',description:scheduleMapaDescription,read:scheduleMapaPlace}],
+    [scheduleMapaInspectionStage,{field:'mapaPositionPlace',description:scheduleMapaInspectionDescription,read:scheduleMapaPlace,fallbackStage:scheduleMapaStage}]
   ]);
+  const registeredTaskLocation=(task,stage)=>{
+    const description=String(task?.description||'').trim();
+    return description===locationStages.get(stage)?.description?'':description;
+  };
+  function savedTaskLocation(current,stage){
+    return tasks().filter(task=>task.order===current&&task.stage===stage&&registeredTaskLocation(task,stage))
+      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]?.description.trim()||'';
+  }
   const loadingDescription='LOCAL DE EMBARQUE :';
   const taskDescription=task=>{
     if(task.stage===loadingStage&&task.description)return loadingDescription+' '+task.description;
     const location=locationStages.get(task.stage);
-    if(location&&(!String(task.description||'').trim()||task.description===location.description))return location.read(programs().find(p=>p.order===task.order))||location.description;
+    if(location&&!registeredTaskLocation(task,task.stage)){
+      return location.read(programs().find(p=>p.order===task.order))||
+        (location.fallbackStage&&savedTaskLocation(task.order,location.fallbackStage))||location.description;
+    }
     return task.description;
   };
   const defs=[
@@ -12295,28 +12310,78 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(wrap){wrap.replaceChildren();wrap.hidden=true}
     const edit=$('aesAlterOperationalTasks');if(edit)edit.disabled=!current;
   }
-  function renderDay(){
-    const box=$('aesStageDay');if(!box)return;
-    box.replaceChildren();box.hidden=true;
+  function renderDay(rows){
+    const box=$('aesStageDay');
+    const title=document.createElement('h4');
+    title.textContent='Programação de '+fmt(selected);
+    box.replaceChildren(title);
+    box.hidden=false;
+    if(!rows.length){
+      const empty=document.createElement('div');empty.className='sub';empty.textContent='Nenhum serviço programado para esta data.';
+      box.append(empty);return;
+    }
+    const wrap=document.createElement('div');wrap.className='tablewrap';
+    const table=document.createElement('table'),header=table.createTHead().insertRow();
+    for(const label of ['Ordem','Serviço','Descrição','Prestador de serviço']){
+      const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);
+    }
+    const body=table.createTBody();
+    for(const task of rows){
+      const row=body.insertRow();
+      row.append(cell('Ordem',task.order),cell('Serviço',calendarStageLabel(task)),cell('Descrição',taskDescription(task)),cell('Prestador de serviço',task.owner));
+    }
+    wrap.append(table);box.append(wrap);
+  }
+  const calendarStageLabel=task=>task.stage+(task.aeration?' · Aeração':'');
+  function updateStageFilter(all){
+    const filter=$('aesStageFilter'),value=filter.value;
+    const stages=new Map([...$('aesTaskStage').options].filter(option=>option.value!=='__new__').map(option=>[option.value,option.textContent]));
+    for(const task of all)if(!stages.has(task.stage)&&!isCancelledExportOrder(task.order))stages.set(task.stage,task.stage);
+    const options=[...filter.options];
+    if(options.length!==stages.size+1||options.slice(1).some(option=>stages.get(option.value)!==option.textContent)){
+      filter.replaceChildren(new Option('Todos os serviços',''),...[...stages].map(([stage,label])=>new Option(label,stage)));
+      filter.value=stages.has(value)?value:'';
+    }
+    return filter.value;
   }
   function render(){
     const grid=$('aesStageCalendar');if(!grid)return;
     const current=order();
     if(current!==lastOrder){$('aesStageTaskForm').hidden=true;lastOrder=current;const p=ownProgram();if(p?.date){selected=p.date;cursor=new Date(p.date+'T12:00:00')}}
     const y=cursor.getFullYear(),m=cursor.getMonth(),planned=programs(),all=combinedTasks(tasks(),planned);
+    const service=updateStageFilter(all);
+    const rowsFor=date=>events(date,all,planned).filter(task=>!service||task.stage===service)
+      .sort((a,b)=>String(a.order).localeCompare(String(b.order),'pt-BR',{numeric:true}));
     $('aesStageMonth').textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(cursor);
     grid.replaceChildren();
     for(const day of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']){const head=document.createElement('b');head.style.textAlign='center';head.textContent=day;grid.append(head)}
     for(let i=0;i<new Date(y,m,1).getDay();i++)grid.append(document.createElement('span'));
     for(let day=1,last=new Date(y,m+1,0).getDate();day<=last;day++){
-      const date=y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),rows=events(date,all,planned),btn=document.createElement('button');
+      const date=y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),rows=rowsFor(date),btn=document.createElement('button');
       btn.type='button';btn.dataset.selected=String(date===selected);
+      btn.dataset.scheduled=String(rows.length>0);
+      btn.setAttribute('aria-pressed',String(date===selected));
+      btn.setAttribute('aria-label',fmt(date)+' · '+rows.length+(rows.length===1?' serviço':' serviços'));
       const dayNumber=document.createElement('b');dayNumber.textContent=String(day);btn.append(dayNumber);
-      for(const row of rows.slice(0,2)){const label=document.createElement('small');label.textContent=row.stage+(row.aeration?' · Aeração':'')+' · '+(taskDescription(row)||row.owner||'—');btn.append(label)}
-      if(rows.length>2){const more=document.createElement('small');more.textContent='+'+(rows.length-2)+' etapas';btn.append(more)}
+      for(const row of rows.slice(0,2)){
+        const label=document.createElement('small');label.textContent=row.order+' · '+calendarStageLabel(row);label.title=label.textContent;btn.append(label);
+      }
+      if(rows.length>2){const more=document.createElement('small');more.textContent='+'+(rows.length-2)+' no dia';btn.append(more)}
       btn.onclick=()=>{selected=date;$('aesTaskDate').value=date;render()};grid.append(btn);
     }
-    renderDay();renderScheduling(all);renderBoard();
+    renderDay(rowsFor(selected));renderScheduling(all);renderBoard();
+  }
+  function navigateMonth(delta){
+    cursor=new Date(cursor.getFullYear(),cursor.getMonth()+delta,1);
+    const month=cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0');
+    const planned=programs(),all=combinedTasks(tasks(),planned),service=$('aesStageFilter').value;
+    selected=month+'-01';
+    for(let day=1,last=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();day<=last;day++){
+      const date=month+'-'+String(day).padStart(2,'0');
+      if(events(date,all,planned).some(task=>!service||task.stage===service)){selected=date;break;}
+    }
+    if($('aesStageTaskForm').hidden||!$('aesStageTaskForm').dataset.editId)$('aesTaskDate').value=selected;
+    render();
   }
   async function refreshLocations(){
     const client=window.aesSharedClient;if(!client)return;
@@ -12348,16 +12413,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     list.replaceChildren(...[...names].sort((a,b)=>a.localeCompare(b)).map(name=>{const o=document.createElement('option');o.value=name;return o}));
   }
   let suggestedLocation='';
-  function locationForOrder(stage,task){
+  function locationForOrder(stage){
     const current=order(),location=locationStages.get(stage);
     if(!current||!location)return '';
-    const taskLocation=task?.description&&task.description!==location.description?task.description:'';
-    const value=$(location.field).value.trim()||location.read(ownProgram());
-    if(stage===scheduleMapaStage&&taskLocation)return taskLocation;
-    if(value||taskLocation)return value||taskLocation;
-    const previous=tasks().filter(item=>item.order===current&&item.stage===stage&&item.description?.trim()&&item.description!==location.description)
-      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
-    return previous?.description?.trim()||'';
+    return $(location.field).value.trim()||location.read(ownProgram())||savedTaskLocation(current,stage)||
+      (location.fallbackStage?savedTaskLocation(current,location.fallbackStage):'');
   }
   function pickupCarrierForOrder(){
     const current=order();
@@ -12441,6 +12501,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     if(location)description.removeAttribute('list');
     else description.setAttribute('list','aesTaskServiceDescriptions');
     const isStuffing=stage===stuffingStage,isMapa=stage===scheduleMapaStage;
+    const mapaLabel=scheduleMapaLocationLabel(stage);
     $('aesTaskCustomsFields').hidden=!isMapa;
     const previousMapa=isMapa?(task||tasks().filter(item=>item.order===order()&&item.stage===scheduleMapaStage)
       .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]):null;
@@ -12454,10 +12515,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     $('aesTaskCustomsFacilityName').setAttribute('aria-expanded','false');
     description.labels[0].style.visibility=isStuffing?'hidden':'';
     if(isStuffing)description.setAttribute('aria-label',scheduleStuffingDescription);
-    else if(isMapa)description.setAttribute('aria-label','Descrição · '+scheduleMapaDescription);
+    else if(mapaLabel)description.setAttribute('aria-label','Descrição · '+mapaLabel);
     else description.removeAttribute('aria-label');
     $('aesTaskDescriptionHelp').hidden=Boolean(location)||isLoading;
-    description.placeholder=isPickup?'Informe o depósito de coleta':(isStuffing||isMapa)?'Buscar local no Cadastro':'Buscar serviço contratado';
+    description.placeholder=isPickup?'Informe o depósito de coleta':(isStuffing||mapaLabel)?'Buscar local no Cadastro':'Buscar serviço contratado';
     if(description.readOnly!==isLoading){
       description.value=isLoading?loadingDescription:'';
       search.value='';
@@ -12488,10 +12549,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     form.querySelector('h4').textContent=task?'Editar tarefa da Programação':'Adicionar tarefa à Programação';
     stage.disabled=Boolean(task);
     $('aesTaskNewStage').readOnly=Boolean(task);
-    if(task){
-      selected=task.date||selected;
-      stage.value=[...stage.options].some(option=>option.value===task.stage)?task.stage:'__new__';
-      $('aesTaskNewStage').value=stage.value==='__new__'?task.stage:'';
+    if(task)selected=task.date||selected;
+    const preselectedStage=task?.stage||$('aesStageFilter').value;
+    if(preselectedStage){
+      stage.value=[...stage.options].some(option=>option.value===preselectedStage)?preselectedStage:'__new__';
+      $('aesTaskNewStage').value=stage.value==='__new__'?preselectedStage:'';
     }
     stage.dispatchEvent(new Event('change',{bubbles:true}));
     $('aesTaskDate').value=selected;
@@ -12515,8 +12577,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   document.addEventListener('DOMContentLoaded',()=>{
     refreshTaskServiceDescriptions();
-    $('aesStagePrev').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()-1,1);render()};
-    $('aesStageNext').onclick=()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()+1,1);render()};
+    $('aesStagePrev').onclick=()=>navigateMonth(-1);
+    $('aesStageNext').onclick=()=>navigateMonth(1);
+    $('aesStageFilter').onchange=render;
     $('aesTaskStage').onchange=()=>{
       if($('aesTaskStage').disabled||$('aesStageTaskForm').hidden)return;
       syncTaskStage();
