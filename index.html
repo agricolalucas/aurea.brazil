@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<script src="js/shared-operational-calendar.js?v=20261214"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>AUREA EXPORT SYSTEM (AES) — v136 Prestador USER e Moeda por Item</title>
 <style>
@@ -1380,6 +1381,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="card aes-stage-card" id="aesOperationalCalendar">
             <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Ordens e serviços programados por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
             <div class="aes-calendar-filter" data-aes-no-search><label for="aesStageFilter">Serviço</label><select id="aesStageFilter"><option value="">Todos os serviços</option></select></div>
+            <div id="aesCalendarSyncStatus" class="sub" role="status"></div>
             <div id="aesStageCalendar" class="aes-stage-calendar"></div>
             <div id="aesStageDay" class="aes-stage-day" aria-live="polite" hidden></div>
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
@@ -1529,7 +1531,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
  const $=id=>document.getElementById(id),date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(0,4):v||'—';
  const val=id=>$(id)?.value?.trim()||'';
  function selected(){return document.querySelector('#releasedContractsTable tbody tr.row-selected')}
- function saved(order){try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]').find(p=>p.order===order)||{}}catch{return {}}}
+ function saved(order){try{return window.aesOperationalCalendar.read('aesShippingPrograms').find(p=>p.order===order)||{}}catch{return {}}}
  function update(){
    const row=selected(),order=row?.dataset.order||'',data=saved(order),contract=planContracts.get(order)||{},details=contract.details||{};
    const put=(id,value)=>{$(id).textContent=String(value||'—')};
@@ -5276,6 +5278,7 @@ function applyLoadingFilters(){
 }
 
 function go(id){
+  if(id==='schedule')window.aesOperationalCalendar.refresh();
   if(id==='allOrdersExport')id='contract';
   const exportTabs=document.getElementById('exportFlowTabs');
   const exportMenu=document.getElementById('allOrdersExportMenu');
@@ -5419,9 +5422,9 @@ function isCancelledExportOrder(order){
 // ===== Calendário de Embarques / capacidade diária por Orders =====
 let shippingCalendarCursor = new Date();
 function getShippingPrograms(){
-  try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')}catch(e){return []}
+  try{return window.aesOperationalCalendar.read('aesShippingPrograms')}catch(e){return []}
 }
-function setShippingPrograms(v){localStorage.setItem('aesShippingPrograms',JSON.stringify(v));}
+function setShippingPrograms(v){window.aesOperationalCalendar.save('aesShippingPrograms',v);}
 function selectedScheduleInfo(){
   if(!selectedScheduleOrder) return null;
   const c=selectedScheduleOrder.cells;
@@ -5436,13 +5439,14 @@ function updateShipDateLoadAlert(){
   const others=programsForDate(date).filter(x=>!current||x.order!==current.order);
   if(!others.length){box.innerHTML='<span class="badge ok">Data sem outras Orders programadas</span>';return;}
   const total=others.reduce((a,x)=>a+(Number(x.qty)||0),0);
-  box.innerHTML=`<div style="border:1px solid #f1c36d;background:#fff8df;border-radius:9px;padding:8px;font-size:10px"><b>⚠ ${others.length} outra(s) Order(s) nesta data · ${total.toLocaleString('pt-BR',{maximumFractionDigits:3})} MT já programadas</b><div style="margin-top:4px">${others.map(x=>`<span class="badge warn">${x.order} · ${Number(x.qty).toLocaleString('pt-BR',{maximumFractionDigits:3})} MT</span>`).join(' ')}</div></div>`;
+  box.innerHTML=`<div style="border:1px solid #f1c36d;background:#fff8df;border-radius:9px;padding:8px;font-size:10px"><b>⚠ ${others.length} outra(s) Order(s) nesta data · ${total.toLocaleString('pt-BR',{maximumFractionDigits:3})} MT já programadas</b><div style="margin-top:4px">${others.map(x=>`<span class="badge warn">${escContract(x.order)} · ${Number(x.qty).toLocaleString('pt-BR',{maximumFractionDigits:3})} MT</span>`).join(' ')}</div></div>`;
 }
 function handleShipDateChange(){
   const v=document.getElementById('shipDate')?.value;if(v){const d=new Date(v+'T12:00:00');shippingCalendarCursor=new Date(d.getFullYear(),d.getMonth(),1);}
   updateShipDateLoadAlert(); renderShippingCalendar();
 }
 function toggleShippingCalendar(){
+  window.aesOperationalCalendar.refresh();
   const p=document.getElementById('shippingCalendarPanel'); if(!p)return;
   const opening=p.style.display==='none';
   p.style.display=opening?'block':'none';
@@ -5465,7 +5469,7 @@ function renderShippingCalendar(){
     const occupied=rows.length>0;
     const dayBg=sel?'#e8f1ff':(occupied?'#fff0c9':'#fff');
     const dayBorder=sel?'#1f6feb':(occupied?'#d79a00':'#dfe5ec');
-    h+=`<button type="button" onclick="selectShippingCalendarDate('${iso}')" style="text-align:left;min-height:102px;padding:7px;border:2px solid ${dayBorder};border-radius:8px;background:${dayBg};cursor:pointer;box-shadow:${occupied?'inset 0 0 0 1px rgba(215,154,0,.08)':'none'}"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b>${d}</b>${occupied?'<span style="font-size:8px;font-weight:900;color:#8a6100">PROGRAMADO</span>':''}</div>${occupied?`<div style="margin-top:5px"><span class="badge warn">${rows.length} Order(s)</span><span class="badge warn"><b>${total.toLocaleString('pt-BR',{maximumFractionDigits:3})} MT</b></span></div><div style="font-size:9px;margin-top:5px;white-space:normal;line-height:1.4;font-weight:700">${rows.map(x=>`${x.order}: ${Number(x.qty).toLocaleString('pt-BR',{maximumFractionDigits:3})} MT`).join('<br>')}</div>`:'<div class="sub" style="margin-top:8px">Livre</div>'}</button>`;
+    h+=`<button type="button" onclick="selectShippingCalendarDate('${iso}')" style="text-align:left;min-height:102px;padding:7px;border:2px solid ${dayBorder};border-radius:8px;background:${dayBg};cursor:pointer;box-shadow:${occupied?'inset 0 0 0 1px rgba(215,154,0,.08)':'none'}"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b>${d}</b>${occupied?'<span style="font-size:8px;font-weight:900;color:#8a6100">PROGRAMADO</span>':''}</div>${occupied?`<div style="margin-top:5px"><span class="badge warn">${rows.length} Order(s)</span><span class="badge warn"><b>${total.toLocaleString('pt-BR',{maximumFractionDigits:3})} MT</b></span></div><div style="font-size:9px;margin-top:5px;white-space:normal;line-height:1.4;font-weight:700">${rows.map(x=>`${escContract(x.order)}: ${Number(x.qty).toLocaleString('pt-BR',{maximumFractionDigits:3})} MT`).join('<br>')}</div>`:'<div class="sub" style="margin-top:8px">Livre</div>'}</button>`;
   }
   h+='</div>';grid.innerHTML='<div style="overflow-x:auto">'+h+'</div>';
 }
@@ -10197,7 +10201,7 @@ const operationalCalendars=[
  {id:'mapaPositionDate',key:'mapaPositionDate',type:'containers',title:'Data Posicionamento MAPA',color:'#fff0dc',border:'#b77a31'}
 ];
 const cursors={};
-function programs(){try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')}catch(e){return []}}
+function programs(){try{return window.aesOperationalCalendar.read('aesShippingPrograms')}catch(e){return []}}
 function info(){return typeof selectedScheduleInfo==='function'?selectedScheduleInfo():null}
 function esc(v){return String(v??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))}
 function num(v){return Number(String(v??0).replace(/[^0-9.,-]/g,'').replace(',','.'))||0}
@@ -10277,7 +10281,7 @@ window.saveScheduleProgramming=function(){
  const current=info(),ship=document.getElementById('shipDate')?.value;if(!current||!ship){return original&&original()}
  if(original) original();
  let arr=programs(),idx=arr.findIndex(x=>x.order===current.order);if(idx<0)return;
- operationalCalendars.forEach(cfg=>arr[idx][cfg.key]=document.getElementById(cfg.id)?.value||'');arr[idx].containers=containerQty(current.order);arr[idx].booking=bookingNo(current.order);arr[idx].updatedAt=new Date().toISOString();localStorage.setItem('aesShippingPrograms',JSON.stringify(arr));
+ operationalCalendars.forEach(cfg=>arr[idx][cfg.key]=document.getElementById(cfg.id)?.value||'');arr[idx].containers=containerQty(current.order);arr[idx].booking=bookingNo(current.order);arr[idx].updatedAt=new Date().toISOString();window.aesOperationalCalendar.save('aesShippingPrograms',arr);
  operationalCalendars.forEach(cfg=>{alertFor(cfg);render(cfg)});
 };
 const oldSaveTruck=window.saveTruck;
@@ -10317,8 +10321,8 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
   ];
   function esc(v){return String(v==null?'':v).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]||c));}
   function br(v){if(!v)return '';const p=String(v).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(v);}
-  function programs(){try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')||[];}catch(e){return [];}}
-  function savePrograms(a){localStorage.setItem('aesShippingPrograms',JSON.stringify(a));window.dispatchEvent(new Event('aes-shipping-program-updated'));}
+  function programs(){try{return window.aesOperationalCalendar.read('aesShippingPrograms')||[];}catch(e){return [];}}
+  function savePrograms(a){window.aesOperationalCalendar.save('aesShippingPrograms',a);window.dispatchEvent(new Event('aes-shipping-program-updated'));}
   function selectedVessel(){const tr=document.querySelector('#vesselTable tbody tr.row-selected');if(!tr)return {};const c=tr.cells;return {shippingLine:c[0]?.textContent.trim()||'',vessel:c[1]?.textContent.trim()||'',voyage:c[2]?.textContent.trim()||'',pol:c[3]?.textContent.trim()||'',pod:c[4]?.textContent.trim()||'',etd:c[5]?.textContent.trim()||'',eta:c[6]?.textContent.trim()||'',deadline:c[7]?.textContent.trim()||'',transit:c[8]?.textContent.trim()||''};}
   function enrichCurrent(){
     const order=window.selectedScheduleOrder?.dataset?.order||window.selectedScheduleOrder?.cells?.[0]?.textContent?.trim(); if(!order)return;
@@ -11275,7 +11279,7 @@ function process(root){if(!root||changing)return;changing=true;try{
 window.aesSetLanguage=function(lang){current=lang==='pt'?'pt':'en';localStorage.setItem('aes_interface_language',current);document.documentElement.lang=current==='pt'?'pt-BR':'en';document.getElementById('aesLanguage').value=current;process(document.body);scheduling();process(document.getElementById('pendingSchedulingBody'))};
 function scheduling(){
  const body=document.getElementById('pendingSchedulingBody');if(!body)return;
- let scheduled=[];try{scheduled=JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')||[]}catch(e){}
+ let scheduled=[];try{scheduled=window.aesOperationalCalendar.read('aesShippingPrograms')||[]}catch(e){}
  const completed=new Set(scheduled.map(x=>String(x.order||'').trim()));
  const rows=[...document.querySelectorAll('#releasedContractsTable tbody tr')].filter(r=>r.querySelector('.contractPick')&&!completed.has(String(r.dataset.order||r.cells[0]?.textContent||'').trim()));
  const signature=JSON.stringify(rows.map(r=>[r.dataset.order,r.cells[1]?.textContent,r.cells[3]?.textContent,r.cells[7]?.textContent]));
@@ -11313,10 +11317,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   async function authorized(signedInUser){
     let user=signedInUser;
     if(!user){const response=await client.auth.getUser();if(response.error){if(response.error.status===401||response.error.status===403||response.error.name==='AuthSessionMissingError')return false;throw response.error}user=response.data?.user;}
-    if(!user)return false;
+    if(!user){window.aesOperationalCalendar.setAdmin(null);return false;}
     const member=await client.from('app_members').select('role,active').eq('user_id',user.id).maybeSingle();
     if(member.error)throw new Error('Não foi possível consultar a autorização: '+errorText(member.error));
     if(!member.data?.active)throw new Error('Esta conta não possui acesso ativo.');
+    window.aesOperationalCalendar.setAdmin(member.data.role==='admin'?user.id:null);
     $('aesSignedIn').textContent=`${user.email} · ${member.data.role}`;
     return true;
   }
@@ -11450,7 +11455,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       button.disabled=false;
       message(error ? 'Não foi possível enviar: '+errorText(error) : 'Se este e-mail pertence a uma conta, enviaremos um link. Abra o e-mail e escolha a nova senha na página que aparecer.');
     });
-    $('aesSignOut').addEventListener('click',async()=>{await client.auth.signOut();lock(true);message('Sessão encerrada.');});
+    $('aesSignOut').addEventListener('click',async()=>{await client.auth.signOut();window.aesOperationalCalendar.setAdmin(null);lock(true);message('Sessão encerrada.');});
     const original=window.clearUser;
     window.clearUser=function(){editId=null;original();$('uLogoPreview').removeAttribute('src');$('uLogoPreviewWrap').style.display='none';showContacts([]);$('uProfile').selectedIndex=0;$('uStatus').selectedIndex=0;};
     begin();
@@ -11676,7 +11681,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         r.insertCell().innerHTML='<span class="badge ok">Liberado</span>';
         const pick=document.createElement('button');pick.type='button';pick.className='btn contractPick';pick.textContent='Programar';
         pick.onclick=()=>{releasedBody.querySelectorAll('tr').forEach(tr=>tr.classList.remove('row-selected'));selectedScheduleOrder=r;r.classList.add('row-selected');
-          const saved=(()=>{try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]').find(x=>x.order===c.order_number)||{}}catch{return {}}})();
+          const saved=(()=>{try{return window.aesOperationalCalendar.read('aesShippingPrograms').find(x=>x.order===c.order_number)||{}}catch{return {}}})();
           for(const [id,v] of Object.entries({origin:saved.origin||c.port_of_loading||'',destination:saved.destination||c.port_of_discharge||'',
             programLoadingPlace:saved.programLoadingPlace||c.port_of_loading||'',containerPickupDepot:schedulePickupDepot(saved),
             containerStuffingPlace:scheduleStuffingPlace(saved)})){const input=$(id);if(input)input.value=v}
@@ -12393,9 +12398,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     {name:scheduleMapaStage,date:'mapaPositionDate',description:'mapaPositionPlace',stored:'mapaPositionDate'}
   ];
   let cursor=new Date(),selected=new Date().toISOString().slice(0,10),locations=[],lastOrder='';
-  const programs=()=>{try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')}catch{return []}};
-  const tasks=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}};
-  const saveTasks=items=>{localStorage.setItem(KEY,JSON.stringify(items));render()};
+  const programs=()=>{try{return window.aesOperationalCalendar.read('aesShippingPrograms')}catch{return []}};
+  const tasks=()=>{try{return window.aesOperationalCalendar.read(KEY)}catch{return []}};
+  const saveTasks=items=>{window.aesOperationalCalendar.save(KEY,items);render()};
   const transferTask=(items,current)=>[...items].reverse().find(task=>task.order===current&&task.stage===transferStage);
   window.aesLocalTransferDate=current=>validContainerDate(transferTask(tasks(),current)?.date);
   window.aesSyncTransferStageDate=(current,date)=>{
@@ -12630,14 +12635,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const index=all.findIndex(task=>task.order===current&&task.id===record.id);
     if(index<0)all.push(record);
     else all[index]=record;
-    localStorage.setItem(KEY,JSON.stringify(all));
+    window.aesOperationalCalendar.save(KEY,all);
     for(const [key,input] of fumigationFields)$(input).value=data[key];
     window.aesSelectFumigationTreatment?.($('fumigationTreatmentSelect'),data.fumigationTreatment);
     if(program){
       Object.assign(program,data);
       // Some older programs have both names for the aeration date and time.
       for(const [key,input] of fumigationFields)if(key!==input&&Object.hasOwn(program,input))program[input]=data[key];
-      localStorage.setItem('aesShippingPrograms',JSON.stringify(planned));
+      window.aesOperationalCalendar.save('aesShippingPrograms',planned);
       window.dispatchEvent(new Event('aes-shipping-program-updated'));
     }
     $('aesStageTaskForm').dataset.editId='';
@@ -12834,7 +12839,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(existing)next[index]=record;
       else next.push(record);
       $('aesStageTaskForm').dataset.editId='';
-      localStorage.setItem(KEY,JSON.stringify(next));selected=date;cursor=new Date(date+'T12:00:00');
+      window.aesOperationalCalendar.save(KEY,next);selected=date;cursor=new Date(date+'T12:00:00');
       $('aesStageTaskForm').reset();$('aesTaskNewStage').hidden=true;$('aesStageTaskForm').hidden=true;
       applyStage(date,stage,location&&description===location.description?'':description);render();window.aesRenderScheduleSummary?.();window.notify?.(existing?'Tarefa atualizada.':'Tarefa adicionada. Calendário e Scheduling atualizados.');
     };
@@ -12892,7 +12897,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    {stage:'Data Posicionamento MAPA',date:'mapaPositionDate',description:'mapaPositionPlace'}
  ];
  const taskKey='aes_schedule_tasks_v1';
- const getTasks=()=>{try{return JSON.parse(localStorage.getItem(taskKey)||'[]')||[]}catch{return []}};
+ const getTasks=()=>{try{return window.aesOperationalCalendar.read(taskKey)||[]}catch{return []}};
  const stageForField=id=>stageFields.find(x=>x.date===id||x.description===id);
  const latestTask=(items,stage)=>items.filter(t=>t.stage===stage).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
  const defs=[
@@ -12903,7 +12908,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   {title:'6. Dados MAPA e Receita Federal',target:'lpcoIssueDate',fields:[['Data Emissão LPCO','lpcoIssueDate','lpcoIssueDate'],['Responsável pela Emissão','lpcoResponsible','lpcoResponsible'],['Data Posicionamento MAPA','mapaPositionDate','mapaPositionDate'],['Local Posicionamento MAPA','mapaPositionPlace','mapaPositionPlace'],['Nome do Recinto Aduaneiro','customsFacilityName','customsFacilityName'],['Código do Recinto Aduaneiro','customsFacilityCode','customsFacilityCode']]}
  ];
  const order=()=>typeof selectedScheduleOrder!=='undefined'?(selectedScheduleOrder?.dataset.order||''):'';
- const programs=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')||[]}catch{return []}};
+ const programs=()=>{try{return window.aesOperationalCalendar.read(KEY)||[]}catch{return []}};
  const fmt=(v,input)=>{if(!v)return 'Não informado';return input?.type==='date'||/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split('-').reverse().join('/'):String(v)};
  function render(){
   const root=$('aesScheduleSummarySections');if(!root)return;
@@ -12951,7 +12956,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   saved={mapaPositionDate:mapa?.date,mapaPositionPlace:mapa?.description===scheduleMapaDescription?'':mapa?.description,
     ...customs,...saved,...window.aesFumigationTaskData?.(order(),saved)};
 for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]);if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
- function persist(){if(!order())return;const all=programs(),i=all.findIndex(x=>x.order===order());if(i<0)return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id);if(input)all[i][key]=input.value}localStorage.setItem(KEY,JSON.stringify(all));window.dispatchEvent(new Event('aes-shipping-program-updated'))}
+ function persist(){if(!order())return;const all=programs(),i=all.findIndex(x=>x.order===order());if(i<0)return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id);if(input)all[i][key]=input.value}window.aesOperationalCalendar.save(KEY,all);window.dispatchEvent(new Event('aes-shipping-program-updated'))}
  window.aesRestoreScheduleFields=restore;window.aesRenderScheduleSummary=render;
  document.addEventListener('DOMContentLoaded',()=>{
   const box=document.createElement('div');box.className='aes-summary-carrier';
@@ -12967,7 +12972,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
       const all=getTasks(),mapa=latestTask(all.filter(task=>task.order===current),scheduleMapaStage);
       if(mapa){
         for(const [key] of scheduleCustomsFields)mapa[key]=$(key).value.trim();
-        localStorage.setItem(taskKey,JSON.stringify(all));
+        window.aesOperationalCalendar.save(taskKey,all);
       }
     }
     if(link&&current){
@@ -12975,7 +12980,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
       const found=candidates.sort((a,b)=>String(b.t.date||'').localeCompare(String(a.t.date||'')))[0];
       if(found){const task=all[found.i];if(field===link.date&&$(field).value)task.date=$(field).value;
         if(field===link.description&&$(field).value&&!$(field).readOnly)task.description=$(field).value;
-        localStorage.setItem(taskKey,JSON.stringify(all));window.aesRenderStageCalendar?.()}
+        window.aesOperationalCalendar.save(taskKey,all);window.aesRenderStageCalendar?.()}
     }
     render();
   });
@@ -13011,7 +13016,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
  let contracts=[],companies={},busy=0,cloudSupported=true;
  const bookingKey='aes_booking_request_v86';
  const localBookings=()=>{try{return JSON.parse(localStorage.getItem(bookingKey)||'{}')||{}}catch{return {}}};
- const schedules=()=>{try{return JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]')||[]}catch{return []}};
+ const schedules=()=>{try{return window.aesOperationalCalendar.read('aesShippingPrograms')||[]}catch{return []}};
  const str=v=>v==null?'':String(v);
  const fmtDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(str(v))?v.split('-').reverse().join('/'):str(v)||'—';
  const num=v=>Number(String(v??0).replace(',','.').replace(/[^0-9.-]/g,''))||0;
@@ -13649,7 +13654,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  function remessaSchedules(){
   try{
-   const schedules=JSON.parse(localStorage.getItem('aesShippingPrograms')||'[]');
+   const schedules=window.aesOperationalCalendar.read('aesShippingPrograms');
    return Array.isArray(schedules)?schedules:[];
   }catch{return [];}
  }
@@ -14612,7 +14617,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    for(const [field,value] of Object.entries(data))if(value!==''&&value!=null)record[field]=value;
    records.set(key,record);
   }
-  const schedules=local('aesShippingPrograms',[]);for(const p of Array.isArray(schedules)?schedules:[]){merge(p.order,{vessel:p.vessel,etd:p.etd||p.date,eta:p.eta,pol:p.portOfLoading||p.origin,pod:p.portOfDischarge||p.destination})}
+  const schedules=window.aesOperationalCalendar.read('aesShippingPrograms');for(const p of Array.isArray(schedules)?schedules:[]){merge(p.order,{vessel:p.vessel,etd:p.etd||p.date,eta:p.eta,pol:p.portOfLoading||p.origin,pod:p.portOfDischarge||p.destination})}
   const bookings=local(KEY,{});for(const [order,b] of Object.entries(bookings||{}))merge(order,{booking:b.brBookingNo,vessel:b.brVessel,etd:b.brETD,eta:b.brETA,pol:b.brPOL,pod:b.brPOD,bl:b.brBLNo||b.blNumber});
   const client=window.aesSharedClient;
   if(client){const responses=await Promise.all([client.from('aes_shipping_programs').select('order_number,shipping_date,vessel,payload'),client.from('aes_booking_requests').select('order_number,booking_number,payload'),client.from('contracts').select('order_number,port_of_loading,port_of_discharge,status,bl_number:details->>bl_number,bl_legacy:details->>blNumber,bl_original:details->>bl'),loadTradeArrivals(client)]);if(n!==serial)return;
