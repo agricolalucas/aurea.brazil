@@ -94,7 +94,7 @@
       booking:shipment.booking, bill:shipment.blNumber,
       receipt:savedBL.blf_place_receipt || booked.placeOfReceipt || loading,
       delivery:savedBL.blf_place_delivery || booked.placeOfDelivery || discharge,
-      vessel:shipment.vessel, voyage:booked.brVoyage || booked.voyage || savedBL.blf_voyage,
+      vessel:shipment.vessel, voyage:shipment.voyage,
       boardDate:date(savedBL.blf_onboard_date || booked.onBoardDate),
       issueDate:date(shipment.blDate), issuePlace:savedBL.blf_original_issue_place || booked.placeOfIssue,
       marks:lines(savedBL.blf_shipping_marks, ...containers.slice(0, 6).map(container => container.mark)),

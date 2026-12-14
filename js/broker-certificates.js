@@ -42,7 +42,7 @@
       alsoNotify: party(shipment.notify2), acid, permit, loading, discharge,
       originCountry: details.country_of_origin || exporter?.country,
       destinationCountry: details.country_of_destination || details.destination_country || details.contractDestinationCountry || order.importer?.country,
-      vessel: [shipment.vessel, booked.brVoyage || booked.voyage || savedBL.blf_voyage].filter(Boolean).join(' '),
+      vessel: shipment.vessel, voyage: shipment.voyage,
       bill: shipment.blNumber,
       product: order.description || order.product || details.siGoods,
       hsCode: shipment.hsCode || savedBL.blf_ncm,
@@ -75,7 +75,7 @@
     const {details, order} = d;
     const issuer = 'Federação das Indústrias do Estado do Paraná\nAv. Cândido de Abreu, 200 Térreo\nPARANAGUÁ PR BRAZIL\nZip Code: 80530-902\nPhone: 41 32719112\nFax: 41 32719121';
     const remarks = [
-      labeled('PORT OF LOADING', d.loading), labeled('PORT OF DISCHARGE', d.discharge), d.vessel,
+      labeled('PORT OF LOADING', d.loading), labeled('PORT OF DISCHARGE', d.discharge), labeled('VESSEL', d.vessel), labeled('VOYAGE', d.voyage),
       labeled('B/L', d.bill), labeled('ACID NO.', d.acid), labeled('IMPORT PERMIT', d.permit),
       labeled('TOTAL NUMBER OF BAGS', d.packages), labeled('TOTAL NET WEIGHT', kg(d.net)),
       labeled('TOTAL GROSS WEIGHT', kg(d.gross)), labeled('LIST OF CONTAINERS', d.containerList), order.notes
@@ -145,7 +145,7 @@
         <div class="grid two consignments">
           ${field('7. Número e descrição dos volumes / Number and description of packages', d.packages)}
           ${field('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.product, labeled('PESO LÍQUIDO / NET WEIGHT', kg(d.net))))}
-          ${field('9. Marcas distintivas / Distinguishing marks', lines([labeled('NAVIO / VESSEL', d.vessel), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled('CONTAINERS', d.containerList)))}
+          ${field('9. Marcas distintivas / Distinguishing marks', lines([labeled('NAVIO / VESSEL', d.vessel), labeled('VIAGEM / VOYAGE', d.voyage), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled('CONTAINERS', d.containerList)))}
           ${field('10. Nome científico dos vegetais / Botanical name of plants', details.botanical_name)}
         </div>
         <div class="field phyto-statement"><b>11. Declaração / Statement</b>
@@ -193,7 +193,7 @@
       <p class="fumigation-number"><b>No <span data-broker-field="Número do certificado">${esc(details.fumigation_certificate_number)}</span></b></p>
       <p><b>We hereby certify that the undermentioned goods, installations or accommodations are treated according to international regulations and under the supervision of the Ministry of Agriculture.</b></p>
       <table class="fumigation-shipment" data-broker-table="Embarque"><tbody>${rows([
-        ['VESSEL', d.vessel], ['SHIPPER', party(d.exporter)], ['DESCRIPTION OF GOODS', d.product],
+        ['VESSEL', d.vessel], ['VOYAGE', d.voyage], ['SHIPPER', party(d.exporter)], ['DESCRIPTION OF GOODS', d.product],
         ['QUANTITY OF PACKAGES', [d.packages, d.containerCount && 'IN ' + d.containerCount + ' CONTAINERS'].filter(Boolean).join(', ')],
         ['GROSS WEIGHT', kg(d.gross)], ['NET WEIGHT', kg(d.net)], ['PORT OF LOADING', d.loading],
         ['PORT OF DISCHARGE', d.discharge], ['CONSIGNEE', d.consigneeName], ['NOTIFY', d.notify],

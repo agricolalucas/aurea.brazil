@@ -174,7 +174,7 @@
       }
       shipment = {
         order: order.order, booking, vessel: data.vessel,
-        voyage: data.booked.brVoyage || data.booked.voyage || data.savedBL.blf_voyage,
+        voyage: data.voyage,
         origin: data.booked.brPOL || order.origin,
         destination: data.booked.brPOD || order.destiny
       };

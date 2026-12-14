@@ -8899,6 +8899,26 @@ function brokerShipmentParties(details,importer){
  return {consignee,notify1,notify2};
 }
 
+function brokerDocumentSailing(booked, schedule, localProgram, selected, savedBL){
+ const sources=[
+  {vessel:booked.brVessel||booked.vessel,voyage:booked.brVoyage||booked.voyage},
+  {vessel:schedule?.vessel||schedule?.payload?.vessel,voyage:schedule?.payload?.voyage},
+  localProgram,
+  selected,
+  {vessel:savedBL.blf_vessel,voyage:savedBL.blf_voyage}
+ ].filter(Boolean);
+ const clean=value=>String(value??'').trim();
+ const vessel=clean(sources.find(source=>clean(source.vessel))?.vessel);
+ const voyage=sources.find(source=>clean(source.voyage)&&
+   (!clean(source.vessel)||clean(source.vessel).toUpperCase()===vessel.toUpperCase()));
+ return {vessel,voyage:clean(voyage?.voyage)};
+}
+
+function readBrokerDocumentSchedule(client,order){
+ return client?.from('aes_shipping_programs').select('shipping_date,vessel,payload')
+  .eq('order_number',order).order('shipping_date',{ascending:false}).limit(1).maybeSingle();
+}
+
 async function loadPackingShipment(d){
  const client=window.aesSharedClient;
  const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===d.order);
@@ -8906,7 +8926,7 @@ async function loadPackingShipment(d){
  const [contract,booking,program]=client?await Promise.all([
   client.from('contracts').select('details,exporter_id').eq('order_number',d.order).maybeSingle(),
   client.from('aes_booking_requests').select('booking_number,payload').eq('order_number',d.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
-  client.from('aes_shipping_programs').select('shipping_date,vessel,payload').eq('order_number',d.order).order('shipping_date',{ascending:false}).limit(1).maybeSingle()
+  readBrokerDocumentSchedule(client,d.order)
  ]):[];
  const details=contract?.data?.details||savedContract?.details||{};
  const cloudBooking=booking?.data;
@@ -8925,7 +8945,7 @@ async function loadPackingShipment(d){
   blNumber:aesOrderBLNumber(details,booked,savedBL),
   blDate:booked.blDate||booked.bl_date||details.bl_date||details.blDate||issueDate,
   shipmentDate:savedBL.blf_onboard_date||booked.brETD||booked.etd||schedule?.payload?.etd||schedule?.shipping_date||localProgram?.etd||localProgram?.date||d.shipment,
-  vessel:booked.brVessel||booked.vessel||schedule?.vessel||schedule?.payload?.vessel||localProgram?.vessel||savedBL.blf_vessel
+  ...brokerDocumentSailing(booked,schedule,localProgram,details.schedule_selected_vessel,savedBL)
  };
 }
 
@@ -8990,7 +9010,7 @@ async function generateModernPackingDraft(openEditor=false){
   .lbl{font-size:7.5px;text-transform:uppercase;letter-spacing:.3px;color:#59616e;font-weight:700;margin-bottom:2px}
   .notify-secondary{margin-top:3px}
   .section{margin-top:5px;background:#172033;color:#fff;padding:3px 5px;text-transform:uppercase;font-weight:700;letter-spacing:.35px;break-after:avoid}
-  .ship{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .ship{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:4px}
   th,td{border:1px solid #d1d5db;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
   th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}
@@ -9017,7 +9037,7 @@ async function generateModernPackingDraft(openEditor=false){
   </div>
   <div class="section">Shipment Information</div>
   <div class="ship">
-    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}
+    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Voyage',shipment.voyage)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}
     ${shipmentBox('Shipment Date',shipment.shipmentDate)}${shipmentBox('Incoterm',shipment.incoterm)}${shipmentBox('HS Code',shipment.hsCode)}${shipmentBox('Container Type',d.containerType)}${shipmentBox('No. of Containers',d.containerQty)}
   </div>
   <div class="section">Packing Details</div>
@@ -9060,14 +9080,16 @@ async function commercialInvoiceAdvanceCents(order,currency){
 async function commercialInvoiceData(order){
  const client=window.aesSharedClient;
  const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===order.order);
- const [contract,booking,weights]=await Promise.all([
+ const [contract,booking,weights,program]=await Promise.all([
   client?.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').eq('order_number',order.order).maybeSingle(),
   client?.from('aes_booking_requests').select('booking_number,payload').eq('order_number',order.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
-  aesLoadBrokerDocumentCargo(order)
+  aesLoadBrokerDocumentCargo(order),
+  readBrokerDocumentSchedule(client,order.order)
  ]);
  return {
   contract:contract?.data||savedContract,
   booking:booking?.data,
+  cloudSchedule:program?.data,
   trucks:weights.trucks,
   registeredContainers:weights.containers,
   weights
@@ -9080,7 +9102,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  if(!w){notify('Permita pop-ups para visualizar a Commercial Invoice.');return;}
  w.document.body.textContent='Carregando Commercial Invoice…';
  try{
- const {contract,trucks,booking:cloudBooking,registeredContainers,weights}=await commercialInvoiceData(d);
+ const {contract,trucks,booking:cloudBooking,cloudSchedule,registeredContainers,weights}=await commercialInvoiceData(d);
  if(w.closed)return;
  if(!contract||isCancelledExportContract(contract))throw Error('Contrato ativo não encontrado para a ordem.');
  const details=contract.details||{};
@@ -9101,7 +9123,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  const schedule=(getShippingPrograms()||[]).find(record=>record.order===d.order)||{};
  const savedBL=window.aesBLDraftSaved?.[d.order]?.fields||{};
  const bookingNumber=cloudBooking?.booking_number||booking.brBookingNo||booking.booking_number||details.booking_number||d.booking;
- const vessel=booking.brVessel||schedule.vessel||savedBL.blf_vessel;
+ const {vessel,voyage}=brokerDocumentSailing(booking,cloudSchedule,schedule,details.schedule_selected_vessel,savedBL);
  const blNumber=aesOrderBLNumber(details,booking,savedBL);
  const etd=booking.brETD||booking.etd||schedule.etd;
  const shipmentDate=road?schedule.date:etd;
@@ -9142,7 +9164,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
      +shippingBox('Road Carrier',roadValues('carrier'))
      +shippingBox('Truck Plate(s)',roadValues('plate'))+shippingBox('Shipment Date',shipmentDate)
    : shippingBox('Port of Loading',portOfLoading)+shippingBox('Port of Discharge',portOfDischarge)
-     +shippingBox('Bill of Lading',blNumber)+shippingBox('Vessel',vessel)+shippingBox('ETD',etd);
+     +shippingBox('Bill of Lading',blNumber)+shippingBox('Vessel',vessel)+shippingBox('Voyage',voyage)+shippingBox('ETD',etd);
  w.document.open();
  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Commercial Invoice ${esc(d.order)}</title><style>
  @page{size:A4;margin:10mm}
@@ -9156,7 +9178,8 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  .parties,.grid2{display:grid;grid-template-columns:1fr 1fr}.parties{margin-top:5px}
  .notify-secondary{margin-top:3px}
  .section{margin-top:5px;background:#172033;color:#fff;padding:3px 5px;text-transform:uppercase;font-weight:700;letter-spacing:.35px}
- .ship{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) repeat(3,minmax(0,1fr))}
+ .ship{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) repeat(4,minmax(0,1fr))}
+ .ship.road{grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) repeat(3,minmax(0,1fr))}
  table{width:100%;border-collapse:collapse;margin-top:4px}
  th,td{border:1px solid #d1d5db;padding:3px 5px;vertical-align:top}
  th{background:#f3f4f6;font-size:7.5px;text-transform:uppercase}.goods th:first-child{width:46%;text-align:left}
@@ -9172,7 +9195,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  .invoice-seller-signature{width:48%;margin-top:32px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:3px}
  .noprint{max-width:190mm;margin:8px auto 0;text-align:right}
  .noprint button{padding:7px 12px;background:#172033;color:#fff;border:0;border-radius:4px}
- @media screen and (max-width:560px){.ship{grid-template-columns:repeat(2,minmax(0,1fr))}.invoice-payment{grid-template-columns:1fr}}
+ @media screen and (max-width:560px){.ship,.ship.road{grid-template-columns:repeat(2,minmax(0,1fr))}.invoice-payment{grid-template-columns:1fr}}
  @media print{body{margin:0}.noprint{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
  </style></head><body>
  <div class="page">
@@ -9182,7 +9205,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  <div class="party"><div class="lbl">Consignee</div><span data-broker-field="Consignee" data-broker-group="Partes">${party(consignee)}</span></div>
  <div class="party"><div class="lbl">Notify Party</div><span data-broker-field="Notify Party" data-broker-group="Partes">${notify1.company||!notify2.company?party(notify1):''}</span>${notify2.company?'<div class="notify-secondary"><b>Notify Party 2</b><br><span data-broker-field="Notify Party 2" data-broker-group="Partes">'+party(notify2)+'</span></div>':''}</div></div>
  <div class="section">Shipment & Commercial Terms</div>
- <div class="ship">${routeFields}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
+ <div class="ship${road?' road':''}">${routeFields}${showForecast?shippingBox('Shipping Forecast',forecast):''}</div>
  <div class="section">Goods & Values</div>
  <table class="goods" data-broker-table="Mercadoria e valores"><thead><tr><th>Description of Goods</th><th>Quantity</th><th>Unit</th><th class="right">Unit Price</th><th class="right">Total Amount</th></tr></thead><tbody><tr><td><b>${value(product)}</b>${description&&description.toLowerCase()!==String(product||'').trim().toLowerCase()?'<br>'+multiline(description):''}<br>Origin: Brazil<br>Incoterm: ${value(incoterm)}<br>Packing: ${value(packing)}</td><td>${number(qty)}</td><td>MT</td><td class="right">${money(unit,6)}</td><td class="right"><b data-broker-field="Total Amount" data-broker-group="Mercadoria e valores" data-broker-link="invoice-total">${money(total)}</b></td></tr></tbody></table>
  <div class="summary"><div><span>Advance</span><b data-broker-field="Advance" data-broker-group="Mercadoria e valores">${money(advanceCents/100)}</b></div><div><span>Balance</span><span data-broker-field="Balance" data-broker-group="Mercadoria e valores">${money(balance)}</span></div><div class="total"><span>TOTAL</span><span data-broker-field="TOTAL" data-broker-group="Mercadoria e valores" data-broker-link="invoice-total">${money(total)}</span></div></div>
@@ -17675,8 +17698,8 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </style>
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
 <script src="js/broker-pdf-editor.js?v=20261214-last-version"></script>
-<script src="js/broker-certificates.js?v=20261214-last-version"></script>
-<script src="js/house-bill-of-lading.js?v=20261214-last-version"></script>
+<script src="js/broker-certificates.js?v=20261214-voyage"></script>
+<script src="js/house-bill-of-lading.js?v=20261214-voyage"></script>
 <script src="js/broker-unitization.js?v=20261214-last-version"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">
@@ -17711,7 +17734,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     </div>
   </form>
 </dialog>
-<script src="js/broker-vgm.js?v=20261214-last-version"></script>
+<script src="js/broker-vgm.js?v=20261214-voyage"></script>
 <script src="js/contract-list-presentation.js?v=20261211-locais"></script>
 </body>
 </html>
