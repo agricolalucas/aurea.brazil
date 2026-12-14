@@ -12390,6 +12390,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     }
     return task.description;
   };
+  let contractTransferDates=new Map();
   const defs=[
     {name:'Date Loading',date:'shipDate',description:'programLoadingPlace',stored:'date'},
     {name:pickupStage,date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
@@ -12449,9 +12450,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       const description=location?(location.read(p)||location.description):p[def.description]||p[def.name]||'';
       result.push({id:'',order:p.order,date,stage:def.name,description,completed:false,auto:true});
     }
+    for(const [order,transferDate] of contractTransferDates){
+      if(transferDate!==date||isCancelledExportOrder(order))continue;
+      if(all.some(task=>task.order===order&&task.stage===transferStage&&task.date===date))continue;
+      result.push({id:'',order,date,stage:transferStage,description:'Transferência do contêiner cheio',completed:false,auto:true});
+    }
     for(const task of all){
       if(isCancelledExportOrder(task.order))continue;
-      if(task.date===date)result.push(task);
+      const contractDate=task.stage===transferStage?contractTransferDates.get(task.order):'';
+      if(task.date===date&&(!contractDate||contractDate===date))result.push(task);
       if(task.stage===fumigationStage&&task.fumigation.conclusionDate===date&&
          task.fumigation.fumigationDate&&task.fumigation.fumigationDate!==date)result.push({...task,aeration:true});
     }
@@ -12854,7 +12861,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     window.saveScheduleProgramming=function(){const result=priorSave?.apply(this,arguments);setTimeout(render,0);return result};
     const auth=$('aesAuthGate');
     new MutationObserver(()=>{if(auth.style.display==='none')refreshLocations()}).observe(auth,{attributes:true,attributeFilter:['style']});
-    window.addEventListener('aes-contracts-updated',()=>{refreshLocations();render()});
+    window.addEventListener('aes-contracts-updated',event=>{
+      if(Array.isArray(event.detail?.contracts)){
+        contractTransferDates=new Map(event.detail.contracts.filter(contract=>!isCancelledExportContract(contract))
+          .map(contract=>[contract.order_number,validContainerDate(contract.details?.full_container_transfer_date)])
+          .filter(([order,date])=>order&&date));
+      }
+      refreshLocations();render();
+    });
     window.addEventListener('aes-shipping-program-updated',render);
     window.addEventListener('storage',render);
     if(auth.style.display==='none')refreshLocations();
