@@ -2132,7 +2132,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   </div>
 
   <div class="card"><div class="tablewrap"><table>
-    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Dispatch Place</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th>Note</th></tr></thead>
+    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Dispatch Place</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th data-no-translate>RUC</th><th>Note</th></tr></thead>
     <tbody><tr>
       <td>EX-1026</td><td>BK001</td><td>40'HC</td><td>10</td><td>14 days</td><td>Paranaguá</td>
       <td style="background:#dcfce7;border-left:3px solid #16a34a"><b>15/09</b><div class="sub">Done</div></td>
@@ -2141,7 +2141,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <td style="background:#fef3c7;border-left:3px solid #d97706"><b>18/09</b><div class="sub">Today</div></td>
       <td style="background:#fee2e2;border-left:3px solid #dc2626"><b>18/09</b><div class="sub">Next Step</div></td>
       <td>23/09</td><td>19/09</td><td>20/09</td><td>29/09</td><td>22/09</td><td>—</td>
-      <td>Pending</td><td>Pending</td><td>—</td><td>—</td><td>Pending</td><td>Operational</td>
+      <td>Pending</td><td>Pending</td><td>—</td><td>—</td><td>Pending</td><td>—</td><td>Operational</td>
     </tr></tbody>
   </table></div></div>
   <dialog id="aesReleaseDocumentDialog" aria-labelledby="aesReleaseDocumentTitle" data-no-translate>
@@ -11734,7 +11734,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(old){
         const {data:latest,error}=await client.from('contracts').select('details,save_revision').eq('id',old.id).single();
         if(error)throw error;
-        for(const key of ['broker_pdf_drafts','bl_number','blNumber','lpco_key','lpco_number','lpco','due_number','due','due_access_key','due_key','nfe_number','nf_number','invoice_number','dossier_number','dossie_number','dossie','dossier']){
+        for(const key of ['broker_pdf_drafts','ruc','bl_number','blNumber','lpco_key','lpco_number','lpco','due_number','due','due_access_key','due_key','nfe_number','nf_number','invoice_number','dossier_number','dossie_number','dossie','dossier']){
           if(Object.hasOwn(latest.details||{},key))record.details[key]=latest.details[key];
         }
         const update=client.from('contracts').update(record).eq('id',old.id);
@@ -13060,13 +13060,15 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
    applyLoadingFilters();
  }
  const dueAccessKey={key:'due_access_key',label:'Chave de acesso da DU-E',previous:['due_key']};
+ const rucField={key:'ruc',label:'RUC',previous:[]};
  const releaseDocuments=[
    {key:'bl_number',label:'Número do BL',previous:[]},
    {key:'nfe_number',label:'Número da NF-e',previous:['nf_number','invoice_number']},
    {key:'due_number',label:'Número da DU-E',previous:['due']},
    dueAccessKey,
    {key:'lpco_number',label:'Número do LPCO',previous:[]},
-   {key:'lpco_key',label:'Chave do LPCO',previous:['lpco']}
+   {key:'lpco_key',label:'Chave do LPCO',previous:['lpco']},
+   rucField
  ];
  const releaseDocumentDialog=$('aesReleaseDocumentDialog');
  const releaseDocumentInput=$('aesReleaseDocumentValue');
@@ -13080,6 +13082,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
      const order=contract.order_number;
      return aesOrderBLNumber(details,booked||booking(order,contract),window.aesBLDraftSaved?.[order]?.fields);
    }
+   if(field===rucField)return str(details.ruc??window.aesBLDraftSaved?.[contract.order_number]?.fields?.blf_ruc);
    return str(details[field.key]??field.previous.map(key=>details[key]).find(Boolean));
  }
  function openReleaseDocumentEditor(contract,field){
@@ -13092,10 +13095,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
    releaseDocumentDialog.showModal();
    releaseDocumentInput.select();
  }
- const unitizationReferences=[
-   dueAccessKey,
-   {key:'ruc',label:'RUC',previous:[]}
- ];
+ const unitizationReferences=[dueAccessKey,rucField];
  window.aesEditUnitizationReference=key=>{
    const contract=contracts.find(item=>item.order_number===window.currentBrokerOrder);
    const field=unitizationReferences.find(item=>item.key===key);
