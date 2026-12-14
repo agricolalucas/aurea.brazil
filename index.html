@@ -148,7 +148,9 @@ input::placeholder,textarea::placeholder{color:#76869a}
 .aes-search-select-option.aes-treatment-add{position:sticky;bottom:0;background:#edf5ff;color:#15467b;font-weight:700;border-top:1px solid #dce5ed}
 #aesSchedulingPanel .aes-task-actions{position:sticky;right:0;background:#fff}
 #aesSchedulingPanel th.aes-task-actions{background:#f7f9fc}
-#aesSchedulingPanel .aes-task-actions .btn{padding:2px 6px;min-height:22px;white-space:nowrap}
+#aesSchedulingPanel .aes-task-actions,#aesStageDay .aes-task-actions{white-space:nowrap}
+.aes-task-actions button+button{margin-left:4px}
+#aesStageDay .aes-task-actions .btn,#aesSchedulingPanel .aes-task-actions .btn{padding:2px 6px;min-height:22px;white-space:nowrap}
 #aesStageTaskForm{container-type:inline-size}
 #aesScheduleTaskFields[hidden],#aesScheduleStuffingFields[hidden]{display:none!important}
 #aesTaskPickupCarrierField[hidden]{display:none!important}
@@ -1376,7 +1378,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div class="aes-schedule-top-grid">
           <div class="card" id="aesSchedulingPanel">
             <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
-            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Service provider</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
+            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Tomador de serviço</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
           </div>
           <div class="card aes-stage-card" id="aesOperationalCalendar">
             <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Ordens e serviços programados por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
@@ -1389,7 +1391,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
                 <div id="aesTaskDateField"><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
                 <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option>Data Vistoria MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div id="aesTaskDescriptionField"><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
-                <div id="aesTaskOwnerField"><label for="aesTaskOwner">Service provider</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome da empresa" data-no-translate></div>
+                <div id="aesTaskOwnerField"><label for="aesTaskOwner">Tomador de serviço</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome do tomador de serviço" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
               </div>
               <div id="aesTaskCustomsFields" class="grid2" hidden>
@@ -12400,15 +12402,47 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   ];
   let cursor=new Date(),selected=new Date().toISOString().slice(0,10),locations=[],lastOrder='';
   const programs=()=>{try{return window.aesOperationalCalendar.read('aesShippingPrograms')}catch{return []}};
-  const tasks=()=>{try{return window.aesOperationalCalendar.read(KEY)}catch{return []}};
-  const saveTasks=items=>{window.aesOperationalCalendar.save(KEY,items);render()};
+  const taskRecords=()=>window.aesOperationalCalendar.read(KEY);
+  const tasks=()=>taskRecords().filter(task=>!task.calendarRemovedStage);
+  const activityKey=(order,stage,date)=>'calendar-removed:'+JSON.stringify([order,stage,date]);
+  const removedActivities=()=>new Set(taskRecords().filter(task=>task.calendarRemovedStage).map(task=>task.id));
+  function persistTasks(items,restored=[]){
+    const restoredIds=new Set(restored.filter(Boolean));
+    const removals=taskRecords().filter(task=>task.calendarRemovedStage&&!restoredIds.has(task.id));
+    window.aesOperationalCalendar.save(KEY,[...items,...removals]);
+  }
+  function saveTasks(items,restored){
+    persistTasks(items,restored);render();
+  }
+  function removalButton(task){
+    const button=document.createElement('button');
+    button.type='button';button.className='btn';button.textContent='Remover';
+    button.onclick=()=>removeActivity(task);
+    return button;
+  }
+  function removeActivity(task){
+    const service=task.fumigation?'Fumigação e Aeração':task.stage;
+    if(!confirm('Remover '+service+' da ordem '+task.order+'?'))return;
+    const records=taskRecords().filter(item=>!task.id||item.id!==task.id);
+    const dates=new Set([task.date,task.fumigation?.conclusionDate].filter(Boolean));
+    for(const date of dates){
+      if(records.some(item=>item.order===task.order&&item.stage===task.stage&&item.date===date))continue;
+      const id=activityKey(task.order,task.stage,date);
+      if(!records.some(item=>item.id===id))records.push({id,order:task.order,date,calendarRemovedStage:task.stage});
+    }
+    window.aesOperationalCalendar.save(KEY,records);
+    const form=$('aesStageTaskForm');
+    if(task.id&&form.dataset.editId===task.id){form.hidden=true;form.dataset.editId='';}
+    render();window.aesRenderScheduleSummary?.();
+    window.notify?.('Atividade removida de Serviços e Calendário.');
+  }
   const transferTask=(items,current)=>[...items].reverse().find(task=>task.order===current&&task.stage===transferStage);
   window.aesLocalTransferDate=current=>validContainerDate(transferTask(tasks(),current)?.date);
   window.aesSyncTransferStageDate=(current,date)=>{
     const items=tasks(),task=transferTask(items,current);
     if(task)task.date=date;
     else items.push({id:crypto.randomUUID(),order:current,stage:transferStage,date,description:'Transferência do contêiner cheio',owner:'',completed:false});
-    saveTasks(items);
+    saveTasks(items,[activityKey(current,transferStage,date)]);
   };
 
  const order=()=>typeof selectedScheduleOrder!=='undefined'?(selectedScheduleOrder?.dataset.order||''):'';
@@ -12440,7 +12474,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     return all.filter(task=>!isFumigation(task.stage)&&(task.stage!==transferStage||validContainerDate(task.date))).concat(
       [...orders].map(current=>fumigationTask(current,all,byOrder.get(current))).filter(Boolean));
   }
-  function events(date,all,planned){
+  function events(date,all,planned,removed){
     const result=[];
     for(const p of planned.filter(p=>!isCancelledExportOrder(p.order)))for(const def of defs){
       const actual=p[def.date]||p[def.stored]||'';
@@ -12462,15 +12496,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(task.stage===fumigationStage&&task.fumigation.conclusionDate===date&&
          task.fumigation.fumigationDate&&task.fumigation.fumigationDate!==date)result.push({...task,aeration:true});
     }
-    return result;
+    return result.filter(task=>!removed.has(activityKey(task.order,task.stage,date)));
   }
   function cell(label,value){const td=document.createElement('td');td.textContent=value||'—';td.dataset.label=label;return td}
-  function renderScheduling(all){
+  function renderScheduling(all,removed){
     const body=$('aesSchedulingBody'),info=$('aesSchedulingInfo');if(!body)return;
     const current=order();body.replaceChildren();
     if(info)info.textContent=current?'Order '+current+' · tarefas operacionais':'Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.';
     if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
-    const rows=all.filter(t=>t.order===current).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    const rows=all.filter(t=>t.order===current&&!removed.has(activityKey(t.order,t.stage,t.date))).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
     for(const r of rows){
       const tr=body.insertRow(),stageCell=cell('Stage',r.stage),data=r.fumigation;
@@ -12479,7 +12513,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         dates=[data.fumigationDate&&['Fumigação',fmt(data.fumigationDate),data.fumigationTime].filter(Boolean).join(' '),
           data.conclusionDate&&['Aeração',fmt(data.conclusionDate),data.conclusionTime].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       }
-      tr.append(cell('Date',dates),stageCell,cell('Description',taskDescription(r)),cell('Service provider',[r.owner,r.pickupCarrier&&'Transportadora de coleta: '+r.pickupCarrier].filter(Boolean).join(' · ')));
+      tr.append(cell('Date',dates),stageCell,cell('Description',taskDescription(r)),cell('Tomador de serviço',[r.owner,r.pickupCarrier&&'Transportadora de coleta: '+r.pickupCarrier].filter(Boolean).join(' · ')));
       const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status);
       const actions=tr.insertCell();
       actions.className='aes-task-actions';
@@ -12488,7 +12522,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       edit.className='btn';
       edit.textContent='Edit';
       edit.onclick=()=>openTaskForm(r);
-      actions.append(edit);
+      actions.append(edit,removalButton(r));
     }
   }
   function renderBoard(){
@@ -12511,13 +12545,15 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     }
     const wrap=document.createElement('div');wrap.className='tablewrap';
     const table=document.createElement('table'),header=table.createTHead().insertRow();
-    for(const label of ['Ordem','Serviço','Descrição','Prestador de serviço']){
+    for(const label of ['Ordem','Serviço','Descrição','Tomador de serviço','Ações']){
       const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);
     }
     const body=table.createTBody();
     for(const task of rows){
       const row=body.insertRow();
-      row.append(cell('Ordem',task.order),cell('Serviço',calendarStageLabel(task)),cell('Descrição',taskDescription(task)),cell('Prestador de serviço',task.owner));
+      row.append(cell('Ordem',task.order),cell('Serviço',calendarStageLabel(task)),cell('Descrição',taskDescription(task)),cell('Tomador de serviço',task.owner));
+      const actions=row.insertCell();actions.className='aes-task-actions';
+      actions.append(removalButton(task));
     }
     wrap.append(table);box.append(wrap);
   }
@@ -12537,9 +12573,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const grid=$('aesStageCalendar');if(!grid)return;
     const current=order();
     if(current!==lastOrder){$('aesStageTaskForm').hidden=true;lastOrder=current;const p=ownProgram();if(p?.date){selected=p.date;cursor=new Date(p.date+'T12:00:00')}}
-    const y=cursor.getFullYear(),m=cursor.getMonth(),planned=programs(),all=combinedTasks(tasks(),planned);
+    const y=cursor.getFullYear(),m=cursor.getMonth(),planned=programs(),all=combinedTasks(tasks(),planned),removed=removedActivities();
     const service=updateStageFilter(all);
-    const rowsFor=date=>events(date,all,planned).filter(task=>!service||task.stage===service)
+    const rowsFor=date=>events(date,all,planned,removed).filter(task=>!service||task.stage===service)
       .sort((a,b)=>String(a.order).localeCompare(String(b.order),'pt-BR',{numeric:true}));
     $('aesStageMonth').textContent=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(cursor);
     grid.replaceChildren();
@@ -12558,16 +12594,16 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(rows.length>2){const more=document.createElement('small');more.textContent='+'+(rows.length-2)+' no dia';btn.append(more)}
       btn.onclick=()=>{selected=date;$('aesTaskDate').value=date;render()};grid.append(btn);
     }
-    renderDay(rowsFor(selected));renderScheduling(all);renderBoard();
+    renderDay(rowsFor(selected));renderScheduling(all,removed);renderBoard();
   }
   function navigateMonth(delta){
     cursor=new Date(cursor.getFullYear(),cursor.getMonth()+delta,1);
     const month=cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0');
-    const planned=programs(),all=combinedTasks(tasks(),planned),service=$('aesStageFilter').value;
+    const planned=programs(),all=combinedTasks(tasks(),planned),removed=removedActivities(),service=$('aesStageFilter').value;
     selected=month+'-01';
     for(let day=1,last=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();day<=last;day++){
       const date=month+'-'+String(day).padStart(2,'0');
-      if(events(date,all,planned).some(task=>!service||task.stage===service)){selected=date;break;}
+      if(events(date,all,planned,removed).some(task=>!service||task.stage===service)){selected=date;break;}
     }
     if($('aesStageTaskForm').hidden||!$('aesStageTaskForm').dataset.editId)$('aesTaskDate').value=selected;
     render();
@@ -12642,7 +12678,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const index=all.findIndex(task=>task.order===current&&task.id===record.id);
     if(index<0)all.push(record);
     else all[index]=record;
-    window.aesOperationalCalendar.save(KEY,all);
+    persistTasks(all,[activityKey(current,fumigationStage,date),activityKey(current,fumigationStage,data.conclusionDate)]);
     for(const [key,input] of fumigationFields)$(input).value=data[key];
     window.aesSelectFumigationTreatment?.($('fumigationTreatmentSelect'),data.fumigationTreatment);
     if(program){
@@ -12725,7 +12761,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const results=$('aesTaskOwnerSuggestions');
     if(results)results.hidden=true;
     search.setAttribute('aria-expanded','false');
-    search.labels[0].textContent=isLoading?'Local de Embarque':'Service provider';
+    search.labels[0].textContent='Tomador de serviço';
   }
   function openTaskForm(task){
     const form=$('aesStageTaskForm'),stage=$('aesTaskStage');
@@ -12749,7 +12785,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     syncTaskStage(task);
     const isLoading=stage.value===loadingStage;
     if(task&&stage.value!==fumigationStage){
-      if(isLoading)search.value=task.description||'';
+      if(isLoading)search.value=task.owner||task.description||'';
       else{
         const location=locationStages.get(stage.value);
         if(location){
@@ -12815,7 +12851,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         : inputDescription;
       if(!stage||!date)return;
       if(isLoading&&!description){
-        window.notify?.('Informe o Local de Embarque no campo de busca.');
+        window.notify?.('Informe o tomador de serviço no campo de busca.');
         $('aesTaskOwner').focus();
         return;
       }
@@ -12831,7 +12867,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         }finally{submit.disabled=false;}
       }
       const existing=next[index];
-      const owner=isLoading?(existing?.stage===loadingStage?existing.owner||'':''):searchValue;
+      const owner=searchValue;
       const record={id:existing?.id||crypto.randomUUID(),order:current,date,stage,description,owner,completed:existing?.completed||false};
       if(stage===pickupStage){
         record.pickupCarrier=$('aesTaskPickupCarrier').value.trim();
@@ -12846,7 +12882,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(existing)next[index]=record;
       else next.push(record);
       $('aesStageTaskForm').dataset.editId='';
-      window.aesOperationalCalendar.save(KEY,next);selected=date;cursor=new Date(date+'T12:00:00');
+      persistTasks(next,[activityKey(current,stage,date)]);selected=date;cursor=new Date(date+'T12:00:00');
       $('aesStageTaskForm').reset();$('aesTaskNewStage').hidden=true;$('aesStageTaskForm').hidden=true;
       applyStage(date,stage,location&&description===location.description?'':description);render();window.aesRenderScheduleSummary?.();window.notify?.(existing?'Tarefa atualizada.':'Tarefa adicionada. Calendário e Scheduling atualizados.');
     };
