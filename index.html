@@ -9129,7 +9129,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
    return `<tr><td>${value(container.number)}</td><td>${value(container.seal||container.carrierSeal)}</td><td class="right">${tare}</td><td class="right">${weight(net>0?net:null)}</td><td class="right">${weight(gross>0?gross:null)}</td><td class="right">${number(bags>0?bags:null,0)}</td></tr>`;
  }).join('');
  const containerList=containerRows
-   ? `<table class="invoice-containers" data-broker-table="Contêineres"><thead><tr><th>Container</th><th>Seal</th><th class="right">Tare</th><th class="right">Net Weight</th><th class="right">Gross Weight</th><th class="right">Bags</th></tr></thead><tbody>${containerRows}</tbody></table>`
+   ? `<table class="invoice-containers" data-broker-table="Contêineres"><colgroup><col style="width:22%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:21%"><col style="width:11%"></colgroup><thead><tr><th>Container</th><th>Seal</th><th class="right">Tare</th><th class="right">Net Weight</th><th class="right">Gross Weight</th><th class="right">Bags</th></tr></thead><tbody>${containerRows}</tbody></table>`
    : (road?'':'<div>No containers registered</div>');
  const advance=Number(details.contractAdvancePercent);
  const paymentAdvance=details.contractAdvanceRequired==='yes'&&advance>0?'<b>Advance payment</b> '+esc(advance)+'%<br>':'';
@@ -9167,11 +9167,12 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  .terms{border:1px solid #d1d5db;padding:5px;min-width:0;overflow-wrap:anywhere}
  .invoice-payment{grid-template-columns:3fr 2fr}.invoice-payment .terms+.terms{border-top:0}
  .invoice-containers{margin:0 0 4px;table-layout:fixed}.invoice-containers th,.invoice-containers td{padding:2px 3px}
+ .invoice-containers td:first-child{white-space:nowrap;overflow-wrap:normal}
  .invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:1fr 1fr;gap:4px}
  .invoice-seller-signature{width:48%;margin-top:32px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:3px}
  .noprint{max-width:190mm;margin:8px auto 0;text-align:right}
  .noprint button{padding:7px 12px;background:#172033;color:#fff;border:0;border-radius:4px}
- @media screen and (max-width:560px){.ship{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media screen and (max-width:560px){.ship{grid-template-columns:repeat(2,minmax(0,1fr))}.invoice-payment{grid-template-columns:1fr}}
  @media print{body{margin:0}.noprint{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
  </style></head><body>
  <div class="page">
