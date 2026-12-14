@@ -13346,6 +13346,11 @@ async function aesExportInvoiceParty(id){
   return data||cached||{};
  }
 
+const aesExportUnitPriceFormat = new Intl.NumberFormat('en-US',{
+ useGrouping:false,maximumFractionDigits:4,roundingMode:'trunc'
+});
+const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value));
+
 (()=>{
  const $=id=>document.getElementById(id),client=()=>window.aesSharedClient;
  let contracts=new Map(),current=null,revision=0,cfopCodes=[],bookingByOrder=new Map(),userLocations=[];
@@ -13779,8 +13784,12 @@ async function aesExportInvoiceParty(id){
    const sacaria=[...new Set(bagSizes)].join('\n')||'Pendente';
    const hasPrice=Number.isFinite(m.price)&&m.price>0;
    const hasRate=Boolean(r.ptaxDate)&&Number.isFinite(r.ptax)&&r.ptax>0;
-   const exportValues=[[m.currency,hasPrice?m.price:null]];
-   if(m.currency!=='BRL')exportValues.push(['BRL',m.priceBrlKg?m.priceBrlKg*1000:hasRate&&hasPrice?m.price*r.ptax:null]);
+   const exportValues=[[m.currency,hasPrice?m.price:null,hasPrice?m.price/1000:null]];
+   if(m.currency!=='BRL'){
+    const brlPerTonne=m.priceBrlKg?m.priceBrlKg*1000:hasRate&&hasPrice?m.price*r.ptax:null;
+    const brlPerKg=m.priceBrlKg||(brlPerTonne==null?null:brlPerTonne/1000);
+    exportValues.push(['BRL',brlPerTonne,brlPerKg]);
+   }
 
    const companyDetails=(label,company,name)=>[
     field(label,company?.name||name||'Pendente'),
@@ -13824,16 +13833,19 @@ async function aesExportInvoiceParty(id){
      [field('Peso bruto',gross==null?'Pendente':weight(gross))]
     ],weights:[1.4,1,1,1,1]},
     ...(prepared?[]:[{blocks:[[field('Carregamentos cadastrados',exportTrucks.length)]]}]),
-    ...exportValues.map(([currency,perTonne],index)=>({
-     highlight:index===0,
-     blocks:[
-      [field(index===0?'Moeda':'',currency)],
-      [field(index===0?'Preço por tonelada':'',perTonne==null?'Pendente':fmt(perTonne,currency))],
-      [field(index===0?'Preço por kg':'',perTonne==null?'Pendente':fmtUnit(perTonne/1000,currency))],
-      [field(index===0?'Valor total da mercadoria':'',perTonne==null||net==null?'Pendente':fmt(perTonne*net/1000,currency))]
-     ],
-     weights:[0.7,1.15,1.15,1.6]
-    })),
+    ...exportValues.map(([currency,perTonne,rawPerKg],index)=>{
+     const perKg=rawPerKg==null?null:aesExportUnitPrice(rawPerKg);
+     return {
+      highlight:index===0,
+      blocks:[
+       [field(index===0?'Moeda':'',currency)],
+       [field(index===0?'Preço por tonelada':'',perTonne==null?'Pendente':fmt(perTonne,currency))],
+       [field(index===0?'Preço por kg':'',perKg==null?'Pendente':fmtUnit(perKg,currency))],
+       [field(index===0?'Valor total da mercadoria':'',perKg==null||net==null?'Pendente':fmt(perKg*net,currency))]
+      ],
+      weights:[0.7,1.15,1.15,1.6]
+     };
+    }),
     ...(m.currency==='BRL'?[]:[{blocks:[
      [field('PTAX',hasRate?joined(r.ptax.toLocaleString('pt-BR',{maximumFractionDigits:8}),date(r.ptaxDate)):'Pendente')]
     ]}])
@@ -14484,7 +14496,7 @@ async function aesExportInvoiceParty(id){
    return option;
   });
  }
- function showInvoices(){const body=$('aesExportInvoicesBody');body.replaceChildren();if(!invoices.length){const c=body.insertRow().insertCell();c.colSpan=7;c.textContent='Nenhum draft de exportação cadastrado.';return}for(const invoice of invoices){const related=allocations.filter(a=>a.invoice_id===invoice.id),row=body.insertRow(),t=(id,value)=>{const c=row.insertCell();c.textContent=value;return c};t('',invoice.order_number+' · '+(invoice.mode==='single'?'Nota única':'Por contêiner'));t('',(invoice.container_numbers||[]).join(', '));t('',related.map(a=>{const tr=trucks.find(x=>x.id===a.truck_id);return 'NF-e '+(tr?nf(tr):'—')+' · '+fmt(a.quantity_kg)+' kg'}).join(' | '));t('',fmt(related.reduce((sum,a)=>sum+Number(a.quantity_kg),0))+' kg');t('',(invoice.ptax_date||'Data pendente')+' · PTAX '+(invoice.ptax||'pendente')+' · '+(invoice.unit_price_brl_kg?'R$ '+Number(invoice.unit_price_brl_kg).toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'Preço pendente'));t('',invoice.invoice_number?'NF-e '+invoice.invoice_number+(invoice.status==='issued'?' · autorizada':' · XML sem protocolo'):'Draft para emissão');const action=row.insertCell(),btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent='Visualizar / PDF';btn.onclick=()=>printInvoice(invoice);action.append(btn);if(invoice.status==='draft'&&!invoice.xml_path){const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='Editar draft';edit.onclick=()=>beginDraftEdit(invoice);action.append(edit)}if(invoice.status==='draft'){const update=document.createElement('button');update.type='button';update.className='btn';update.textContent='PTAX / data';update.onclick=()=>openPtaxEditor(invoice);action.append(update)}const label=document.createElement('label');label.className='aes-export-attach';label.textContent='📎 XML de exportação';const input=document.createElement('input');input.type='file';input.accept='.xml,application/xml,text/xml';input.setAttribute('aria-label','Anexar XML da nota de exportação da Order '+invoice.order_number);input.onchange=()=>attachXML(invoice,input);label.append(input);action.append(label);if(invoice.xml_path){const download=document.createElement('button');download.type='button';download.className='btn';download.textContent='Baixar XML';download.onclick=()=>downloadXML(invoice);action.append(download)}}}
+ function showInvoices(){const body=$('aesExportInvoicesBody');body.replaceChildren();if(!invoices.length){const c=body.insertRow().insertCell();c.colSpan=7;c.textContent='Nenhum draft de exportação cadastrado.';return}for(const invoice of invoices){const related=allocations.filter(a=>a.invoice_id===invoice.id),row=body.insertRow(),t=(id,value)=>{const c=row.insertCell();c.textContent=value;return c};t('',invoice.order_number+' · '+(invoice.mode==='single'?'Nota única':'Por contêiner'));t('',(invoice.container_numbers||[]).join(', '));t('',related.map(a=>{const tr=trucks.find(x=>x.id===a.truck_id);return 'NF-e '+(tr?nf(tr):'—')+' · '+fmt(a.quantity_kg)+' kg'}).join(' | '));t('',fmt(related.reduce((sum,a)=>sum+Number(a.quantity_kg),0))+' kg');t('',(invoice.ptax_date||'Data pendente')+' · PTAX '+(invoice.ptax||'pendente')+' · '+(invoice.unit_price_brl_kg?'R$ '+aesExportUnitPrice(invoice.unit_price_brl_kg).toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'Preço pendente'));t('',invoice.invoice_number?'NF-e '+invoice.invoice_number+(invoice.status==='issued'?' · autorizada':' · XML sem protocolo'):'Draft para emissão');const action=row.insertCell(),btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent='Visualizar / PDF';btn.onclick=()=>printInvoice(invoice);action.append(btn);if(invoice.status==='draft'&&!invoice.xml_path){const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='Editar draft';edit.onclick=()=>beginDraftEdit(invoice);action.append(edit)}if(invoice.status==='draft'){const update=document.createElement('button');update.type='button';update.className='btn';update.textContent='PTAX / data';update.onclick=()=>openPtaxEditor(invoice);action.append(update)}const label=document.createElement('label');label.className='aes-export-attach';label.textContent='📎 XML de exportação';const input=document.createElement('input');input.type='file';input.accept='.xml,application/xml,text/xml';input.setAttribute('aria-label','Anexar XML da nota de exportação da Order '+invoice.order_number);input.onchange=()=>attachXML(invoice,input);label.append(input);action.append(label);if(invoice.xml_path){const download=document.createElement('button');download.type='button';download.className='btn';download.textContent='Baixar XML';download.onclick=()=>downloadXML(invoice);action.append(download)}}}
  function beginDraftEdit(invoice){editingDraft=invoice;showOrderOptions();$('aesExportOrder').disabled=true;$('aesExportMode').value=invoice.mode;$('aesExportMode').disabled=true;$('aesExportPtaxDate').value=invoice.ptax_date||todayCuiaba();$('aesExportPtax').value=invoice.currency==='BRL'?'1':invoice.ptax||'';$('aesExportPtax').disabled=invoice.currency==='BRL';$('aesExportEditBanner').hidden=false;$('aesExportEditInfo').textContent='Order '+invoice.order_number+' · '+(invoice.container_numbers||[]).join(', ');$('aesExportCreate').textContent='Salvar alterações do draft';showContainers();for(const check of $('aesExportContainers').querySelectorAll('input[type="checkbox"]'))if(invoice.container_numbers.includes(check.value))check.checked=true;showRemessas();for(const field of $('aesExportRemessas').querySelectorAll('input[data-truck]'))field.value='';for(const a of allocations.filter(x=>x.invoice_id===invoice.id)){const input=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].find(x=>x.dataset.truck===a.truck_id&&(invoice.mode==='single'||x.dataset.container===invoice.container_numbers[0]));if(input)input.value=a.quantity_kg}summary();$('aesExportEditBanner').scrollIntoView({behavior:'smooth',block:'center'})}
  window.aesCancelExportEdit=()=>{editingDraft=null;showOrderOptions();$('aesExportEditBanner').hidden=true;$('aesExportCreate').textContent='Criar draft de exportação';$('aesExportOrder').disabled=false;$('aesExportMode').disabled=false;const currentCurrency=contractByOrder.get(order())?.currency;$('aesExportPtax').value=currentCurrency==='BRL'?'1':'';$('aesExportPtaxDate').value=todayCuiaba();showContainers();showRemessas();for(const field of $('aesExportRemessas').querySelectorAll('input[data-truck]'))field.value='';summary()};
  function openPtaxEditor(invoice){editingInvoice=invoice;$('aesExportPtaxDialogInfo').textContent='Order '+invoice.order_number+' · '+(invoice.container_numbers||[]).join(', ');$('aesExportEditDate').value=invoice.ptax_date||new Date().toLocaleDateString('sv-SE',{timeZone:'America/Cuiaba'});const currency=invoice.currency||contractByOrder.get(invoice.order_number)?.currency;$('aesExportEditRate').value=currency==='BRL'?'1':invoice.ptax||'';$('aesExportEditRate').disabled=currency==='BRL';$('aesExportPtaxDialog').showModal()}
@@ -14495,7 +14507,17 @@ async function aesExportInvoiceParty(id){
  window.aesLoadExportInvoices=load;
  const todayCuiaba=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
  const rate=()=>{const raw=String($('aesExportPtax').value||'').trim().replace(/\s/g,'');return Number(raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw)};
- window.aesExportRecalculate=()=>{const c=contractByOrder.get(order())||{},base=Number(c.unit_price)||0,currency=c.currency||'USD',fx=currency==='BRL'?1:rate(),unit=base/1000,brl=base&&Number.isFinite(fx)&&fx>0?unit*fx:0,selected=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((a,x)=>a+(Number(x.value)||0),0);$('aesExportUnitForeign').value=base?currency+' '+unit.toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'';$('aesExportUnitBRL').value=brl?'R$ '+brl.toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'';$('aesExportTotalBRL').value=brl?'R$ '+(selected*brl).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):''};
+ window.aesExportRecalculate=()=>{
+  const c=contractByOrder.get(order())||{},base=Number(c.unit_price)||0,currency=c.currency||'USD';
+  const fx=currency==='BRL'?1:rate();
+  const unit=aesExportUnitPrice(base/1000);
+  const brl=base&&Number.isFinite(fx)&&fx>0?aesExportUnitPrice(base*fx/1000):null;
+  const selected=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((total,input)=>total+(Number(input.value)||0),0);
+  const unitFormat={minimumFractionDigits:4,maximumFractionDigits:4};
+  $('aesExportUnitForeign').value=base?currency+' '+unit.toLocaleString('pt-BR',unitFormat)+'/kg':'';
+  $('aesExportUnitBRL').value=brl==null?'':'R$ '+brl.toLocaleString('pt-BR',unitFormat)+'/kg';
+  $('aesExportTotalBRL').value=brl==null?'':'R$ '+(selected*brl).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ };
  window.aesExportOrderChanged=()=>{const c=contractByOrder.get(order())||{};$('aesExportPtaxDate').value=todayCuiaba();$('aesExportPtax').value=c.currency==='BRL'?'1':'';$('aesExportPtax').disabled=c.currency==='BRL';showContainers();showRemessas();summary()};window.aesExportModeChanged=()=>{showRemessas();summary()};
  window.aesLoadRegisteredContainers=async selectedOrder=>{if(!db())return;const {data,error}=await db().from('aes_export_containers').select('number,payload').eq('order_number',selectedOrder);if(error)return notice('Contêineres não carregados: '+error.message);window.orderContainerRecords[selectedOrder]=(data||[]).map(c=>({...c.payload,number:c.number}));if(window.currentContainerOrder===selectedOrder){window.renderContainerRecords?.(selectedOrder);window.updateOrderContainerRow?.(selectedOrder,window.currentContainerTotal);window.filterOrderContainers?.()}};
  window.aesCreateExportInvoices=async()=>{
