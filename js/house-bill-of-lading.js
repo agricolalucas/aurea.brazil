@@ -197,7 +197,7 @@
       .print-bar{display:none}
     }
     </style></head><body>
-    <div class="print-bar"><button type="button" disabled>Print / Save PDF</button></div>
+    <div class="print-bar"><button type="button" disabled>Salvar PDF</button></div>
     <main>${face(data)}${continuation(data)}${page(3)}${appendix(data)}</main>
     </body></html>`;
   }
@@ -224,7 +224,7 @@
     }
   }
 
-  window.generateCarrierStyleBL = async function () {
+  window.generateCarrierStyleBL = async function (openEditor = false) {
     const order = brokerOrderData();
     if (!order.order) return notify('Selecione uma ordem para gerar a minuta do BL.');
     const preview = window.open('', '_blank');
@@ -243,7 +243,7 @@
       const button = doc.querySelector('.print-bar button');
       button.disabled = false;
       button.onclick = () => preview.print();
-      window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print-bar', onApply: () => fitFields(doc)});
+      window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print-bar', openEditor, onApply: () => fitFields(doc)});
     } catch (error) {
       if (!preview.closed) preview.document.body.textContent = 'Não foi possível abrir a minuta do BL. ' + error.message;
     }

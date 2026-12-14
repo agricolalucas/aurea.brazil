@@ -21,7 +21,7 @@
       .broker-pdf-editor label { display:block; font:inherit; margin:0; color:inherit; letter-spacing:normal; text-transform:none }
       .broker-pdf-editor textarea { resize:vertical; display:block; width:100%; min-height:2.5rem; box-sizing:border-box; margin:.15rem 0 0;
         padding:.45rem; color:#172033; background:white; border:1px solid #a7b6c8; border-radius:.3rem; font:inherit }
-      .broker-pdf-editor footer { display:flex; justify-content:flex-end; gap:.65rem; position:sticky; bottom:0; border-top:1px solid #d1d9e3 }
+      .broker-pdf-editor footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.65rem; position:sticky; bottom:0; border-top:1px solid #d1d9e3 }
       .broker-pdf-editor button, .broker-pdf-edit { cursor:pointer; padding:.46rem .7rem; border:1px solid #173b66; border-radius:.35rem; font:inherit }
       .broker-pdf-editor button[type=submit], .broker-pdf-edit { background:#173b66; color:white }
       .broker-pdf-editor button[type=button] { background:white; color:#173b66 }
@@ -31,7 +31,7 @@
     doc.head.append(css);
   }
 
-  function editFields(doc, fields, onApply) {
+  function editFields(doc, fields, onApply, onSave) {
     style(doc);
     const make = (tag, text) => {
       const node = doc.createElement(tag);
@@ -73,6 +73,11 @@
     const apply = make('button', 'Aplicar alterações');
     apply.type = 'submit';
     footer.append(cancel, apply);
+    const save = make('button', 'Aplicar e salvar PDF');
+    if (onSave) {
+      save.type = 'submit';
+      footer.append(save);
+    }
     form.append(header, body, footer);
     dialog.append(form);
     doc.body.append(dialog);
@@ -83,6 +88,7 @@
       changed.forEach(field => field.update(field.input.value));
       dialog.close();
       if (changed.length) onApply?.();
+      if (event.submitter === save) onSave();
     });
     dialog.showModal();
   }
@@ -91,7 +97,7 @@
     return node.innerText.trim();
   }
 
-  function attach(preview, {toolbar, onApply} = {}) {
+  function attach(preview, {toolbar, onApply, openEditor = false} = {}) {
     const doc = preview.document;
     const printBar = doc.querySelector(toolbar);
     if (!printBar) return;
@@ -140,8 +146,9 @@
           if (label) add(cell, rows.length > 1 ? `${index + 1} · ${label}` : label, group);
         }));
       }
-      editFields(doc, fields, onApply);
+      editFields(doc, fields, onApply, () => preview.print());
     });
+    if (openEditor) edit.click();
   }
 
   window.aesBrokerPdfEditor = {attach, editFields};

@@ -4467,7 +4467,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-invoice">—</td>
               <td>
                 <button class="btn primary" onclick="generateModernCommercialInvoiceDraft()">Gerar Invoice</button>
-                <button class="btn" onclick="generateModernCommercialInvoiceDraft()">Visualizar / Editar</button>
+                <button class="btn" onclick="generateModernCommercialInvoiceDraft(true)">Visualizar / Editar</button>
               </td>
               <td><textarea id="brokerInvoiceRemark" aria-label="REMARK" rows="2" style="min-width:180px;margin:0;padding:4px 6px;resize:vertical" oninput="saveBrokerInvoiceRemark()"></textarea></td>
             </tr>
@@ -4478,7 +4478,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-packing">—</td>
               <td>
                 <button class="btn primary" onclick="generateModernPackingDraft()">Gerar PDF</button>
-                <button class="btn" onclick="generateModernPackingDraft()">Visualizar / Editar</button>
+                <button class="btn" onclick="generateModernPackingDraft(true)">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4489,7 +4489,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-bl">—</td>
               <td>
                 <button class="btn primary" onclick="generateCarrierStyleBL()">Gerar PDF</button>
-                <button class="btn" onclick="generateCarrierStyleBL()">Visualizar / Editar</button>
+                <button class="btn" onclick="generateCarrierStyleBL(true)">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4500,7 +4500,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-origin">—</td>
               <td>
                 <button class="btn primary" onclick="generateFiepOriginDraft()">Gerar PDF</button>
-                <button class="btn" onclick="generateFiepOriginDraft()">Visualizar / Editar</button>
+                <button class="btn" onclick="generateFiepOriginDraft(true)">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4511,7 +4511,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td id="draftDate-phyto">—</td>
               <td>
                 <button class="btn primary" onclick="generateMapaPhytoDraft()">Gerar PDF</button>
-                <button class="btn" onclick="generateMapaPhytoDraft()">Visualizar / Editar</button>
+                <button class="btn" onclick="generateMapaPhytoDraft(true)">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -4536,7 +4536,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td colspan="3"></td>
               <td>
                 <button class="btn primary" onclick="generateFumigationCertificate()">Gerar PDF</button>
-                <button class="btn" onclick="generateFumigationCertificate()">Visualizar / Editar</button>
+                <button class="btn" onclick="generateFumigationCertificate(true)">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -8951,7 +8951,7 @@ function brokerTradeDocumentHeader(exporter,title,subtitle){
  </header>`;
 }
 
-async function generateModernPackingDraft(){
+async function generateModernPackingDraft(openEditor=false){
   const d=brokerOrderData(), imp=d.importer||{}, esc=escContract;
   const party=p=>[p.company,p.address,p.country,p.tax?'Tax ID: '+p.tax:'',p.email,p.phone,p.contact?'Contact: '+p.contact:''].filter(Boolean).map(value=>esc(value).replace(/\r?\n/g,'<br>')).join('<br>')||'—';
   const w=window.open('','_blank'); if(!w){notify('Permita pop-ups para visualizar o Packing List.');return;}
@@ -9027,9 +9027,9 @@ async function generateModernPackingDraft(){
   <div class="signature"><div class="line"><b>Prepared / Authorized by Exporter</b><br>${esc(exp.company||'')}</div><div class="line"><b>Date / Signature</b></div></div>
   <div class="footer">PACKING LIST · ${esc(d.order)}</div>
   </main>
-  <div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
+  <div class="noprint"><button onclick="window.print()">Salvar PDF</button></div></body></html>`);
   w.document.close();
- window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint'});
+ window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint',openEditor});
   }catch(error){
     if(!w.closed)w.document.body.textContent='Não foi possível abrir o Packing List. '+error.message;
   }
@@ -9074,7 +9074,7 @@ async function commercialInvoiceData(order){
  };
 }
 
-async function generateModernCommercialInvoiceDraft(){
+async function generateModernCommercialInvoiceDraft(openEditor=false){
  const d=brokerOrderData(),esc=escContract;
  const w=window.open('','_blank');
  if(!w){notify('Permita pop-ups para visualizar a Commercial Invoice.');return;}
@@ -9192,9 +9192,9 @@ async function generateModernCommercialInvoiceDraft(){
  </div>
  <div data-broker-optional ${d.invoiceRemark?'':'hidden'}><div class="section">Remark</div><div class="terms" style="min-height:0;white-space:pre-wrap;overflow-wrap:anywhere" data-broker-field="Remark">${esc(d.invoiceRemark||'')}</div></div>
  <div class="invoice-seller-signature line"><b>EXPORTER / SELLER</b><br>${esc(exp.company||'')}</div>
- </div><div class="noprint"><button onclick="window.print()">Print / Save PDF</button></div></body></html>`);
+ </div><div class="noprint"><button onclick="window.print()">Salvar PDF</button></div></body></html>`);
  w.document.close();
- window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint'});
+ window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint',openEditor});
  }catch(error){
   if(!w.closed)w.document.body.textContent='Não foi possível abrir a Commercial Invoice. '+error.message;
  }
@@ -17673,9 +17673,9 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 
 </style>
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
-<script src="js/broker-pdf-editor.js?v=20261214"></script>
-<script src="js/broker-certificates.js?v=20261214-pdf-editor"></script>
-<script src="js/house-bill-of-lading.js?v=20261214-pdf-editor"></script>
+<script src="js/broker-pdf-editor.js?v=20261214-pdf-save"></script>
+<script src="js/broker-certificates.js?v=20261214-pdf-save"></script>
+<script src="js/house-bill-of-lading.js?v=20261214-pdf-save"></script>
 <script src="js/broker-unitization.js?v=20261214-pdf-editor"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">
