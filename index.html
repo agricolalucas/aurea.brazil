@@ -2240,21 +2240,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <table id="documentContractsTable">
           <thead>
             <tr>
-              <th>Order</th><th>Booking</th><th>Invoice</th><th>Packing List</th><th>BL</th><th>Origin Certificate</th><th>Fumigation</th><th>Phyto</th><th>Insurance</th><th>Quality</th><th>Weight</th><th>Stuffing</th><th>Health</th><th>Non-GMO</th><th>LPCO</th><th>DU-E</th><th>Ação</th>
+              <th>Order</th><th>Booking</th><th>BL</th><th>Origin Certificate</th><th>Fumigation</th><th>Phyto</th><th>Insurance</th><th>Quality</th><th>Weight</th><th>Stuffing</th><th>Health</th><th>Non-GMO</th><th>LPCO</th><th>DU-E</th><th>Ação</th>
             </tr>
           </thead>
           <tbody><tr data-product="Sesame">
       <td><b>EX-1026</b></td>
       <td><b>BK8831</b></td>
       <td>
-      <button id="gridBtn-EX-1026-Invoice" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1026','Invoice')" disabled>
-        <span id="gridStatus-EX-1026-Invoice" class="badge bad">Pending</span>
-      </button>
-    </td><td>
-      <button id="gridBtn-EX-1026-PackingList" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1026','PackingList')" disabled>
-        <span id="gridStatus-EX-1026-PackingList" class="badge bad">Pending</span>
-      </button>
-    </td><td>
       <button id="gridBtn-EX-1026-BL" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1026','BL')" disabled>
         <span id="gridStatus-EX-1026-BL" class="badge bad">Pending</span>
       </button>
@@ -2308,14 +2300,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <td><b>EX-1027</b></td>
       <td><b>BK9910</b></td>
       <td>
-      <button id="gridBtn-EX-1027-Invoice" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1027','Invoice')" disabled>
-        <span id="gridStatus-EX-1027-Invoice" class="badge bad">Pending</span>
-      </button>
-    </td><td>
-      <button id="gridBtn-EX-1027-PackingList" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1027','PackingList')" disabled>
-        <span id="gridStatus-EX-1027-PackingList" class="badge bad">Pending</span>
-      </button>
-    </td><td>
       <button id="gridBtn-EX-1027-BL" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1027','BL')" disabled>
         <span id="gridStatus-EX-1027-BL" class="badge bad">Pending</span>
       </button>
@@ -2369,14 +2353,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <td><b>EX-1028</b></td>
       <td><b>BK7714</b></td>
       <td>
-      <button id="gridBtn-EX-1028-Invoice" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1028','Invoice')" disabled>
-        <span id="gridStatus-EX-1028-Invoice" class="badge bad">Pending</span>
-      </button>
-    </td><td>
-      <button id="gridBtn-EX-1028-PackingList" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1028','PackingList')" disabled>
-        <span id="gridStatus-EX-1028-PackingList" class="badge bad">Pending</span>
-      </button>
-    </td><td>
       <button id="gridBtn-EX-1028-BL" class="btn" style="padding:6px 8px" onclick="openDocumentFromGrid('EX-1028','BL')" disabled>
         <span id="gridStatus-EX-1028-BL" class="badge bad">Pending</span>
       </button>
@@ -9043,7 +9019,7 @@ async function generateModernPackingDraft(){
   </div>
   <div class="section">Shipment Information</div>
   <div class="ship">
-    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}${shipmentBox('BL Date',shipment.blDate)}
+    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}
     ${shipmentBox('Shipment Date',shipment.shipmentDate)}${shipmentBox('Incoterm',shipment.incoterm)}${shipmentBox('HS Code',shipment.hsCode)}${shipmentBox('Container Type',d.containerType)}${shipmentBox('No. of Containers',d.containerQty)}
   </div>
   <div class="section">Packing Details</div>
@@ -13362,7 +13338,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
 (()=>{
  const $=id=>document.getElementById(id);
  const docTemplate=$('docContract-EX-1026')?.cloneNode(true);
- const docKeys=['Invoice','PackingList','BL','OriginCertificate','Fumigation','Phyto','Insurance','Quality','Weight','Stuffing','Health','NonGMO','LPCO','DUE'];
+ const docKeys=['BL','OriginCertificate','Fumigation','Phyto','Insurance','Quality','Weight','Stuffing','Health','NonGMO','LPCO','DUE'];
  const bookings=()=>{try{return JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')}catch{return {}}};
  const amount=v=>Number(v)||0;
  const replace=(root,from,to)=>{
