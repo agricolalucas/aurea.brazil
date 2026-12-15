@@ -2172,8 +2172,10 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
   <div class="card">
     <h3>Filtros</h3>
-    <div class="grid3">
-      <div><label>Booking</label><input id="afterFilterBooking" placeholder="Booking"></div>
+    <div class="grid3" oninput="applyAfterFilters()">
+      <div><label for="afterFilterOrder">Número da ordem</label><input id="afterFilterOrder" placeholder="Número da ordem"></div>
+      <div><label for="afterFilterVessel">Navio</label><input id="afterFilterVessel" placeholder="Navio"></div>
+      <div><label for="afterFilterBooking">Booking</label><input id="afterFilterBooking" placeholder="Booking"></div>
       <div><label>Shipping Line</label><input id="afterFilterShippingLine" placeholder="Shipping Line"></div>
       <div><label>Maritime Agency</label><input id="afterFilterAgency" placeholder="Maritime Agency"></div>
       <div><label>Port of Discharge</label><input id="afterFilterPort" list="aesPortNames" autocomplete="off" placeholder="Port of Discharge"></div>
@@ -2188,6 +2190,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   </div>
 
   <div class="card">
+    <p id="afterFilterEmpty" class="sub" role="status" hidden>Nenhuma ordem com booking corresponde aos filtros.</p>
     <div class="tablewrap">
       <table id="afterShippingTable">
         <thead><tr>
@@ -2214,6 +2217,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
     <div class="toolbar" style="margin-top:12px">
       <button class="btn" onclick="syncShippingLine('EX-1018','BK8831','OOCL')">↻ Atualizar ETD / ETA pelo Booking</button>
+      <button type="button" class="btn" onclick="exportAfterBookingPdf()">Gerar PDF</button>
     </div>
   </div>
 </section>
@@ -6273,33 +6277,72 @@ function saveDocsTracking(){
 function normalizeDateInput(v){
   return (v||'').trim();
 }
-function applyAfterFilters(){
-  const booking=getVal('afterFilterBooking').toLowerCase();
-  const shippingLine=getVal('afterFilterShippingLine').toLowerCase();
-  const agency=getVal('afterFilterAgency').toLowerCase();
-  const port=getVal('afterFilterPort').toLowerCase();
-  const product=getVal('afterFilterProduct').toLowerCase();
-  const etd=normalizeDateInput(getVal('afterFilterEtd'));
-  const eta=normalizeDateInput(getVal('afterFilterEta'));
+const afterFilterFields=['Order','Vessel','Booking','ShippingLine','Agency','Port','Product','Etd','Eta'];
 
-  const rows=document.querySelectorAll('#afterShippingTable tbody tr');
-  rows.forEach(row=>{
-    const ok=
-      (!booking || (row.dataset.booking||'').toLowerCase().includes(booking)) &&
-      (!shippingLine || (row.dataset.shippingLine||'').toLowerCase().includes(shippingLine)) &&
-      (!agency || (row.dataset.agency||'').toLowerCase().includes(agency)) &&
-      matchesPortFilter(row.dataset.port,port) &&
-      (!product || (row.dataset.product||'').toLowerCase().includes(product)) &&
-      (!etd || (row.dataset.etd||'')===etd) &&
-      (!eta || (row.dataset.eta||'')===eta);
-    row.style.display=ok?'':'none';
-  });
+function afterBookingRows(){
+  return [...document.querySelectorAll('#afterShippingTable tbody tr[data-booking]')];
 }
-function clearAfterFilters(){
-  ['afterFilterBooking','afterFilterShippingLine','afterFilterAgency','afterFilterPort','afterFilterProduct','afterFilterEtd','afterFilterEta'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.value='';
+
+function applyAfterFilters(){
+  const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const filters=Object.fromEntries(afterFilterFields.map(field=>[field,getVal('afterFilter'+field)]));
+  const textFields=['Order','Vessel','Booking','ShippingLine','Agency','Product'];
+  const includes=(row,field)=>normalize(row.dataset[field[0].toLowerCase()+field.slice(1)]).includes(normalize(filters[field]));
+  const etd=normalizeDateInput(filters.Etd);
+  const eta=normalizeDateInput(filters.Eta);
+  const rows=afterBookingRows();
+  const visible=rows.filter(row=>{
+    const matches=textFields.every(field=>includes(row,field)) &&
+      matchesPortFilter(row.dataset.port,filters.Port) &&
+      (!etd || row.dataset.etd===etd) &&
+      (!eta || row.dataset.eta===eta);
+    row.hidden=!matches;
+    return matches;
   });
-  document.querySelectorAll('#afterShippingTable tbody tr').forEach(row=>row.style.display='');
+  const empty=document.getElementById('afterFilterEmpty');
+  if(empty)empty.hidden=!rows.length||Boolean(visible.length);
+  return visible;
+}
+
+function clearAfterFilters(){
+  for(const field of afterFilterFields) document.getElementById('afterFilter'+field).value='';
+  applyAfterFilters();
+}
+
+function exportAfterBookingPdf(){
+  const rows=applyAfterFilters();
+  if(!rows.length){notify('Nenhuma ordem com booking corresponde aos filtros.');return;}
+  const preview=window.open('','_blank');
+  if(!preview){notify('Permita abrir a janela do relatório.');return;}
+  const headings=['Número da ordem','Produto','Quantidade (kg)','Booking','Navio','Armador','Agência marítima','Tipo cont.','Quant. cont.','ETD / Origem','ETA / Destino','Dias restantes','Courier / AWB'];
+  const widths=[7,11,7,7,8,8,6,5,4,10,10,8,9];
+  const body=rows.map(row=>'<tr>'+[...row.cells].map(cell=>{
+    const content=(cell.querySelector('.after-tracking')||cell).innerText.trim();
+    return '<td>'+escContract(content||'—')+'</td>';
+  }).join('')+'</tr>').join('');
+  preview.document.open();
+  preview.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+    <title>Ordens com Booking</title><style>
+      @page{size:A4 landscape;margin:9mm}
+      body{font:11px Arial,sans-serif;color:#18324d;margin:14px}
+      h1{font-size:18px;margin:0 0 4px}
+      .summary{margin:0 0 10px}
+      table{width:100%;border-collapse:collapse;table-layout:fixed}
+      thead{display:table-header-group}
+      tr{break-inside:avoid}
+      th,td{border:1px solid #cbd8e5;padding:4px;overflow-wrap:anywhere;text-align:left;vertical-align:top}
+      th{background:#e0eaf4;font-size:9px}
+      td{font-size:9px;white-space:pre-line}
+      button{margin-top:12px}
+      @media print{body{margin:0}button{display:none}th{print-color-adjust:exact}}
+    </style></head><body>
+    <h1>Ordens com Booking</h1>
+    <p class="summary">${rows.length} ${rows.length===1?'ordem':'ordens'} · ${escContract(contractIssueDateInCuiaba().split('-').reverse().join('/'))}</p>
+    <table><colgroup>${widths.map(width=>'<col style="width:'+width+'%">').join('')}</colgroup>
+    <thead><tr>${headings.map(heading=>'<th scope="col">'+heading+'</th>').join('')}</tr></thead>
+    <tbody>${body}</tbody></table><button type="button" onclick="window.print()">Salvar PDF</button></body></html>`);
+  preview.document.close();
+  preview.focus();
 }
 function renderAfterDocsTracking(order,{courier,awb,arrival}={}){
   const summary=document.getElementById('docsTrackingSummary-'+order);
@@ -13291,7 +13334,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
      const etd=b.brETD||p.etd||'',eta=b.brETA||p.eta||'';
      const origin=firstBookingPort(b.brPOL,c.port_of_loading,p.origin);
      const destination=firstBookingPort(b.brPOD,c.port_of_discharge,p.destination);
-     Object.assign(tr.dataset,{booking:b.number,shippingLine:b.line,agency:b.brAgency||'',port:destination,
+     Object.assign(tr.dataset,{order,vessel:b.brVessel||p.vessel||'',booking:b.number,shippingLine:b.line,agency:b.brAgency||'',port:destination,
        product:c.product||'',etd,eta});
      const first=tr.insertCell(),strong=document.createElement('b');strong.textContent=order;first.append(strong);
      compact(tr,c.product);cell(tr,Math.round(num(c.quantity_mt)*1000).toLocaleString('en-US'));
