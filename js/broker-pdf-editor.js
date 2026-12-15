@@ -230,6 +230,8 @@
         if (!Object.hasOwn(version?.fields || {}, field.key)) continue;
         const value = version.fields[field.key];
         if (typeof value !== 'string') continue;
+        const shipmentVoyage = (kind === 'invoice' || kind === 'packing') && field.label === 'Voyage';
+        if (shipmentVoyage && /^[\s–—-]*$/.test(value) && !/^[\s–—-]*$/.test(field.value)) continue;
         if (value !== field.value) field.update(value);
         field.value = value;
       }

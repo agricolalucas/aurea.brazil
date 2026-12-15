@@ -8891,10 +8891,14 @@ async function loadBrokerRegisteredContainers(order){
  return (data||[]).map(row=>({...row.payload,number:row.number}));
 }
 
-function brokerDocumentBooking(order,details,cloudBooking){
+function brokerDocumentBookingSources(order,details,cloudBooking){
  let localBooking;
  try{localBooking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')?.[order];}catch{}
- return {...details.booking_request,...localBooking,...cloudBooking?.payload};
+ return [cloudBooking?.payload,localBooking,details.booking_request].filter(Boolean);
+}
+
+function brokerDocumentBooking(order,details,cloudBooking){
+ return Object.assign({},...brokerDocumentBookingSources(order,details,cloudBooking).reverse());
 }
 
 function brokerShipmentParties(details,importer){
@@ -8905,24 +8909,43 @@ function brokerShipmentParties(details,importer){
  return {consignee,notify1,notify2};
 }
 
-function brokerDocumentSailing(booked, schedule, localProgram, selected, savedBL){
+function brokerDocumentSailing(order,details,cloudBooking,schedule,localProgram,savedBL){
+ const clean=value=>{
+  const text=String(value??'').trim();
+  return /^[-–—]+$/.test(text)?'':text;
+ };
+ const vesselKey=value=>clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/^(?:M\s*[/.-]?\s*V\.?)(?=\s)\s*/i,'').replace(/[^a-z0-9]/gi,'').toUpperCase();
+ const completedBookings=brokerDocumentBookingSources(order,details,cloudBooking).map(booking=>({
+  vessel:clean(booking.brVessel)||clean(booking.vessel),
+  voyage:clean(booking.brVoyage)||clean(booking.voyage)
+ }));
  const sources=[
-  {vessel:booked.brVessel||booked.vessel,voyage:booked.brVoyage||booked.voyage},
-  {vessel:schedule?.vessel||schedule?.payload?.vessel,voyage:schedule?.payload?.voyage},
+  ...completedBookings,
+  {vessel:clean(schedule?.vessel)||schedule?.payload?.vessel,voyage:schedule?.payload?.voyage},
   localProgram,
-  selected,
+  details.schedule_selected_vessel,
   {vessel:savedBL.blf_vessel,voyage:savedBL.blf_voyage}
  ].filter(Boolean);
- const clean=value=>String(value??'').trim();
  const vessel=clean(sources.find(source=>clean(source.vessel))?.vessel);
- const voyage=sources.find(source=>clean(source.voyage)&&
-   (!clean(source.vessel)||clean(source.vessel).toUpperCase()===vessel.toUpperCase()));
- return {vessel,voyage:clean(voyage?.voyage)};
+ const matching=sources.find(source=>clean(source.voyage)&&
+  (!clean(source.vessel)||vesselKey(source.vessel)===vesselKey(vessel)));
+ return {vessel,voyage:clean(matching?.voyage)};
 }
 
 function readBrokerDocumentSchedule(client,order){
  return client?.from('aes_shipping_programs').select('shipping_date,vessel,payload')
   .eq('order_number',order).order('shipping_date',{ascending:false}).limit(1).maybeSingle();
+}
+
+function brokerInvoiceTotalBags(containers,trucks,documentBags){
+ if(documentBags>0)return documentBags;
+ const counts=containers.length
+  ? containers.map(container=>container.bagCount??container.items??container.bags)
+  : trucks.map(truck=>truck.bagTotal??truck.bags);
+ const amounts=counts.map(value=>Number(String(value??'').trim().replace(',','.')));
+ return amounts.length&&amounts.every(value=>Number.isSafeInteger(value)&&value>0)
+  ? amounts.reduce((total,value)=>total+value,0) : null;
 }
 
 async function loadPackingShipment(d){
@@ -8951,7 +8974,7 @@ async function loadPackingShipment(d){
   blNumber:aesOrderBLNumber(details,booked,savedBL),
   blDate:booked.blDate||booked.bl_date||details.bl_date||details.blDate||issueDate,
   shipmentDate:savedBL.blf_onboard_date||booked.brETD||booked.etd||schedule?.payload?.etd||schedule?.shipping_date||localProgram?.etd||localProgram?.date||d.shipment,
-  ...brokerDocumentSailing(booked,schedule,localProgram,details.schedule_selected_vessel,savedBL)
+  ...brokerDocumentSailing(d.order,details,cloudBooking,schedule,localProgram,savedBL)
  };
 }
 
@@ -9129,7 +9152,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  const schedule=(getShippingPrograms()||[]).find(record=>record.order===d.order)||{};
  const savedBL=window.aesBLDraftSaved?.[d.order]?.fields||{};
  const bookingNumber=cloudBooking?.booking_number||booking.brBookingNo||booking.booking_number||details.booking_number||d.booking;
- const {vessel,voyage}=brokerDocumentSailing(booking,cloudSchedule,schedule,details.schedule_selected_vessel,savedBL);
+ const {vessel,voyage}=brokerDocumentSailing(d.order,details,cloudBooking,cloudSchedule,schedule,savedBL);
  const blNumber=aesOrderBLNumber(details,booking,savedBL);
  const etd=booking.brETD||booking.etd||schedule.etd;
  const shipmentDate=road?schedule.date:etd;
@@ -9147,13 +9170,14 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  const number=(n,digits=6)=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:digits});
  const money=(n,digits=2)=>n==null?'—':[esc(currency),n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:digits})].filter(Boolean).join(' ');
  const weight=n=>n==null?'—':number(n,3)+' kg';
+ const totalBags=brokerInvoiceTotalBags(registeredContainers,trucks,weights.bags);
  const containerRows=registeredContainers.map(container=>{
    const savedTare=container.tareKg??container.tare;
    const tareKg=Number(String(savedTare??'').trim().replace(',','.'));
    const tare=Number.isFinite(tareKg)&&tareKg>0?weight(tareKg):'—';
    const net=Number(container.netWeightKg);
    const gross=Number(container.grossWeightKg);
-   const bags=Number(container.bagCount);
+   const bags=Number(String(container.bagCount??container.items??container.bags??'').trim().replace(',','.'));
    return `<tr data-broker-row="${esc(container.number||'')}"><td>${value(container.number)}</td><td>${value(container.seal||container.carrierSeal)}</td><td class="right">${tare}</td><td class="right">${weight(net>0?net:null)}</td><td class="right">${weight(gross>0?gross:null)}</td><td class="right">${number(bags>0?bags:null,0)}</td></tr>`;
  }).join('');
  const containerList=containerRows
@@ -9197,7 +9221,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  .invoice-payment{grid-template-columns:3fr 2fr}.invoice-payment .terms+.terms{border-top:0}
  .invoice-containers{margin:0 0 4px;table-layout:fixed}.invoice-containers th,.invoice-containers td{padding:2px 3px}
  .invoice-containers td:first-child{white-space:nowrap;overflow-wrap:normal}
- .invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .invoice-containers tr{break-inside:avoid}.invoice-weights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
  .invoice-seller-signature{width:48%;margin-top:32px;break-inside:avoid}.line{border-top:1px solid #172033;padding-top:3px}
  .noprint{max-width:190mm;margin:8px auto 0;text-align:right}
  .noprint button{padding:7px 12px;background:#172033;color:#fff;border:0;border-radius:4px}
@@ -9217,7 +9241,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  <div class="summary"><div><span>Advance</span><b data-broker-field="Advance" data-broker-group="Mercadoria e valores">${money(advanceCents/100)}</b></div><div><span>Balance</span><span data-broker-field="Balance" data-broker-group="Mercadoria e valores">${money(balance)}</span></div><div class="total"><span>TOTAL</span><span data-broker-field="TOTAL" data-broker-group="Mercadoria e valores" data-broker-link="invoice-total">${money(total)}</span></div></div>
  <div class="section">Shipment Weights & Payment</div>
  <div class="grid2 invoice-payment">
- <div class="terms">${containerList}<div class="invoice-weights"><div><div class="lbl">Total Net Weight</div><b data-broker-field="Total Net Weight" data-broker-group="Totais">${weight(netKg)}</b></div><div><div class="lbl">Total Gross Weight</div><b data-broker-field="Total Gross Weight" data-broker-group="Totais">${weight(grossKg)}</b></div></div></div>
+ <div class="terms">${containerList}<div class="invoice-weights"><div><div class="lbl">Total Bags</div><b data-broker-field="Total Bags" data-broker-group="Totais">${number(totalBags,0)}</b></div><div><div class="lbl">Total Net Weight</div><b data-broker-field="Total Net Weight" data-broker-group="Totais">${weight(netKg)}</b></div><div><div class="lbl">Total Gross Weight</div><b data-broker-field="Total Gross Weight" data-broker-group="Totais">${weight(grossKg)}</b></div></div></div>
  <div><div class="terms"><div class="lbl">Payment Terms / Order</div><span data-broker-field="Payment Terms / Order" data-broker-group="Pagamento">${paymentAdvance}${multiline(details.contractPaymentDescription)}</span></div><div class="terms"><div class="lbl">Bank Details</div><div data-broker-field="Bank Details" data-broker-group="Pagamento">${bank}</div></div></div>
  </div>
  <div data-broker-optional ${d.invoiceRemark?'':'hidden'}><div class="section">Remark</div><div class="terms" style="min-height:0;white-space:pre-wrap;overflow-wrap:anywhere" data-broker-field="Remark">${esc(d.invoiceRemark||'')}</div></div>
@@ -17752,7 +17776,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 
 </style>
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
-<script src="js/broker-pdf-editor.js?v=20261214-last-version"></script>
+<script src="js/broker-pdf-editor.js?v=20261215-voyage"></script>
 <script src="js/broker-certificates.js?v=20261214-voyage"></script>
 <script src="js/house-bill-of-lading.js?v=20261214-voyage"></script>
 <script src="js/broker-unitization.js?v=20261214-last-version"></script>
