@@ -2,7 +2,14 @@
   const kinds = { aesShippingPrograms: 'program', aes_schedule_tasks_v1: 'task' };
   const recordKey = (kind, row) => String((kind === 'program' ? row?.order : row?.id) || '');
   const compositeKey = row => row.kind + ':' + row.record_key;
-  const pendingKey = user => 'aes_calendar_pending_v1:' + user;
+  // GitHub Pages repositories share an origin. Keep each site's calendar keys under its own path.
+  const sitePath = new URL('../', document.currentScript.src).pathname;
+  const scopedKey = key => 'aes_calendar:' + sitePath + ':' + key;
+  const legacyPendingKey = user => 'aes_calendar_pending_v1:' + user;
+  const pendingKey = user => scopedKey(legacyPendingKey(user));
+  const orderKey = value => String(value ?? '').trim().toUpperCase();
+  let contractOrders;
+  const belongsToSite = row => contractOrders?.has(orderKey(row?.order));
   let admin = null;
   let shared = new Map();
   let pending = new Map();
@@ -21,11 +28,11 @@
 
   function read(key) {
     const kind = kinds[key];
-    const entries = new Map(local(key).filter(row => recordKey(kind, row))
+    const entries = new Map(local(scopedKey(key)).filter(row => belongsToSite(row) && recordKey(kind, row))
       .map(row => [recordKey(kind, row), row]));
     for (const source of [shared, pending]) {
       for (const row of source.values()) {
-        if (row.kind !== kind) continue;
+        if (row.kind !== kind || !belongsToSite(row.payload)) continue;
         if (row.removed) entries.delete(row.record_key);
         else entries.set(row.record_key, source === pending && entries.has(row.record_key)
           ? { ...entries.get(row.record_key), ...row.patch } : row.payload);
@@ -40,13 +47,15 @@
   }
 
   function save(key, rows) {
+    if (!contractOrders) throw Error('Aguarde o carregamento dos contratos antes de salvar a programação.');
+    const siteRows = rows.filter(belongsToSite);
     if (!admin) {
-      localStorage.setItem(key, JSON.stringify(rows));
+      localStorage.setItem(scopedKey(key), JSON.stringify(siteRows));
       return;
     }
     const kind = kinds[key];
     const before = new Map(read(key).map(row => [recordKey(kind, row), row]));
-    const after = new Map(rows.filter(row => recordKey(kind, row)).map(row => [recordKey(kind, row), row]));
+    const after = new Map(siteRows.filter(row => recordKey(kind, row)).map(row => [recordKey(kind, row), row]));
     for (const id of new Set([...before.keys(), ...after.keys()])) {
       const previous = before.get(id);
       const next = after.get(id);
@@ -58,7 +67,7 @@
       entry.patch = { ...pending.get(index)?.patch, ...patch };
       pending.set(index, entry);
     }
-    if (pending.size) {
+    if ([...pending.values()].some(row => belongsToSite(row.payload))) {
       localStorage.setItem(pendingKey(admin), JSON.stringify([...pending.values()]));
       status('Sincronizando programação…');
       clearTimeout(saveTimer);
@@ -77,8 +86,8 @@
   async function sync(user) {
     const client = window.aesSharedClient;
     if (!imported) {
-      const records = Object.entries(kinds).flatMap(([key, kind]) => local(key)
-        .filter(row => recordKey(kind, row))
+      const records = Object.entries(kinds).flatMap(([key, kind]) => local(scopedKey(key))
+        .filter(row => belongsToSite(row) && recordKey(kind, row))
         .map(payload => ({ kind, record_key: recordKey(kind, payload), payload, legacy: true })));
       for (let offset = 0; offset < records.length; offset += 100) {
         const { error } = await client.rpc('aes_save_operational_calendar', { changes: records.slice(offset, offset + 100) });
@@ -88,7 +97,7 @@
       imported = true;
     }
 
-    const batch = [...pending.values()];
+    const batch = [...pending.values()].filter(row => belongsToSite(row.payload));
     if (batch.length) {
       const { error } = await client.rpc('aes_save_operational_calendar', { changes: batch });
       if (error) throw error;
@@ -112,13 +121,13 @@
       if (pending.get(key) === row) pending.delete(key);
     }
     if (batch.length) localStorage.setItem(pendingKey(user), JSON.stringify([...pending.values()]));
-    status(pending.size ? 'Sincronizando programação…' : '');
+    status([...pending.values()].some(row => belongsToSite(row.payload)) ? 'Sincronizando programação…' : '');
     if (changed) updateViews();
-    if (pending.size) saveTimer = setTimeout(refresh, 180);
+    if ([...pending.values()].some(row => belongsToSite(row.payload))) saveTimer = setTimeout(refresh, 180);
   }
 
   function refresh() {
-    if (!admin || request) return request;
+    if (!admin || !contractOrders || request) return request;
     const user = admin;
     const activeRequest = sync(user).catch(error => {
       if (admin === user) {
@@ -139,13 +148,39 @@
     shared.clear();
     imported = false;
     request = null;
-    pending = new Map(user ? local(pendingKey(user)).map(row => [compositeKey(row), row]) : []);
+    pending = user && contractOrders ? loadPending(user) : new Map();
     status(user ? 'Carregando programação compartilhada…' : '');
     updateViews();
     refresh();
   }
 
+  function loadPending(user) {
+    const key = pendingKey(user);
+    if (localStorage.getItem(key) === null) {
+      const previous = local(legacyPendingKey(user)).filter(row => belongsToSite(row.payload));
+      localStorage.setItem(key, JSON.stringify(previous));
+    }
+    return new Map(local(key).map(row => [compositeKey(row), row]));
+  }
+
   window.aesOperationalCalendar = { read, save, setAdmin, refresh };
+  window.addEventListener('aes-contracts-updated', event => {
+    if (!Array.isArray(event.detail?.contracts)) return;
+    const firstLoad = !contractOrders;
+    contractOrders = new Set(event.detail.contracts.map(contract => orderKey(contract.order_number)).filter(Boolean));
+    for (const key of Object.keys(kinds)) {
+      const target = scopedKey(key);
+      if (localStorage.getItem(target) === null) {
+        localStorage.setItem(target, JSON.stringify(local(key).filter(belongsToSite)));
+      }
+    }
+    if (firstLoad && admin) pending = loadPending(admin);
+    updateViews();
+    refresh();
+  });
+  window.addEventListener('storage', event => {
+    if (Object.keys(kinds).some(key => event.key === scopedKey(key))) updateViews();
+  });
   window.addEventListener('online', refresh);
   window.addEventListener('focus', refresh);
   setInterval(() => {
