@@ -17975,5 +17975,111 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </dialog>
 <script src="js/broker-vgm.js?v=20261214-voyage"></script>
 <script src="js/contract-list-presentation.js?v=20261211-locais"></script>
+<style id="aesScheduleUniformLayout">
+/* Layout compacto e uniforme, exclusivo da Programação de Exportação. */
+#schedule {
+  --schedule-border:#d3dee9;
+  --schedule-head:#eef4fa;
+  --schedule-gap:8px;
+  --schedule-input-height:32px;
+}
+#schedule .aes-plan-overview-grid {
+  grid-template-columns:repeat(9,minmax(0,1fr))!important;
+  grid-auto-rows:1fr;
+  align-items:stretch;
+}
+#schedule .aes-plan-overview-grid>div {
+  box-sizing:border-box;
+  min-width:0;
+  padding:8px!important;
+  border:0!important;
+  border-right:1px solid var(--schedule-border)!important;
+  border-bottom:1px solid var(--schedule-border)!important;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:3px;
+}
+#schedule .aes-plan-overview-grid>div>small {margin:0;line-height:1.25}
+#schedule .aes-plan-overview-grid>div>b,#schedule .aes-plan-overview-grid>div>strong {min-width:0;line-height:1.35;overflow-wrap:anywhere}
+#schedule #aesPlanVesselButton {box-sizing:border-box;min-height:var(--schedule-input-height);width:100%}
+#schedule :is(#aesPlanRefreshVessels,#aesPlanManualVessel) {
+  width:100%;box-sizing:border-box;min-height:30px;border:1px solid #b9cee2;border-radius:5px;
+  margin:0;padding:4px 6px;background:#f2f7fc;color:#164674;
+  text-align:center;font-size:11px;font-weight:600;line-height:1.15;white-space:normal;
+}
+#schedule .aes-plan-flow {grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-rows:1fr;gap:0;margin:0 0 var(--schedule-gap)!important}
+#schedule .aes-plan-flow-item {box-sizing:border-box;min-height:58px;padding:7px 8px!important;gap:6px;border-right:1px solid var(--schedule-border);border-bottom:1px solid var(--schedule-border);align-items:center}
+#schedule .aes-plan-flow-item>div {min-width:0;overflow-wrap:anywhere}
+#schedule .aes-plan-flow-icon {width:27px;height:27px;font-size:14px;flex:none}
+#schedule :is(.aes-plan-overview,.aes-plan-flow,.aes-plan-order-chooser,.aes-plan-workspace) {border-color:var(--schedule-border);border-radius:7px;margin-bottom:var(--schedule-gap)!important;box-shadow:none}
+#schedule .aes-plan-workspace {padding:0 var(--schedule-gap) var(--schedule-gap)}
+#schedule .aes-plan-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:var(--schedule-gap)}
+#schedule .aes-plan-tabs>button {box-sizing:border-box;min-height:36px;padding:7px 8px;text-align:center;white-space:normal;line-height:1.25}
+#schedule .aes-schedule-top-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:var(--schedule-gap)!important;align-items:stretch;overflow:visible!important}
+#schedule .aes-schedule-top-grid>:is(#aesSchedulingPanel,#aesOperationalCalendar) {min-width:0;box-sizing:border-box;margin:0!important;align-self:stretch}
+#schedule :is(#aesSchedulingPanel,#aesOperationalCalendar,#aesProgramBoard,#aesScheduleSteps,.aes-plan-panel>.card,.aes-plan-order-chooser>.card) {border:1px solid var(--schedule-border);border-radius:7px;padding:8px!important;box-shadow:none!important}
+#schedule :is(.pagehead,.aes-calendar-head) {min-height:32px;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px!important}
+#schedule :is(.pagehead,.aes-calendar-head) h3 {font-size:13px;line-height:1.3;margin:0}
+#schedule :is(.pagehead,.aes-calendar-head) .sub {font-size:11px;line-height:1.25;margin:2px 0 0}
+#schedule .aes-stage-tools-compact {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#schedule .aes-stage-tools-compact .aes-icon-btn {box-sizing:border-box;width:32px;height:32px;min-width:32px;border-radius:5px}
+#schedule .aes-stage-tools-compact .aes-month-label {min-width:118px;text-align:center}
+#schedule .aes-stage-calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-auto-rows:76px;gap:3px;width:100%;overflow:visible}
+#schedule .aes-stage-calendar>span {min-width:0}
+#schedule .aes-stage-calendar>b {align-self:start;justify-self:center;min-width:0;font-size:11px}
+#schedule .aes-stage-calendar {grid-template-rows:20px}
+#schedule .aes-stage-calendar>button {box-sizing:border-box;width:100%;height:76px;min-height:76px;min-width:0;padding:4px 5px;border-radius:5px;overflow:hidden;vertical-align:top;text-align:left;align-content:start}
+#schedule .aes-stage-calendar>button>small {font-size:10px;line-height:1.15;margin:2px 0 0;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#schedule .aes-stage-day {border-color:var(--schedule-border);border-radius:5px;margin-top:6px;padding:6px}
+#schedule :is(.tablewrap,.aes-scheduling-tablewrap) {max-width:100%;overflow-x:auto}
+#schedule table {border-collapse:collapse;border-spacing:0;width:100%;font-size:11px}
+#schedule :is(th,td) {box-sizing:border-box;border:1px solid var(--schedule-border);padding:4px 6px!important;vertical-align:middle;line-height:1.25}
+#schedule th {background:var(--schedule-head);font-weight:700;font-size:10.5px;text-align:left}
+#schedule tbody tr {height:32px}
+#schedule tbody tr:nth-child(even) td {background:#fafcfe}
+#schedule tbody tr.row-selected td {background:#e8f1ff}
+#schedule .aes-scheduling-table {table-layout:fixed;min-width:730px}
+#schedule .aes-scheduling-table th:nth-child(1){width:14%}
+#schedule .aes-scheduling-table th:nth-child(2){width:17%}
+#schedule .aes-scheduling-table th:nth-child(3){width:24%}
+#schedule .aes-scheduling-table th:nth-child(4){width:17%}
+#schedule .aes-scheduling-table th:nth-child(5){width:12%}
+#schedule .aes-scheduling-table th:nth-child(6){width:16%}
+#schedule .aes-scheduling-table td:not(.aes-task-actions) {white-space:normal;overflow-wrap:anywhere}
+#schedule #aesSchedulingPanel .aes-task-actions {position:sticky;right:0;background:#fff;white-space:nowrap}
+#schedule #aesSchedulingPanel th.aes-task-actions {background:var(--schedule-head)}
+#schedule .aes-task-actions .btn {box-sizing:border-box;width:52px;height:26px;min-height:26px;padding:2px 4px!important;font-size:10px;line-height:1.1;border-radius:4px;white-space:normal}
+#schedule .aes-task-actions button+button {margin-left:3px}
+#schedule .btn {box-sizing:border-box;min-height:30px;padding:4px 9px;line-height:1.2;border-radius:5px;font-size:11px}
+#schedule :is(#aesScheduleActions,#aesSchedulingPanel .pagehead>div[data-no-translate]) {gap:6px!important}
+#schedule #aesScheduleActions {padding:8px 0!important;margin:8px 0 0!important;border-top:1px solid var(--schedule-border);border-bottom:0!important}
+#schedule #aesScheduleActionStatus {min-width:0;line-height:1.25;flex:1}
+#schedule #aesScheduleActions>div:last-child {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(100%,328px)}
+#schedule :is(#aesFinalizeSchedule,#aesScheduleOrderPdf,#aesFinalizeScheduleInline,#aesScheduleOrderPdfInline) {box-sizing:border-box;width:100%;height:34px;min-height:34px;padding:4px 8px!important;font-size:11px;line-height:1.15;white-space:normal!important}
+#schedule #aesSchedulingPanel .pagehead>div[data-no-translate] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,328px)}
+#schedule :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="hidden"]),select) {box-sizing:border-box;min-height:var(--schedule-input-height);max-width:100%;padding:4px 6px;border-radius:5px;font-size:11px}
+#schedule :is(#aesStageTaskForm,#aesScheduleSteps) :is(.grid2,.grid3,.grid4) {gap:6px;align-items:end}
+#schedule :is(#aesStageTaskForm,#aesScheduleSteps) label {font-size:11px;line-height:1.25;margin-bottom:3px}
+#schedule :is(#aesStageTaskForm,#aesScheduleSteps) :is(.grid2,.grid3,.grid4)>div {min-width:0}
+#schedule :is(#aesStageTaskForm,#aesScheduleSteps) :is(input,select,textarea) {max-width:100%}
+@media(max-width:1400px) {
+  #schedule .aes-plan-overview-grid {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+}
+@media(max-width:1690px) {
+  #schedule .aes-schedule-top-grid {grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:900px) {
+  #schedule .aes-plan-overview-grid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #schedule .aes-plan-flow {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  #schedule .aes-stage-calendar {grid-template-columns:repeat(7,minmax(76px,1fr))!important;overflow-x:auto}
+}
+@media(max-width:570px) {
+  #schedule .aes-plan-overview-grid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #schedule .aes-plan-flow {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #schedule #aesScheduleActions {flex-direction:column;align-items:stretch!important}
+  #schedule #aesScheduleActions>div:last-child {width:100%}
+}
+</style>
 </body>
 </html>
