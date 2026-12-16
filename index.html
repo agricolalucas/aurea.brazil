@@ -1347,13 +1347,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
         <div id="aesPlanFlow" class="aes-plan-flow" aria-label="Etapas da exportação"></div>
         <div id="aesPlanWorkspace" class="aes-plan-workspace">
-          <div id="aesScheduleActions" data-no-translate style="display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 0;border-bottom:1px solid #dce6f2">
-            <div id="aesScheduleActionStatus" style="font-size:12px;font-weight:600;color:#233f69">Selecione uma ordem liberada para programar.</div>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
-              <button class="btn primary" type="button" id="aesFinalizeSchedule" disabled style="display:inline-flex!important;align-items:center;justify-content:center;white-space:normal">Finalizar programação</button>
-              <button class="btn" type="button" id="aesScheduleOrderPdf" disabled style="display:inline-flex!important;align-items:center;justify-content:center;white-space:normal">Gerar PDF da ordem</button>
-            </div>
-          </div>
+
           <div class="aes-plan-tabs" role="tablist" aria-label="Etapas da programação">
             <button type="button" data-plan-tab="services" class="active">Serviços e Calendário</button>
             <button type="button" data-plan-tab="program">Programação</button>
@@ -1385,11 +1379,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
         <div class="aes-schedule-top-grid">
           <div class="card" id="aesSchedulingPanel">
-            <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div><div data-no-translate style="display:flex!important;gap:6px;align-items:center;flex-wrap:wrap">
-              <button type="button" class="btn primary" id="aesFinalizeScheduleInline" disabled>Finalizar programação</button>
-              <button type="button" class="btn" id="aesScheduleOrderPdfInline" disabled>Gerar PDF</button>
-            </div></div>
+            <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
             <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Responsável</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
+          <div id="aesScheduleActions" data-no-translate style="display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0 0;margin-top:12px;border-top:1px solid #dce6f2">
+            <div id="aesScheduleActionStatus" style="font-size:12px;font-weight:600;color:#233f69">Selecione uma ordem liberada para programar.</div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
+              <button class="btn primary" type="button" id="aesFinalizeSchedule" disabled style="display:inline-flex!important;align-items:center;justify-content:center;white-space:normal">Finalizar programação</button>
+              <button class="btn" type="button" id="aesScheduleOrderPdf" disabled style="display:inline-flex!important;align-items:center;justify-content:center;white-space:normal">Gerar PDF</button>
+            </div>
+          </div>
           </div>
           <div class="card aes-stage-card" id="aesOperationalCalendar">
             <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Ordens e serviços programados por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
@@ -12659,9 +12657,6 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         window.notify?.(finalized?'Programação reaberta.':'Programação finalizada.');
       }catch(error){window.notify?.('Não foi possível atualizar a programação: '+error.message)}
     };
-    const finishInline=$('aesFinalizeScheduleInline'),pdfInline=$('aesScheduleOrderPdfInline');
-    if(finishInline){finishInline.disabled=finish.disabled;finishInline.textContent=finish.textContent;finishInline.className=finish.className;finishInline.onclick=()=>finish.click()}
-    if(pdfInline){pdfInline.disabled=pdf.disabled;pdfInline.onclick=()=>pdf.click()}
     if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
     for(const r of rows){
