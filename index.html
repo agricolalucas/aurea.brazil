@@ -2179,9 +2179,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="afterFilterCard">
     <h3>Filtros</h3>
-    <div class="grid3" oninput="applyAfterFilters()">
+    <div class="after-filter-text-grid" oninput="applyAfterFilters()">
       <div><label for="afterFilterOrder">Número da ordem</label><input id="afterFilterOrder" placeholder="Número da ordem"></div>
       <div><label for="afterFilterVessel">Navio</label><input id="afterFilterVessel" placeholder="Navio"></div>
       <div><label for="afterFilterBooking">Booking</label><input id="afterFilterBooking" placeholder="Booking"></div>
@@ -2189,13 +2189,18 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label>Maritime Agency</label><input id="afterFilterAgency" placeholder="Maritime Agency"></div>
       <div><label>Port of Discharge</label><input id="afterFilterPort" list="aesPortNames" autocomplete="off" placeholder="Port of Discharge"></div>
       <div><label>Product</label><input id="afterFilterProduct" placeholder="Product"></div>
-      <div><label>ETD</label><input id="afterFilterEtd" type="date"></div>
-      <div><label>ETA</label><input id="afterFilterEta" type="date"></div>
     </div>
-    <div class="toolbar" style="margin-top:12px">
-      <button class="btn primary" onclick="applyAfterFilters()">Aplicar Filtros</button>
-      <button class="btn" onclick="clearAfterFilters()">Limpar</button>
+    <div class="after-filter-date-grid" oninput="applyAfterFilters()" onChange="applyAfterFilters()">
+      <div data-no-translate><label for="afterFilterEtdFrom">ETD de</label><input id="afterFilterEtdFrom" type="date" aria-describedby="afterFilterRangeError"></div>
+      <div data-no-translate><label for="afterFilterEtdTo">ETD até</label><input id="afterFilterEtdTo" type="date" aria-describedby="afterFilterRangeError"></div>
+      <div data-no-translate><label for="afterFilterEtaFrom">ETA de</label><input id="afterFilterEtaFrom" type="date" aria-describedby="afterFilterRangeError"></div>
+      <div data-no-translate><label for="afterFilterEtaTo">ETA até</label><input id="afterFilterEtaTo" type="date" aria-describedby="afterFilterRangeError"></div>
+      <div class="toolbar after-filter-actions">
+        <button type="button" class="btn primary" onclick="applyAfterFilters()">Aplicar Filtros</button>
+        <button type="button" class="btn" onclick="clearAfterFilters()">Limpar</button>
+      </div>
     </div>
+    <p id="afterFilterRangeError" role="status" hidden data-no-translate></p>
   </div>
 
   <div class="card">
@@ -6284,9 +6289,20 @@ function saveDocsTracking(){
 
 
 function normalizeDateInput(v){
-  return (v||'').trim();
+  const value=String(v??'').trim();
+  const iso=value.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/);
+  const br=value.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:$|\s)/);
+  const normalized=iso?iso.slice(1,4).join('-'):br?[br[3],br[2],br[1]].join('-'):'';
+  if(!normalized)return '';
+  const d=new Date(normalized+'T00:00:00Z');
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===normalized?normalized:'';
 }
-const afterFilterFields=['Order','Vessel','Booking','ShippingLine','Agency','Port','Product','Etd','Eta'];
+function afterDateInRange(value,from,to){
+  if(!from&&!to)return true;
+  const date=normalizeDateInput(value);
+  return Boolean(date&&(!from||date>=from)&&(!to||date<=to));
+}
+const afterFilterFields=['Order','Vessel','Booking','ShippingLine','Agency','Port','Product','EtdFrom','EtdTo','EtaFrom','EtaTo'];
 
 function afterBookingRows(){
   return [...document.querySelectorAll('#afterShippingTable tbody tr[data-booking]')];
@@ -6297,19 +6313,28 @@ function applyAfterFilters(){
   const filters=Object.fromEntries(afterFilterFields.map(field=>[field,getVal('afterFilter'+field)]));
   const textFields=['Order','Vessel','Booking','ShippingLine','Agency','Product'];
   const includes=(row,field)=>normalize(row.dataset[field[0].toLowerCase()+field.slice(1)]).includes(normalize(filters[field]));
-  const etd=normalizeDateInput(filters.Etd);
-  const eta=normalizeDateInput(filters.Eta);
+  const etdFrom=normalizeDateInput(filters.EtdFrom),etdTo=normalizeDateInput(filters.EtdTo);
+  const etaFrom=normalizeDateInput(filters.EtaFrom),etaTo=normalizeDateInput(filters.EtaTo);
+  const invalidEtd=Boolean(etdFrom&&etdTo&&etdFrom>etdTo);
+  const invalidEta=Boolean(etaFrom&&etaTo&&etaFrom>etaTo);
+  const invalid=invalidEtd||invalidEta;
+  const error=document.getElementById('afterFilterRangeError');
+  const message=[invalidEtd?'ETD: a data inicial deve ser anterior ou igual à final.':'',invalidEta?'ETA: a data inicial deve ser anterior ou igual à final.':''].filter(Boolean).join(' ');
+  if(error){error.textContent=message;error.hidden=!invalid}
+  for(const [field,bad] of [['EtdFrom',invalidEtd],['EtdTo',invalidEtd],['EtaFrom',invalidEta],['EtaTo',invalidEta]]){
+    const input=document.getElementById('afterFilter'+field);if(input)input.setAttribute('aria-invalid',String(bad));
+  }
   const rows=afterBookingRows();
   const visible=rows.filter(row=>{
-    const matches=textFields.every(field=>includes(row,field)) &&
+    const matches=!invalid&&textFields.every(field=>includes(row,field)) &&
       matchesPortFilter(row.dataset.port,filters.Port) &&
-      (!etd || row.dataset.etd===etd) &&
-      (!eta || row.dataset.eta===eta);
+      afterDateInRange(row.dataset.etd,etdFrom,etdTo) &&
+      afterDateInRange(row.dataset.eta,etaFrom,etaTo);
     row.hidden=!matches;
     return matches;
   });
   const empty=document.getElementById('afterFilterEmpty');
-  if(empty)empty.hidden=!rows.length||Boolean(visible.length);
+  if(empty)empty.hidden=invalid||!rows.length||Boolean(visible.length);
   return visible;
 }
 
@@ -6320,7 +6345,7 @@ function clearAfterFilters(){
 
 function exportAfterBookingPdf(){
   const rows=applyAfterFilters();
-  if(!rows.length){notify('Nenhuma ordem com booking corresponde aos filtros.');return;}
+  if(!rows.length){const error=document.getElementById('afterFilterRangeError');notify(error&&!error.hidden?error.textContent:'Nenhuma ordem com booking corresponde aos filtros.');return;}
   const preview=window.open('','_blank');
   if(!preview){notify('Permita abrir a janela do relatório.');return;}
   const headings=['Número da ordem','Produto','Quantidade (kg)','Booking','Navio','Armador','Agência marítima','Tipo cont.','Quant. cont.','ETD / Origem','ETA / Destino','Dias restantes','Courier / AWB'];
@@ -18080,6 +18105,21 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   #schedule #aesScheduleActions {flex-direction:column;align-items:stretch!important}
   #schedule #aesScheduleActions>div:last-child {width:100%}
 }
+</style>
+<style id="aesAfterDateRangeStyle">
+#after #afterFilterCard {display:block;padding:7px 8px;margin-bottom:6px}
+#after #afterFilterCard>h3 {font-size:13px;margin:0 0 5px}
+#after .after-filter-text-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+#after .after-filter-date-grid {display:grid;grid-template-columns:repeat(4,minmax(120px,1fr)) auto;gap:6px;align-items:end;margin-top:5px}
+#after #afterFilterCard label {display:block;margin:0 0 2px;font-size:10px;font-weight:700}
+#after #afterFilterCard input {box-sizing:border-box;min-width:0;width:100%;height:30px;padding:3px 6px;font-size:12px}
+#after #afterFilterCard input[aria-invalid="true"] {border-color:#a21b25;outline:1px solid #a21b25}
+#after .after-filter-actions {display:flex;align-items:center;gap:5px;margin:0!important;flex-wrap:wrap}
+#after .after-filter-actions .btn {height:30px;min-height:30px;padding:3px 8px;white-space:nowrap;font-size:11px}
+#after #afterFilterRangeError {color:#a21b25;margin:5px 0 0;font-size:11px;font-weight:600}
+#after #afterFilterRangeError[hidden] {display:none!important}
+@media(max-width:1150px){#after .after-filter-text-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#after .after-filter-date-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#after .after-filter-actions{grid-column:1/-1}}
+@media(max-width:620px){#after :is(.after-filter-text-grid,.after-filter-date-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </body>
 </html>
