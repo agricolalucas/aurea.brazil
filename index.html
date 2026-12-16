@@ -1331,7 +1331,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
 </div></section>
 <section id="schedule" class="view">
-        <div class="pagehead"><div><h1>Programação de Exportação</h1><div class="sub">Planeje e acompanhe todas as etapas da sua operação.</div></div></div>
+        <div class="pagehead"><div><h1>Programação de Exportação</h1><div class="sub">Planeje e acompanhe todas as etapas da sua operação.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" id="aesScheduleOrderPdf" disabled>Gerar PDF</button><button class="btn primary" type="button" id="aesFinalizeSchedule" disabled>Finalizar programação</button></div></div>
         <div id="aesPlanOverview" class="aes-plan-overview" aria-live="polite">
           <div class="aes-plan-overview-grid">
             <div><small>Order</small><strong id="aesPlanOrder">Selecione uma Order</strong><span id="aesPlanStatus" class="badge warn">Aguardando seleção</span></div>
@@ -1379,7 +1379,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div class="aes-schedule-top-grid">
           <div class="card" id="aesSchedulingPanel">
             <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
-            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Tomador de serviço</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
+            <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Responsável</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
           </div>
           <div class="card aes-stage-card" id="aesOperationalCalendar">
             <div class="aes-calendar-head"><div><h3 style="margin:0">Calendário operacional</h3><div class="sub">Ordens e serviços programados por data.</div></div><div class="aes-stage-tools aes-stage-tools-compact"><button class="aes-icon-btn" type="button" id="aesStagePrev" title="Mês anterior" aria-label="Mês anterior">‹</button><strong id="aesStageMonth" class="aes-month-label"></strong><button class="aes-icon-btn" type="button" id="aesStageNext" title="Próximo mês" aria-label="Próximo mês">›</button><button class="btn primary aes-add-task-compact" type="button" id="aesAddStageTask" title="Adicionar tarefa">＋ Tarefa</button></div></div>
@@ -1544,7 +1544,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    put('aesPlanBooking',booking||details.booking_request?.brBookingNo||details.booking_number||'Pendente');put('aesPlanEtd',date(val('scheduleETD')||val('shipDate')||data.etd||data.date));put('aesPlanEta',date(val('scheduleETA')||data.eta));
    const vessel=val('scheduleVessel')||data.vessel, voyage=val('scheduleVoyage')||data.voyage;
    $('aesPlanVesselButton').title=vessel?(vessel+(voyage?' / '+voyage:'')):'Selecione Navio / Viagem';
-   const badge=$('aesPlanStatus');badge.textContent=order?'Em planejamento':'Aguardando seleção';badge.className='badge '+(order?'ok':'warn');
+   const badge=$('aesPlanStatus');badge.textContent=order?(data.programmingFinalized===true?'Programação finalizada':'Em planejamento'):'Aguardando seleção';badge.className='badge '+(order&&data.programmingFinalized===true?'ok':'warn');
    const definitions=[['▣','Container Pick-up',val('containerPickupDate')],['▤','Loading',val('containerStuffingDate')],['◈','Fumigation',val('fumigationDate')],['▤','MAPA / RFB',val('mapaPositionDate')],['▥','Full Container Transfer',validContainerDate(details.full_container_transfer_date)||validContainerDate(data.full_container_transfer_date)],['⚓','Embarque (ETD)',val('shipDate')],['◆','Chegada (ETA)',val('scheduleETA')]];
    const flow=$('aesPlanFlow');flow.replaceChildren();
    for(let i=0;i<definitions.length;i++){const [icon,label,when]=definitions[i],item=document.createElement('div');item.className='aes-plan-flow-item';const badgeIcon=document.createElement('span');badgeIcon.className='aes-plan-flow-icon';badgeIcon.textContent=icon;const copy=document.createElement('div'),heading=document.createElement('b'),sub=document.createElement('small');heading.textContent=(i+1)+'. '+label;sub.textContent=when?date(when):'Pendente';copy.append(heading,sub);item.append(badgeIcon,copy);flow.append(item)}
@@ -9452,7 +9452,7 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureDocumentHistor
       });
     });
     // Programação: every released contract still showing the Programar action is pending programming.
-    document.querySelectorAll('#schedule .contractPick').forEach(b=>{const r=b.closest('tr'),c=r?.cells;if(!c)return; const order=clean(c[0].textContent); add(rows,{order,client:clean(c[1].textContent)||clients[order],pendency:'Programação pendente'+btn('schedule','Programar'),responsible:'Operação',status:'A programar',kind:'warn'});});
+    document.querySelectorAll('#schedule .contractPick').forEach(b=>{const r=b.closest('tr'),c=r?.cells;if(!c)return; const order=clean(r.dataset.order||c[0].textContent);if(window.aesOperationalCalendar.read('aesShippingPrograms').some(p=>p.order===order&&p.programmingFinalized===true))return;const responsibles=[...new Set(window.aesOperationalCalendar.read('aes_schedule_tasks_v1').filter(t=>t.order===order&&!t.calendarRemovedStage).map(t=>String(t.owner||'').trim().split(/\s+/)[0]).filter(Boolean))];add(rows,{order,client:clean(c[1].textContent)||clients[order],pendency:'Programação pendente'+btn('schedule','Programar'),responsible:responsibles.join(' / ')||'—',status:'A programar',kind:'warn'});});
     // Loading: positive Balance means quantity still pending to load.
     document.querySelectorAll('#loading [id^="loadingBalance-"]').forEach(td=>{const order=td.id.replace('loadingBalance-',''), balance=clean(td.textContent); const n=parseFloat(balance.replace(/[^0-9.,-]/g,'').replace(/,/g,''))||0; if(n>0)add(rows,{order,client:clients[order],pendency:`Carregamento pendente: <b>${esc(balance)}</b>`+btn('loading','Loading'),responsible:'Loading / Operação',status:'Pending Loading',kind:'info'});});
     // Releasing: the cell explicitly marked Next Step is the operational pendency to execute.
@@ -11375,7 +11375,7 @@ window.aesSetLanguage=function(lang){current=lang==='pt'?'pt':'en';localStorage.
 function scheduling(){
  const body=document.getElementById('pendingSchedulingBody');if(!body)return;
  let scheduled=[];try{scheduled=window.aesOperationalCalendar.read('aesShippingPrograms')||[]}catch(e){}
- const completed=new Set(scheduled.map(x=>String(x.order||'').trim()));
+ const completed=new Set(scheduled.filter(x=>x.programmingFinalized===true).map(x=>String(x.order||'').trim()));
  const rows=[...document.querySelectorAll('#releasedContractsTable tbody tr')].filter(r=>r.querySelector('.contractPick')&&!completed.has(String(r.dataset.order||r.cells[0]?.textContent||'').trim()));
  const signature=JSON.stringify(rows.map(r=>[r.dataset.order,r.cells[1]?.textContent,r.cells[3]?.textContent,r.cells[7]?.textContent]));
  if(body.dataset.sourceSignature===signature)return;
@@ -12594,12 +12594,50 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     return result.filter(task=>!removed.has(activityKey(task.order,task.stage,date)));
   }
   function cell(label,value){const td=document.createElement('td');td.textContent=value||'—';td.dataset.label=label;return td}
+  const firstName=value=>String(value||'').trim().split(/\s+/)[0]||'';
+  function taskDates(task){
+    const data=task.fumigation;
+    return data?[data.fumigationDate&&['Fumigação',fmt(data.fumigationDate),data.fumigationTime].filter(Boolean).join(' '),data.conclusionDate&&['Aeração',fmt(data.conclusionDate),data.conclusionTime].filter(Boolean).join(' ')].filter(Boolean).join(' · '):fmt(task.date);
+  }
+  function printScheduling(current,rows){
+    const contract=[...document.querySelectorAll('#contractsTable tbody tr')].find(r=>String(r.cells[0]?.textContent||'').trim()===current);
+    const p=programs().find(p=>p.order===current)||{},info=selectedScheduleInfo()||{};
+    let booking={};try{booking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')[current]||{}}catch{}
+    const cellText=i=>contract?.cells[i]?.textContent?.trim()||'';
+    const count=Number(contract?.dataset.totalContainers||0),tonnes=Number(contract?.dataset.totalTonnes||info.qty||0);
+    const kg=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2})+' kg';
+    const meta=[['Produto',info.product||p.product||cellText(9)],['PO / Contrato',cellText(1)],['Booking',booking.brBookingNo||contract?.dataset.bookingNumber||p.booking],['Total de contêineres',count?[count,cellText(5)].join(' '):''],['Peso total',tonnes?kg(tonnes*1000):''],['Quant. por cont.',count&&tonnes?kg(tonnes*1000/count):''],['Embalagem',cellText(4)],['Armador',booking.brLine||p.shippingLine],['Free time',booking.brConfirmedFreeTime||p.freeTime],['Navio / Viagem',[p.vessel||booking.brConfirmedVessel,p.voyage||booking.brConfirmedVoyage].filter(Boolean).join(' / ')],['ETD',p.etd?fmt(p.etd):''],['ETA',p.eta?fmt(p.eta):'']];
+    const w=window.open('','_blank');if(!w)return window.notify?.('Permita pop-ups para gerar o PDF.');
+    const value=v=>esc(v||'—');
+    const metaRows=Array.from({length:Math.ceil(meta.length/3)},(_,i)=>'<tr>'+meta.slice(i*3,i*3+3).map(([label])=>'<th>'+esc(label)+'</th>').join('')+'</tr><tr>'+meta.slice(i*3,i*3+3).map(([,v])=>'<td>'+value(v)+'</td>').join('')+'</tr>').join('');
+    const tasksHtml=rows.map(t=>'<tr><td>'+value(firstName(t.owner))+'</td><td>'+value(taskDates(t))+'</td><td><b>'+value(t.stage)+'</b>'+ (taskDescription(t)?' — '+esc(taskDescription(t)):'')+(t.pickupCarrier?' · Transportadora de coleta: '+esc(t.pickupCarrier):'')+'</td></tr>').join('');
+    aesWriteOrderPdf(w.document,'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Programação '+esc(current)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font:11px Arial;color:#182431}h1{font-size:17px;margin:0 0 8px}table{border-collapse:collapse;width:100%;margin:0 0 10px;table-layout:fixed}th,td{border:2px solid #17212d;padding:5px;text-align:center;overflow-wrap:anywhere}th{background:#233142;color:white;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-transform:uppercase}thead{display:table-header-group}tr{break-inside:avoid}.tasks td:last-child{text-align:left}.tasks th:first-child{width:20%}.tasks th:nth-child(2){width:23%}</style></head><body><h1>Programação de exportação — '+esc(current)+'</h1><table>'+metaRows+'</table><table class="tasks"><thead><tr><th>Responsável</th><th>Data</th><th>Etapa / descrição</th></tr></thead><tbody>'+tasksHtml+'</tbody></table><p>Programação: '+(p.programmingFinalized===true?'Finalizada':'A programar')+'</p></body></html>');
+    w.document.close();setTimeout(()=>{if(!w.closed){w.focus();w.print()}},350);
+  }
   function renderScheduling(all,removed){
     const body=$('aesSchedulingBody'),info=$('aesSchedulingInfo');if(!body)return;
     const current=order();body.replaceChildren();
     if(info)info.textContent=current?'Order '+current+' · tarefas operacionais':'Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.';
-    if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     const rows=all.filter(t=>t.order===current&&!removed.has(activityKey(t.order,t.stage,t.date))).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    const finish=$('aesFinalizeSchedule'),pdf=$('aesScheduleOrderPdf'),finalized=ownProgram()?.programmingFinalized===true;
+    finish.disabled=!current||(!rows.length&&!finalized);pdf.disabled=!current||!rows.length;
+    finish.textContent=finalized?'Reabrir programação':'Finalizar programação';
+    finish.className='btn '+(finalized?'':'primary');
+    pdf.onclick=()=>printScheduling(current,rows);
+    finish.onclick=()=>{
+      if(order()!==current)return;
+      if(!confirm((finalized?'Reabrir':'Finalizar')+' a programação da ordem '+current+'?'))return;
+      try{
+        const arr=programs(),index=arr.findIndex(p=>p.order===current);
+        const record={...(index>=0?arr[index]:{...selectedScheduleInfo(),order:current}),programmingFinalized:!finalized,programmingFinalizedAt:finalized?null:new Date().toISOString()};
+        if(index>=0)arr[index]=record;else arr.push(record);
+        window.aesOperationalCalendar.save('aesShippingPrograms',arr);
+        window.dispatchEvent(new Event('aes-shipping-program-updated'));
+        window.refreshCriticalPendencies?.();
+        window.notify?.(finalized?'Programação reaberta.':'Programação finalizada.');
+      }catch(error){window.notify?.('Não foi possível atualizar a programação: '+error.message)}
+    };
+    if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
     for(const r of rows){
       const tr=body.insertRow(),stageCell=cell('Stage',r.stage),data=r.fumigation;
@@ -12608,7 +12646,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         dates=[data.fumigationDate&&['Fumigação',fmt(data.fumigationDate),data.fumigationTime].filter(Boolean).join(' '),
           data.conclusionDate&&['Aeração',fmt(data.conclusionDate),data.conclusionTime].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       }
-      tr.append(cell('Date',dates),stageCell,cell('Description',taskDescription(r)),cell('Tomador de serviço',[r.owner,r.pickupCarrier&&'Transportadora de coleta: '+r.pickupCarrier].filter(Boolean).join(' · ')));
+      tr.append(cell('Date',dates),stageCell,cell('Description',taskDescription(r)),cell('Tomador de serviço',firstName(r.owner)));
       const status=cell('Status',r.completed?'Completed':'Pending');status.innerHTML='<span class="badge '+(r.completed?'ok':'warn')+'">'+(r.completed?'Completed':'Pending')+'</span>';tr.append(status);
       const actions=tr.insertCell();
       actions.className='aes-task-actions';
@@ -12646,7 +12684,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const body=table.createTBody();
     for(const task of rows){
       const row=body.insertRow();
-      row.append(cell('Ordem',task.order),cell('Serviço',calendarStageLabel(task)),cell('Descrição',taskDescription(task)),cell('Tomador de serviço',task.owner));
+      row.append(cell('Ordem',task.order),cell('Serviço',calendarStageLabel(task)),cell('Descrição',taskDescription(task)),cell('Tomador de serviço',firstName(task.owner)));
       const actions=row.insertCell();actions.className='aes-task-actions';
       actions.append(removalButton(task));
     }
@@ -13000,7 +13038,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       }
       refreshLocations();render();
     });
-    window.addEventListener('aes-shipping-program-updated',render);
+    window.addEventListener('aes-shipping-program-updated',()=>{render();window.refreshCriticalPendencies?.()});
     window.addEventListener('storage',render);
     if(auth.style.display==='none')refreshLocations();
     render();
