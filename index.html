@@ -12602,16 +12602,20 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   function printScheduling(current,rows){
     const contract=[...document.querySelectorAll('#contractsTable tbody tr')].find(r=>String(r.cells[0]?.textContent||'').trim()===current);
     const p=programs().find(p=>p.order===current)||{},info=selectedScheduleInfo()||{};
-    let booking={};try{booking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')[current]||{}}catch{}
+    const c=(window.aesPdfContracts||[]).find(c=>c.order_number===current)||{},details=c.details||{};
+    let localBooking={};try{localBooking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')[current]||{}}catch{}
+    const booking={...localBooking,...(details.booking_request||{})};
+    const val=id=>String($(id)?.value||'').trim();
+    const dateLabel=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?fmt(d):d||'';
     const cellText=i=>contract?.cells[i]?.textContent?.trim()||'';
-    const count=Number(contract?.dataset.totalContainers||0),tonnes=Number(contract?.dataset.totalTonnes||info.qty||0);
+    const count=Number(contract?.dataset.totalContainers||details.contractQtyContainer||0),tonnes=Number(c.quantity_mt??contract?.dataset.totalTonnes??info.qty??0);
     const kg=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2})+' kg';
-    const meta=[['Produto',info.product||p.product||cellText(9)],['PO / Contrato',cellText(1)],['Booking',booking.brBookingNo||contract?.dataset.bookingNumber||p.booking],['Total de contêineres',count?[count,cellText(5)].join(' '):''],['Peso total',tonnes?kg(tonnes*1000):''],['Quant. por cont.',count&&tonnes?kg(tonnes*1000/count):''],['Embalagem',cellText(4)],['Armador',booking.brLine||p.shippingLine],['Free time',booking.brConfirmedFreeTime||p.freeTime],['Navio / Viagem',[p.vessel||booking.brConfirmedVessel,p.voyage||booking.brConfirmedVoyage].filter(Boolean).join(' / ')],['ETD',p.etd?fmt(p.etd):''],['ETA',p.eta?fmt(p.eta):'']];
+    const meta=[['Produto',c.product||info.product||p.product||cellText(9)],['PO / Contrato',c.contract_number||cellText(1)],['Booking',booking.brBookingNo||contract?.dataset.bookingNumber||p.booking],['Total de contêineres',count?[count,details.contractContainerType||cellText(5)].join(' '):''],['Peso total',tonnes?kg(tonnes*1000):''],['Quant. média por cont.',count&&tonnes?kg(tonnes*1000/count):''],['Embalagem',details.contractPacking||cellText(4)],['Armador',booking.brLine||p.shippingLine],['Free time',booking.brConfirmedFreeTime||p.freeTime],['Navio / Viagem',[val('scheduleVessel')||p.vessel||booking.brVessel||booking.brConfirmedVessel,val('scheduleVoyage')||p.voyage||booking.brVoyage||booking.brConfirmedVoyage].filter(Boolean).join(' / ')],['ETD',dateLabel(val('scheduleETD')||p.etd||booking.brETD||val('shipDate')||p.date)],['ETA',dateLabel(val('scheduleETA')||p.eta||booking.brETA)],['POL / Local de embarque',val('origin')||p.origin||booking.brPOL||c.port_of_loading],['POD / Local de descarga',val('destination')||p.destination||booking.brPOD||c.port_of_discharge],['Programação',p.programmingFinalized===true?'Finalizada':'A programar']];
     const w=window.open('','_blank');if(!w)return window.notify?.('Permita pop-ups para gerar o PDF.');
     const value=v=>esc(v||'—');
     const metaRows=Array.from({length:Math.ceil(meta.length/3)},(_,i)=>'<tr>'+meta.slice(i*3,i*3+3).map(([label])=>'<th>'+esc(label)+'</th>').join('')+'</tr><tr>'+meta.slice(i*3,i*3+3).map(([,v])=>'<td>'+value(v)+'</td>').join('')+'</tr>').join('');
-    const tasksHtml=rows.map(t=>'<tr><td>'+value(firstName(t.owner))+'</td><td>'+value(taskDates(t))+'</td><td><b>'+value(t.stage)+'</b>'+ (taskDescription(t)?' — '+esc(taskDescription(t)):'')+(t.pickupCarrier?' · Transportadora de coleta: '+esc(t.pickupCarrier):'')+'</td></tr>').join('');
-    aesWriteOrderPdf(w.document,'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Programação '+esc(current)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font:11px Arial;color:#182431}h1{font-size:17px;margin:0 0 8px}table{border-collapse:collapse;width:100%;margin:0 0 10px;table-layout:fixed}th,td{border:2px solid #17212d;padding:5px;text-align:center;overflow-wrap:anywhere}th{background:#233142;color:white;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-transform:uppercase}thead{display:table-header-group}tr{break-inside:avoid}.tasks td:last-child{text-align:left}.tasks th:first-child{width:20%}.tasks th:nth-child(2){width:23%}</style></head><body><h1>Programação de exportação — '+esc(current)+'</h1><table>'+metaRows+'</table><table class="tasks"><thead><tr><th>Responsável</th><th>Data</th><th>Etapa / descrição</th></tr></thead><tbody>'+tasksHtml+'</tbody></table><p>Programação: '+(p.programmingFinalized===true?'Finalizada':'A programar')+'</p></body></html>');
+    const tasksHtml=rows.length?rows.map(t=>'<tr><td>'+value(firstName(t.owner))+'</td><td>'+value(taskDates(t))+'</td><td><b>'+value(t.stage)+'</b>'+ (taskDescription(t)?' — '+esc(taskDescription(t)):'')+(t.pickupCarrier?' · Transportadora de coleta: '+esc(t.pickupCarrier):'')+'</td></tr>').join(''):'<tr><td colspan="3">Nenhuma etapa programada.</td></tr>';
+    aesWriteOrderPdf(w.document,'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Programação '+esc(current)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font:11px Arial;color:#182431}h1{font-size:17px;margin:0 0 8px}table{border-collapse:collapse;width:100%;margin:0 0 10px;table-layout:fixed}th,td{border:2px solid #17212d;padding:5px;text-align:center;overflow-wrap:anywhere}th{background:#233142;color:white;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-transform:uppercase}thead{display:table-header-group}tr{break-inside:avoid}.tasks td:last-child{text-align:left}.tasks th:first-child{width:20%}.tasks th:nth-child(2){width:23%}</style></head><body><h1>Programação de exportação — '+esc(current)+'</h1><table>'+metaRows+'</table><table class="tasks"><thead><tr><th>Responsável</th><th>Data</th><th>Etapa / descrição</th></tr></thead><tbody>'+tasksHtml+'</tbody></table></body></html>');
     w.document.close();setTimeout(()=>{if(!w.closed){w.focus();w.print()}},350);
   }
   function renderScheduling(all,removed){
@@ -12619,11 +12623,17 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const current=order();body.replaceChildren();
     if(info)info.textContent=current?'Order '+current+' · tarefas operacionais':'Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.';
     const rows=all.filter(t=>t.order===current&&!removed.has(activityKey(t.order,t.stage,t.date))).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-    const finish=$('aesFinalizeSchedule'),pdf=$('aesScheduleOrderPdf'),finalized=ownProgram()?.programmingFinalized===true;
-    finish.disabled=!current||(!rows.length&&!finalized);pdf.disabled=!current||!rows.length;
+    const finish=$('aesFinalizeSchedule'),pdf=$('aesScheduleOrderPdf'),program=ownProgram(),finalized=program?.programmingFinalized===true;
+    const reportRows=[...rows],dates=new Set(defs.map(def=>program?.[def.date]||program?.[def.stored]).filter(Boolean));
+    const transferDate=contractTransferDates.get(current);if(transferDate)dates.add(transferDate);
+    for(const date of dates)for(const task of events(date,all,program?[program]:[],removed)){
+      if(task.order===current&&task.auto&&!reportRows.some(t=>t.stage===task.stage&&t.date===task.date))reportRows.push(task);
+    }
+    reportRows.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    finish.disabled=!current||(!reportRows.length&&!finalized);pdf.disabled=!current;
     finish.textContent=finalized?'Reabrir programação':'Finalizar programação';
     finish.className='btn '+(finalized?'':'primary');
-    pdf.onclick=()=>printScheduling(current,rows);
+    pdf.onclick=()=>{if(order()===current)printScheduling(current,reportRows)};
     finish.onclick=()=>{
       if(order()!==current)return;
       if(!confirm((finalized?'Reabrir':'Finalizar')+' a programação da ordem '+current+'?'))return;
