@@ -914,12 +914,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div class="card">
         <div class="pagehead">
           <div><h3 style="margin:0">Produto e Valores</h3><div class="sub">Itens comerciais vinculados ao contrato.</div></div>
-          <button class="btn" onclick="notify('Nova linha de produto adicionada no protótipo.')">+ Adicionar Produto</button>
+          <button class="btn" type="button" onclick="addContractProduct()">+ Adicionar Produto</button>
         </div>
         <div class="tablewrap">
           <table class="contract-products-table">
             <thead><tr><th>Description</th><th>Product</th><th>NCM / HS Code</th><th>Year</th><th>Quantity ton</th><th>Unit Price</th><th>Qty Container</th><th>Total Price</th><th>Advance Payment</th><th>Balance</th></tr></thead>
-            <tbody><tr><td><input id="contractDescription" value="Sesame Seeds – Crop 2026"></td><td><input id="contractProduct" value="Sesame Seeds"></td><td><div><input id="contractHsCode" autocomplete="off" placeholder="Produto ou NCM" title="Tabela oficial vigente em 24/09/2026; confirme a classificação no Classif" aria-label="Pesquisar NCM por produto ou código" aria-controls="aesNcmResults"><div id="aesNcmResults" role="listbox" hidden style="position:absolute;z-index:1000;top:100%;left:0;min-width:350px;max-width:min(650px,90vw);max-height:280px;overflow:auto;background:#fff;border:1px solid #cbd5e1;box-shadow:0 10px 22px #0002"></div></div></td><td><input value="2026"></td><td><input id="contractQuantityTon" type="number" step="0.001" value="540" oninput="calculateContractValues()"></td><td><input id="contractUnitPrice" type="number" step="0.01" value="1120" oninput="calculateContractValues()"></td><td><input id="contractQtyContainer" value="10" oninput="calculateContractValues()"></td><td><input id="contractTotalPrice" value="604800.00" readonly></td><td><input id="contractAdvancePayment" value="120960.00" readonly></td><td><input id="contractBalance" value="483840.00" readonly></td></tr></tbody>
+            <tbody id="contractProductsBody"><tr><td><input id="contractDescription" value="Sesame Seeds – Crop 2026"></td><td><input id="contractProduct" value="Sesame Seeds"></td><td><div><input id="contractHsCode" autocomplete="off" placeholder="Produto ou NCM" title="Tabela oficial vigente em 24/09/2026; confirme a classificação no Classif" aria-label="Pesquisar NCM por produto ou código" aria-controls="aesNcmResults"><div id="aesNcmResults" role="listbox" hidden style="position:absolute;z-index:1000;top:100%;left:0;min-width:350px;max-width:min(650px,90vw);max-height:280px;overflow:auto;background:#fff;border:1px solid #cbd5e1;box-shadow:0 10px 22px #0002"></div></div></td><td><input value="2026"></td><td><input id="contractQuantityTon" type="number" step="0.001" value="540" oninput="calculateContractValues()"></td><td><input id="contractUnitPrice" type="number" step="0.01" value="1120" oninput="calculateContractValues()"></td><td><input id="contractQtyContainer" value="10" oninput="calculateContractValues()"></td><td><input id="contractTotalPrice" value="604800.00" readonly></td><td><input id="contractAdvancePayment" value="120960.00" readonly></td><td><input id="contractBalance" value="483840.00" readonly></td></tr></tbody>
+            <tfoot id="contractProductsTotals" hidden><tr><th colspan="4">Total</th><th></th><th></th><th></th><th></th><th></th><th></th></tr></tfoot>
           </table>
         </div>
         <div class="grid3" style="margin-top:10px">
@@ -8217,22 +8218,52 @@ function deleteAccess(i){
 }
 
 
+function contractProductFields(row){return [...row.cells].slice(0,10).map(cell=>cell.querySelector('input'))}
+function collectContractProducts(){return [...(document.getElementById('contractProductsBody')?.rows||[])].map(r=>contractProductFields(r).map(e=>e.value))}
+function contractProductsSummary(){
+  const rows=collectContractProducts(),sum=i=>rows.reduce((n,r)=>n+(Number(r[i])||0),0),money=i=>rows.reduce((n,r)=>n+Math.round((Number(r[i])||0)*100),0)/100;
+  return {rows,quantity:sum(4),containers:sum(6),total:money(7),advance:money(8),balance:money(9)};
+}
+function addContractProduct(values){
+  const body=document.getElementById('contractProductsBody');if(!body)return;
+  const row=body.insertRow();row.dataset.contractExtraProduct='true';
+  ['Description','Product','NCM / HS Code','Year','Quantity ton','Unit Price','Qty Container','Total Price','Advance Payment','Balance'].forEach((label,i)=>{
+    const cell=row.insertCell(),input=document.createElement('input');input.setAttribute('aria-label',label);
+    input.placeholder=i<3?label:'';
+    if(i>=4&&i<=6){input.type='number';input.min='0';input.step=['0.001','0.01','1'][i-4]}
+    if(i>=7)input.readOnly=true;
+    input.value=values?.[i]??(i===3?String(new Date().getFullYear()):'');
+    input.addEventListener('input',calculateContractValues);cell.append(input);
+    if(i===0){const wrap=document.createElement('div'),remove=document.createElement('button');wrap.style.cssText='display:flex;gap:3px;align-items:center';input.style.minWidth='0';remove.type='button';remove.className='btn';remove.textContent='×';remove.title='Remover produto';remove.setAttribute('aria-label','Remover produto');remove.style.cssText='padding:0 5px;min-width:20px;flex:none';remove.onclick=()=>{row.remove();calculateContractValues()};wrap.append(input,remove);cell.append(wrap)}
+  });
+  calculateContractValues();if(!values)contractProductFields(row)[1].focus();
+}
+function restoreContractProducts(rows){
+  const body=document.getElementById('contractProductsBody');if(!body)return;
+  while(body.rows.length>1)body.deleteRow(1);
+  if(Array.isArray(rows)&&rows.length&&Array.isArray(rows[0])){
+    contractProductFields(body.rows[0]).forEach((el,i)=>el.value=rows[0][i]??'');
+    rows.slice(1).filter(Array.isArray).forEach(addContractProduct);
+  }
+  calculateContractValues();
+}
 function contractFreightValues(total){
   const read=id=>{
     const text=String(document.getElementById(id)?.value??'').trim(),value=Number(text);
     return text&&Number.isFinite(value)&&value>=0?value:null;
   };
   const rate=read('contractFreightPerContainer');
-  const count=read('contractQtyContainer');
+  const items=contractProductsSummary();
+  const count=items.rows.length>1?items.containers:read('contractQtyContainer');
   const totalFreight=rate!==null&&Number.isSafeInteger(count)?Math.round(rate*100)*count/100:null;
   const incoterm=document.getElementById('contractIncoterm')?.value||'';
-  const priceProvided=read('contractQuantityTon')!==null&&read('contractUnitPrice')!==null;
+  const priceProvided=items.rows.length>1?items.rows.every(r=>r[4].trim()!==''&&r[5].trim()!==''&&Number(r[4])>=0&&Number(r[5])>=0):read('contractQuantityTon')!==null&&read('contractUnitPrice')!==null;
   const calculatedFob=priceProvided&&incoterm==='FOB'?total:
     priceProvided&&incoterm==='CFR'&&totalFreight!==null&&total>=totalFreight?total-totalFreight:null;
   return {rate,totalFreight,calculatedFob,fob:read('contractFobValue')??calculatedFob};
 }
 function contractFreightPdf(){
-  const {rate,totalFreight,fob}=contractFreightValues(Number(fieldVal('contractTotalPrice')));
+  const {rate,totalFreight,fob}=contractFreightValues(contractProductsSummary().total);
   const format=value=>value===null?'—':'$ '+value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const rows=[['FREIGHT MARITIME PER CONT.',rate],['TOTAL FREIGHT MARITIME',totalFreight],['VALUE TOTAL FOB',fob]];
   return '<table class="freight-summary" aria-label="Maritime freight and FOB value"><tbody>'+
@@ -8248,20 +8279,15 @@ function contractAdvanceInfo(contract){
  return {currency,cents,required,amount:cents>0?`${currency} ${(cents/100).toFixed(2)}`:''};
 }
 function calculateContractValues(){
-  const qty=parseFloat(document.getElementById('contractQuantityTon')?.value)||0;
-  const price=parseFloat(document.getElementById('contractUnitPrice')?.value)||0;
   const required=document.getElementById('contractAdvanceRequired')?.value==='yes';
   const pct=required?(parseFloat(document.getElementById('contractAdvancePercent')?.value)||0):0;
-  const total=qty*price;
-  const advance=total*(pct/100);
-  const balance=total-advance;
-  const totalEl=document.getElementById('contractTotalPrice');
-  const advEl=document.getElementById('contractAdvancePayment');
-  const balEl=document.getElementById('contractBalance');
-  if(totalEl) totalEl.value=total.toFixed(2);
-  if(advEl) advEl.value=advance.toFixed(2);
-  if(balEl) balEl.value=balance.toFixed(2);
-  const freight=contractFreightValues(Number(total.toFixed(2)));
+  for(const row of document.getElementById('contractProductsBody')?.rows||[]){
+    const f=contractProductFields(row),total=Math.round((Number(f[4].value)||0)*(Number(f[5].value)||0)*100),advance=Math.round(total*pct/100);
+    f[7].value=(total/100).toFixed(2);f[8].value=(advance/100).toFixed(2);f[9].value=((total-advance)/100).toFixed(2);
+  }
+  const summary=contractProductsSummary(),foot=document.getElementById('contractProductsTotals');
+  if(foot){foot.hidden=summary.rows.length<2;const cells=foot.rows[0].cells;[summary.quantity,'',summary.containers,summary.total.toFixed(2),summary.advance.toFixed(2),summary.balance.toFixed(2)].forEach((v,i)=>cells[i+1].textContent=v)}
+  const freight=contractFreightValues(summary.total);
   const freightTotal=document.getElementById('contractTotalFreight');
   if(freightTotal)freightTotal.value=freight.totalFreight?.toFixed(2)??'';
   const fob=document.getElementById('contractFobValue');
@@ -8580,7 +8606,7 @@ function syncContractRouteFields(){
 function contractSnapshotFields(){
  const form=document.getElementById('contractFormView');
  return [...(form?.querySelectorAll('input,select,textarea')||[])].filter(el=>
-  el.id!=='contractIssueDate' && el.type!=='file' && !el.hasAttribute('data-contract-freight') && !el.hasAttribute('data-contract-road-place') && !el.closest('#contractListView'));
+  el.id!=='contractIssueDate' && el.type!=='file' && !el.hasAttribute('data-contract-freight') && !el.hasAttribute('data-contract-road-place') && !el.closest('#contractListView') && !el.closest('[data-contract-extra-product]'));
 }
 function contractIncotermFieldIndex(){
  return contractSnapshotFields().findIndex(el=>el.id==='contractIncoterm');
@@ -8656,11 +8682,11 @@ function generateContractDocument(printNow){
 <tr><td class="condition-label">Shipping Forecast</td><td>${escContract(aesShippingMonth(fieldVal('shippingForecastStart')))} to ${escContract(aesShippingMonth(fieldVal('shippingForecastEnd')))}</td><td class="condition-label">Packing</td><td>${escContract(fieldVal('contractPacking'))}</td></tr>
 <tr><td class="condition-label">Payment - Advance</td><td>${fieldVal('contractAdvanceRequired')==='yes'?escContract(fieldVal('contractAdvancePercent'))+'%':'No Advance Payment'}</td><td class="condition-label">${route.originLabel}</td><td>${escContract(route.origin)}</td></tr>
 <tr><td class="condition-label">Payment Description / Terms</td><td>${escContract(fieldVal('contractPaymentDescription'))}</td><td class="condition-label">${route.destinationLabel}</td><td>${escContract(route.destination)}</td></tr>
-<tr><td class="condition-label">NCM / HS Code</td><td>${escContract(fieldVal('contractHsCode'))}</td><td class="condition-label">Qty Container</td><td><div style="display:flex;gap:12px;align-items:baseline"><span>${escContract(fieldVal('contractQtyContainer'))}</span><span><b style="color:#4b5563">Container Type:</b> ${escContract(fieldVal('contractContainerType'))}</span></div></td></tr>
+<tr><td class="condition-label">NCM / HS Code</td><td>${escContract([...new Set(collectContractProducts().map(r=>r[2]).filter(Boolean))].join(' / '))}</td><td class="condition-label">Qty Container</td><td><div style="display:flex;gap:12px;align-items:baseline"><span>${escContract(contractProductsSummary().containers)}</span><span><b style="color:#4b5563">Container Type:</b> ${escContract(fieldVal('contractContainerType'))}</span></div></td></tr>
   </tbody></table>
   <div class="commercial-specs" style="margin-top:14px"><div class="commercial-label">Specifications</div>${compactPdfSpecifications(fieldVal('contractSpecifications'))}</div>
   ${hasBroker?'<div class="kv"><b>Broker</b><span>'+escContract(fieldVal('contractBroker'))+'</span></div><div class="kv"><b>Broker Commission</b><span>'+escContract(fieldVal('contractBrokerCommission'))+'</span></div>':''}
-  <h2>Product and Values</h2><table><thead><tr><th>Description</th><th>Product</th><th>Quantity ton</th><th>Unit Price</th><th>Total Price</th><th>Advance Payment</th><th>Balance</th></tr></thead><tbody><tr><td>${escContract(fieldVal('contractDescription'))}</td><td>${escContract(fieldVal('contractProduct'))}</td><td>${escContract(fieldVal('contractQuantityTon'))}</td><td>$ ${money(fieldVal('contractUnitPrice'))}</td><td>$ ${money(fieldVal('contractTotalPrice'))}</td><td>$ ${money(fieldVal('contractAdvancePayment'))}</td><td>$ ${money(fieldVal('contractBalance'))}</td></tr></tbody></table>
+  <h2>Product and Values</h2><table><thead><tr><th>Description</th><th>Product</th><th>Quantity ton</th><th>Unit Price</th><th>Total Price</th><th>Advance Payment</th><th>Balance</th></tr></thead><tbody>${collectContractProducts().map(r=>'<tr>'+[0,1,4,5,7,8,9].map(i=>'<td>'+(i>=5?'$ '+money(r[i]):escContract(r[i]))+'</td>').join('')+'</tr>').join('')}</tbody></table>
   ${contractFreightPdf()}
   <h2>Required Documents</h2><table><thead><tr><th>Document</th><th>Original</th><th>Copies</th><th>Required</th><th>Observation / Requirement</th></tr></thead><tbody>${docRows}</tbody></table>
   <h2>Bank Details</h2>${renderPdfBankDetails(window.selectedBankData)}
@@ -8726,12 +8752,12 @@ function generateModernProforma(printNow){
   </div>
   <h2>Goods & Commercial Values</h2>
   <table><thead><tr><th>Description</th><th>Product</th><th>HS Code</th><th>Quantity MT</th><th>Unit Price</th><th>${route.road?'Qty Camion':'Qty Container'}</th><th>Total</th></tr></thead>
-  <tbody><tr><td>${escContract(fieldVal('contractDescription'))}</td><td>${escContract(fieldVal('contractProduct'))}</td><td>${escContract(fieldVal('contractHsCode'))}</td><td>${escContract(fieldVal('contractQuantityTon'))}</td><td class="amount">$ ${money(fieldVal('contractUnitPrice'))}</td><td>${escContract(fieldVal('contractQtyContainer'))}</td><td class="amount"><b>$ ${money(fieldVal('contractTotalPrice'))}</b></td></tr></tbody></table>
+  <tbody>${collectContractProducts().map(r=>'<tr>'+[0,1,2,4,5,6,7].map(i=>'<td>'+(i===5||i===7?'$ '+money(r[i]):escContract(r[i]))+'</td>').join('')+'</tr>').join('')}</tbody></table>
   <div class="goods-summary"><div>${contractFreightPdf()}</div>
   <div class="summary">
-    <div class="row"><span>Advance Payment</span><b>$ ${money(fieldVal('contractAdvancePayment'))}</b></div>
-    <div class="row"><span>Balance</span><b>$ ${money(fieldVal('contractBalance'))}</b></div>
-    <div class="row total"><span>Total Price</span><span>$ ${money(fieldVal('contractTotalPrice'))}</span></div>
+    <div class="row"><span>Advance Payment</span><b>$ ${money(contractProductsSummary().advance)}</b></div>
+    <div class="row"><span>Balance</span><b>$ ${money(contractProductsSummary().balance)}</b></div>
+    <div class="row total"><span>Total Price</span><span>$ ${money(contractProductsSummary().total)}</span></div>
   </div></div>
   <h2>Shipment Details</h2>
   <div class="info">
@@ -11598,6 +11624,8 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     data.contractRoadLoading=val('contractRoadLoading');
     data.contractRoadUnloading=val('contractRoadUnloading');
     data._docs=collectContractDocuments();
+    const products=contractProductsSummary();data._products=products.rows;
+    if(products.rows.length>1)Object.assign(data,{contractQuantityTon:String(products.quantity),contractQtyContainer:String(products.containers),contractTotalPrice:products.total.toFixed(2),contractAdvancePayment:products.advance.toFixed(2),contractBalance:products.balance.toFixed(2)});
     if(window.selectedBankData)data._selectedBankData=window.selectedBankData;
     if(window.selectedSIBankData)data._selectedSIBankData=window.selectedSIBankData;
     return data;
@@ -11610,6 +11638,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     window.selectedBankData=data._selectedBankData||null;
     window.selectedSIBankData=data._selectedSIBankData||null;
     fields().forEach((el,index)=>{if(el.closest('#contractDocumentsBody')||el.classList.contains('aes-search-select-input'))return;const key=el.id||'field_'+index;if(key==='contractTransportation'){el.value=resolveContractTransportation(data);return}if(key==='contractIncoterm'){el.value=resolveContractIncoterm(data,index);return}if(Object.hasOwn(data,key)){if(el.type==='checkbox')el.checked=Boolean(data[key]);else el.value=el.type==='month'?String(data[key]||'').slice(0,7):data[key]}});
+    restoreContractProducts(data._products);
     window.calculateContractValues?.();window.toggleContractBroker?.();
   }
   function populateContract(c){
@@ -11622,9 +11651,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       $(searchId).value=names.get(Number(companyId))||'';
       $(hiddenId).value=$(searchId).value;
     }
-    $('contractProduct').value=c.product||'';
-    $('contractQuantityTon').value=c.quantity_mt??'';
-    $('contractUnitPrice').value=c.unit_price??'';
+    if(!Array.isArray(c.details?._products)||!c.details._products.length){$('contractProduct').value=c.product||'';$('contractQuantityTon').value=c.quantity_mt??'';$('contractUnitPrice').value=c.unit_price??'';}
     const details=c.details||{};
     const road=$('contractTransportation').value==='Road';
     $('contractPortOrigin').value=road?(details.contractPortOrigin||''):(c.port_of_loading||details.contractPortOrigin||'');
@@ -11825,8 +11852,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     try{
       syncConsignee();
       if([...contracts.values()].some(c=>c.order_number===order && c.id!==editingId))throw new Error('Já existe um contrato com esta Order Number.');
-      const route=contractRouteFromForm();
-      const record={order_number:order,contract_number:old?.contract_number||null,importer_id:companyId('contractImporterId'),exporter_id:companyId('contractExporterId'),product:val('contractProduct')||null,quantity_mt:val('contractQuantityTon')?Number(val('contractQuantityTon')):null,unit_price:val('contractUnitPrice')?Number(val('contractUnitPrice')):null,currency:'USD',port_of_loading:route.origin||null,port_of_discharge:route.destination||null,status:old?.status||'draft',details:snapshot()};
+      const route=contractRouteFromForm();calculateContractValues();const products=contractProductsSummary();
+      if(products.rows.length>1&&products.rows.some(r=>!r[1].trim()||!r[4].trim()||Number(r[4])<=0||!r[5].trim()||Number(r[5])<0||(r[6].trim()&&(!Number.isInteger(Number(r[6]))||Number(r[6])<0))))throw new Error('Preencha produto, quantidade e preço válidos em cada linha.');
+      const record={order_number:order,contract_number:old?.contract_number||null,importer_id:companyId('contractImporterId'),exporter_id:companyId('contractExporterId'),product:products.rows.length>1?products.rows.map(r=>r[1]).join(' / '):val('contractProduct')||null,quantity_mt:products.rows.length>1?products.quantity:val('contractQuantityTon')?Number(val('contractQuantityTon')):null,unit_price:products.rows.length>1?products.total/products.quantity:val('contractUnitPrice')?Number(val('contractUnitPrice')):null,currency:'USD',port_of_loading:route.origin||null,port_of_discharge:route.destination||null,status:old?.status||'draft',details:snapshot()};
       let response;
       if(old){
         const {data:latest,error}=await client.from('contracts').select('details,save_revision').eq('id',old.id).single();
@@ -11872,7 +11900,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   document.addEventListener('DOMContentLoaded',()=>{
     const original=window.showContractForm;
-    window.showContractForm=function(order){original(order);closeCompanyMenus();copiedContractDraft=null;$('contractIssueDate').readOnly=false;const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=el.id==='contractTransportation'?'Ocean Freight':''}$('contractRoadLoading').value='';$('contractRoadUnloading').value='';$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncContractRouteFields();syncConsignee();window.calculateContractValues?.()};
+    window.showContractForm=function(order){original(order);closeCompanyMenus();copiedContractDraft=null;$('contractIssueDate').readOnly=false;const c=contracts.get(order);$('contractIssueDate').value=c?.details?.contractIssueDate||contractIssueDateInCuiaba(c?.created_at);if(order){editingId=c?.id||null;if(c)populateContract(c);}else{restoreContractProducts([]);editingId=null;window.selectedBankData=null;window.selectedSIBankData=null;for(const el of fields()){if(el.type==='checkbox')el.checked=false;else if(el.id)el.value=el.id==='contractTransportation'?'Ocean Freight':''}$('contractRoadLoading').value='';$('contractRoadUnloading').value='';$('contractFreightPerContainer').value='';$('contractFobValue').value='';$('contractOrderNumber').value=window.aesNextOrderNumber?.()||'';}syncContractRouteFields();syncConsignee();window.calculateContractValues?.()};
     $('contractTransportation').addEventListener('change',syncContractRouteFields);
     for(const [id,searchId,hiddenId] of companyFields){const input=$(searchId),menu=$(searchId+'Results');input.addEventListener('input',()=>{$(id).value='';$(hiddenId).value='';if(id==='contractImporterId')syncConsignee();showCompanySuggestions(id,searchId,hiddenId)});input.addEventListener('focus',()=>showCompanySuggestions(id,searchId,hiddenId,true));input.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')];const current=options.indexOf(document.activeElement);if(event.key==='Escape'){closeCompanyMenus();input.blur()}else if(event.key==='ArrowDown' && !menu.hidden){event.preventDefault();options[0]?.focus()}else if(event.key==='Enter' && !menu.hidden && options.length){event.preventDefault();options[0].click()}});menu.addEventListener('keydown',event=>{const options=[...menu.querySelectorAll('button')],i=options.indexOf(document.activeElement);if(event.key==='ArrowDown'){event.preventDefault();options[(i+1)%options.length]?.focus()}else if(event.key==='ArrowUp'){event.preventDefault();if(i===0)input.focus();else options[i-1]?.focus()}else if(event.key==='Escape'){event.preventDefault();closeCompanyMenus();input.focus()}})}
     document.addEventListener('click',event=>{if(!event.target.closest('.company-combobox'))closeCompanyMenus()});
