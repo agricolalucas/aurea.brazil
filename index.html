@@ -10465,17 +10465,49 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
   function mount(){
     if(document.getElementById('scheduledOrdersListCard'))return;const section=document.getElementById('schedule');if(!section)return;const cards=section.querySelectorAll('.card');if(!cards.length)return;
     const card=document.createElement('div');card.className='card';card.id='scheduledOrdersListCard';
-    card.innerHTML='<div class="pagehead"><div><h3 style="margin:0">Orders Programadas</h3><div class="sub">Ordens salvas na Programação e respectivas informações operacionais.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" id="refreshScheduledOrders">↻ Atualizar</button><button type="button" class="btn" id="exportScheduledExcel">⬇ Excel</button><button type="button" class="btn" id="exportScheduledPdf">🖨 PDF</button></div></div>'+buildTable();
+    card.innerHTML='<div class="pagehead"><div><h3 style="margin:0" data-no-translate>Ordens Programadas</h3><div class="sub">Programações finalizadas e respectivas informações operacionais.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" id="refreshScheduledOrders">↻ Atualizar</button><button type="button" class="btn" id="exportScheduledExcel">⬇ Excel</button><button type="button" class="btn" id="exportScheduledPdf">🖨 PDF</button></div></div>'+buildTable();
     (document.getElementById('aesPlanWorkspace')||cards[cards.length-1]).insertAdjacentElement('afterend',card);document.getElementById('refreshScheduledOrders').onclick=render;document.getElementById('exportScheduledExcel').onclick=exportExcel;document.getElementById('exportScheduledPdf').onclick=exportPdf;render();
   }
-  function buildTable(){return '<div class="tablewrap" style="margin-top:10px"><table id="scheduledOrdersListTable" style="min-width:2300px"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Qty MT</th><th>Shipping Line</th><th>Vessel</th><th>Voyage</th><th>ETD</th><th>ETA</th><th>Deadline / Cut-off</th><th>Local de Embarque</th>'+FIELDS.map(x=>'<th>'+x[1]+'</th>').join('')+'<th>Status</th></tr></thead><tbody></tbody></table></div><div class="sub" style="margin-top:8px"><span class="badge warn">In Processing</span> possui datas pendentes &nbsp; <span class="badge ok">Releasing</span> datas operacionais estabelecidas.</div>';}
-  function render(){const tb=document.querySelector('#scheduledOrdersListTable tbody');if(!tb)return;const a=programs().filter(p=>!isCancelledExportOrder(p.order)).sort((x,y)=>String(x.date||'9999').localeCompare(String(y.date||'9999'))||String(x.order||'').localeCompare(String(y.order||'')));if(!a.length){tb.innerHTML='<tr><td colspan="19" class="sub">Nenhuma Order programada.</td></tr>';return;}tb.innerHTML=a.map(r=>{const vals=FIELDS.map(f=>r[f[0]]||''),complete=vals.every(Boolean);return '<tr><td><b>'+esc(r.order||'—')+'</b></td><td>'+esc(r.importer||'—')+'</td><td>'+esc(r.product||'—')+'</td><td>'+Number(r.qty||0).toLocaleString('pt-BR',{maximumFractionDigits:3})+'</td><td>'+esc(r.shippingLine||'—')+'</td><td>'+esc(r.vessel||'—')+'</td><td>'+esc(r.voyage||'—')+'</td><td>'+esc(r.etd||br(r.date)||'—')+'</td><td>'+esc(r.eta||'—')+'</td><td>'+esc(r.deadline||'—')+'</td><td>'+esc(r.loadingPlace||'—')+'</td>'+vals.map(v=>'<td style="background:'+(v?'#eef8f1':'#fff8e6')+'"><span class="badge '+(v?'ok':'warn')+'">'+(v?br(v):'Pendente')+'</span></td>').join('')+'<td><span class="badge '+(complete?'ok':'warn')+'">'+(complete?'Releasing':'In Processing')+'</span></td></tr>';}).join('');syncLoading();}
-  function exportRows(){return programs().filter(p=>!isCancelledExportOrder(p.order)).map(r=>({Order:r.order||'',Importer:r.importer||'',Product:r.product||'','Qty MT':r.qty||'', 'Shipping Line':r.shippingLine||'',Vessel:r.vessel||'',Voyage:r.voyage||'',ETD:r.etd||br(r.date)||'',ETA:r.eta||'','Deadline / Cut-off':r.deadline||'','Local de Embarque':r.loadingPlace||'','Data Embarque / Start Truck Loading':br(r.date),'Data Retirada Container':br(r.pickupDate),'Data Desembarque / Estufagem':br(r.stuffingDate),'Local Estufagem':r.stuffingPlace||'','Date of Fumigation':br(r.fumigationDate),'Date of Conclusion':br(r.conclusionDate),'Data Emissão LPCO':br(r.lpcoIssueDate),'Responsável LPCO':r.lpcoResponsible||'','Data Posicionamento MAPA':br(r.mapaPositionDate),Booking:r.booking||''}));}
+  function buildTable(){return '<div class="tablewrap" style="margin-top:10px"><table id="scheduledOrdersListTable" style="min-width:2300px"><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Qty MT</th><th>Shipping Line</th><th>Vessel</th><th>Voyage</th><th>ETD</th><th>ETA</th><th>Deadline / Cut-off</th><th>Local de Embarque</th>'+FIELDS.map(x=>'<th>'+x[1]+'</th>').join('')+'<th data-no-translate>Situação</th><th data-no-translate>Ação</th></tr></thead><tbody></tbody></table></div>';}
+  function finalizedOrders(){return programs().filter(p=>p.programmingFinalized===true&&!isCancelledExportOrder(p.order));}
+  function syncReleasedContracts(){
+    const completed=new Set(finalizedOrders().map(p=>String(p.order||'')));
+    document.querySelectorAll('#releasedContractsTable tbody tr[data-order]').forEach(row=>{
+      const finalized=completed.has(row.dataset.order);
+      row.classList.toggle('aes-released-finalized',finalized);
+      row.hidden=finalized;
+      const badge=row.cells[8]?.querySelector('.badge');
+      if(badge){badge.textContent=finalized?'Finalizada':'Liberado';badge.setAttribute('data-no-translate','');}
+    });
+  }
+  window.aesSetProgrammingFinalized=function(order,finalized,info,emptyStages){
+    if(!order||isCancelledExportOrder(order))return false;
+    try{
+      const arr=programs(),index=arr.findIndex(p=>p.order===order),prior=arr[index];
+      if((!finalized&&!prior)||(prior?.programmingFinalized===true)===finalized)return false;
+      if(!confirm((finalized?'Finalizar':'Reabrir')+' a programação da ordem '+order+'?'+(finalized&&emptyStages?' Nenhuma etapa está lançada no calendário.':'')))return false;
+      const record={...(prior||info||{}),order,programmingFinalized:finalized,programmingFinalizedAt:finalized?new Date().toISOString():null};
+      if(index>=0)arr[index]=record;else arr.push(record);
+      savePrograms(arr);render();window.refreshCriticalPendencies?.();
+      window.notify?.(finalized?'Programação finalizada.':'Programação reaberta.');
+      return true;
+    }catch(error){window.notify?.('Não foi possível atualizar a programação: '+error.message);return false}
+  };
+  function render(){const tb=document.querySelector('#scheduledOrdersListTable tbody');syncReleasedContracts();if(!tb)return;const a=finalizedOrders().sort((x,y)=>String(x.date||'9999').localeCompare(String(y.date||'9999'))||String(x.order||'').localeCompare(String(y.order||'')));if(!a.length){tb.innerHTML='<tr><td colspan="20" class="sub">Nenhuma programação finalizada.</td></tr>';syncLoading();return;}tb.innerHTML=a.map(r=>{const vals=FIELDS.map(f=>r[f[0]]||'');return '<tr><td><b>'+esc(r.order||'—')+'</b></td><td>'+esc(r.importer||'—')+'</td><td>'+esc(r.product||'—')+'</td><td>'+Number(r.qty||0).toLocaleString('pt-BR',{maximumFractionDigits:3})+'</td><td>'+esc(r.shippingLine||'—')+'</td><td>'+esc(r.vessel||'—')+'</td><td>'+esc(r.voyage||'—')+'</td><td>'+esc(r.etd||br(r.date)||'—')+'</td><td>'+esc(r.eta||'—')+'</td><td>'+esc(r.deadline||'—')+'</td><td>'+esc(r.loadingPlace||'—')+'</td>'+vals.map(v=>'<td style="background:'+(v?'#eef8f1':'#fff8e6')+'"><span class="badge '+(v?'ok':'warn')+'">'+(v?br(v):'Pendente')+'</span></td>').join('')+'<td><span class="badge ok" data-no-translate>Finalizada</span></td><td class="aes-programmed-actions"><button type="button" class="btn" data-programmed-view="'+esc(r.order)+'" data-no-translate>Visualizar</button> <button type="button" class="btn" data-programmed-reopen="'+esc(r.order)+'" data-no-translate>Reabrir programação</button></td></tr>';}).join('');syncLoading();}
+  function exportRows(){return finalizedOrders().map(r=>({Order:r.order||'',Importer:r.importer||'',Product:r.product||'','Qty MT':r.qty||'', 'Shipping Line':r.shippingLine||'',Vessel:r.vessel||'',Voyage:r.voyage||'',ETD:r.etd||br(r.date)||'',ETA:r.eta||'','Deadline / Cut-off':r.deadline||'','Local de Embarque':r.loadingPlace||'','Data Embarque / Start Truck Loading':br(r.date),'Data Retirada Container':br(r.pickupDate),'Data Desembarque / Estufagem':br(r.stuffingDate),'Local Estufagem':r.stuffingPlace||'','Date of Fumigation':br(r.fumigationDate),'Date of Conclusion':br(r.conclusionDate),'Data Emissão LPCO':br(r.lpcoIssueDate),'Responsável LPCO':r.lpcoResponsible||'','Data Posicionamento MAPA':br(r.mapaPositionDate),Booking:r.booking||'',Situação:'Finalizada'}));}
   function exportExcel(){const rows=exportRows();if(!rows.length){notify('Nenhuma Order programada para exportar.');return;}const headers=Object.keys(rows[0]);const csv='\ufeff'+[headers.join(';'),...rows.map(r=>headers.map(h=>'"'+String(r[h]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='Orders_Programadas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
   function exportPdf(){const rows=exportRows();if(!rows.length){notify('Nenhuma Order programada para gerar PDF.');return;}const headers=Object.keys(rows[0]);const w=window.open('','_blank');if(!w){notify('Permita pop-ups para gerar o PDF.');return;}aesWriteOrderPdf(w.document,'<!doctype html><html><head><title>Orders Programadas</title><style>@page{size:A3 landscape;margin:8mm}body{font-family:Arial;font-size:8px}h2{margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3px;vertical-align:top}th{background:#eee}</style></head><body><h2>Orders Programadas — AUREA EXPORT SYSTEM</h2><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+headers.map(h=>'<td>'+esc(r[h])+'</td>').join('')+'</tr>').join('')+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>');w.document.close();}
   const previous=window.saveScheduleProgramming;window.saveScheduleProgramming=function(){const result=previous?previous.apply(this,arguments):undefined;setTimeout(()=>{enrichCurrent();mount();render();syncLoading();},40);return result;};
   function init(){mount();render();syncLoading();} if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();document.addEventListener('click',e=>{if(e.target.closest?.('[data-view="schedule"], [data-view="loading"]'))setTimeout(init,30);});window.renderScheduledOrdersList=render;
+  window.addEventListener('aes-shipping-program-updated',render);
   window.addEventListener('aes-contracts-updated',render);
+  document.addEventListener('click',e=>{
+    const button=e.target.closest?.('#scheduledOrdersListTable [data-programmed-reopen],#scheduledOrdersListTable [data-programmed-view]');if(!button)return;
+    if(button.dataset.programmedReopen){window.aesSetProgrammingFinalized(button.dataset.programmedReopen,false);return;}
+    const row=[...document.querySelectorAll('#releasedContractsTable tbody tr[data-order]')].find(r=>r.dataset.order===button.dataset.programmedView);
+    if(row){row.querySelector('.contractPick')?.click();document.getElementById('aesPlanWorkspace')?.scrollIntoView({block:'start',behavior:'smooth'});}
+    else window.notify?.('Contrato não disponível para visualização.');
+  });
 })();
 </script>
 
@@ -12702,16 +12734,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     pdf.onclick=()=>{if(order()===current)printScheduling(current,reportRows)};
     finish.onclick=()=>{
       if(order()!==current)return;
-      if(!confirm((finalized?'Reabrir':'Finalizar')+' a programação da ordem '+current+'?'+(!finalized&&!reportRows.length?' Nenhuma etapa está lançada no calendário.':'')))return;
-      try{
-        const arr=programs(),index=arr.findIndex(p=>p.order===current);
-        const record={...(index>=0?arr[index]:{...selectedScheduleInfo(),order:current}),programmingFinalized:!finalized,programmingFinalizedAt:finalized?null:new Date().toISOString()};
-        if(index>=0)arr[index]=record;else arr.push(record);
-        window.aesOperationalCalendar.save('aesShippingPrograms',arr);
-        window.dispatchEvent(new Event('aes-shipping-program-updated'));
-        window.refreshCriticalPendencies?.();
-        window.notify?.(finalized?'Programação reaberta.':'Programação finalizada.');
-      }catch(error){window.notify?.('Não foi possível atualizar a programação: '+error.message)}
+      window.aesSetProgrammingFinalized(current,!finalized,selectedScheduleInfo(),!reportRows.length);
     };
     if(!current){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Selecione uma Order liberada.';return}
     if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=6;td.className='sub';td.textContent='Nenhuma tarefa lançada para esta Order.';return}
@@ -18120,6 +18143,11 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 #after #afterFilterRangeError[hidden] {display:none!important}
 @media(max-width:1150px){#after .after-filter-text-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#after .after-filter-date-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#after .after-filter-actions{grid-column:1/-1}}
 @media(max-width:620px){#after :is(.after-filter-text-grid,.after-filter-date-grid){grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style id="aesFinalizedProgramList">
+#releasedContractsTable tbody tr.aes-released-finalized{display:none!important}
+#scheduledOrdersListTable .aes-programmed-actions{white-space:nowrap;min-width:190px}
+#scheduledOrdersListTable .aes-programmed-actions .btn{font-size:11px;min-height:26px;padding:4px 7px}
 </style>
 </body>
 </html>
