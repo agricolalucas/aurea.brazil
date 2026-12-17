@@ -9693,7 +9693,7 @@ function bookingFreightCatalogKey(road){
        const forecast=[...new Set([start?.label,end?.label].filter(Boolean))].join(" → ");
        pendingBookingOrders.set(c.order,{order:c.order,importer:c.importer,product:c.product,forecast,deadline,overdue,road:c.road});
      }
-     return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals,c.road)}</select><small class="br-quote-hint">${proposals.length} ${proposals.length===1?'proposta disponível':'propostas disponíveis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${c.road&&x==='Booking Confirmed'?'CRT confirmado':esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">'+(c.road?'CRT pendente':'Booking Pending')+'</span>':''}</td><td><div class="br-inline-actions">${bookingNumber?'<button class="btn" type="button" title="Visualizar e editar '+(c.road?'CRT':'booking')+'" aria-label="Visualizar e editar '+(c.road?'CRT':'booking')+'" onclick="aesOpenConfirmedBookingFromList(this)">✎</button>':'<button class="btn primary" type="button" data-no-translate onclick="aesOpenConfirmedBookingFromList(this)">ADD BKG / CRT</button>'}</div></td></tr>`;
+     return `<tr class="${pending?'aes-booking-pending':''}${overdue?' aes-booking-overdue':''}" data-order="${esc(c.order.toLowerCase())}" data-order-number="${esc(c.order)}" data-released="${c.released}" data-importer="${esc(c.importer.toLowerCase())}" data-destiny="${esc(pod.toLowerCase())}" data-status="${esc(st)}"><td><b>${esc(c.order)}</b></td><td class="br-order-importer" data-no-translate>${esc(c.importer).replace(/^(\S+(?:\s+\S+){2})\s+(?=\S)/,'$1<br>')}</td><td>${esc(c.product)}</td><td>${esc(c.qty)}</td><td>${esc(d.brCntrAmount||c.cntrAmount)} × ${esc(d.brCntrType||c.cntrType)}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pol).map(esc).join('<br>')}</td><td class="br-order-port" data-no-translate translate="no">${bookingPortLines(pod).map(esc).join('<br>')}</td><td>${esc(c.shipment)}${overdue?'<span class="badge bad aes-booking-alert">Overdue without booking</span>':''}</td><td><select class="br-inline-proposal" aria-label="Proposta de frete da Order ${esc(c.order)}">${quoteOptions(d,proposals,c.road)}</select><small class="br-quote-hint">${proposals.length} ${proposals.length===1?'proposta disponível':'propostas disponíveis'}</small></td><td><select class="br-inline-status" aria-label="Situação da Order ${esc(c.order)}">${statuses.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${c.road&&x==='Booking Confirmed'?'CRT confirmado':esc(x)}</option>`).join('')}</select><input class="br-inline-responsible" list="aesBookingResponsibleList" placeholder="Responsável pela tarefa" aria-label="Responsável da Order ${esc(c.order)}" value="${esc(d.brResponsible||'')}"></td><td><b>${esc(bookingNumber||'—')}</b>${pending?'<span class="badge bad aes-booking-alert">'+(c.road?'CRT pendente':'Booking Pending')+'</span>':''}</td><td><div class="br-inline-actions">${bookingNumber?'<button class="btn" type="button" title="Visualizar e editar '+(c.road?'CRT':'booking')+'" aria-label="Visualizar e editar '+(c.road?'CRT':'booking')+'" onclick="aesOpenConfirmedBookingFromList(this)">✎</button> <button class="btn" type="button" data-no-translate title="Visualizar detalhes para o importador" onclick="aesViewCustomerBooking(this)">Detalhes</button>':'<button class="btn primary" type="button" data-no-translate onclick="aesOpenConfirmedBookingFromList(this)">ADD BKG / CRT</button>'}</div></td></tr>`;
    }).join('')+'<tr data-booking-empty hidden><td colspan="12" class="sub"></td></tr>';
    filterBookingRequestOrders();renderAcceptedQuotes();
    window.aesRefreshBookingAlerts();
@@ -9714,6 +9714,79 @@ function bookingFreightCatalogKey(road){
      value&&!/^[-–—]$/.test(value)&&(!contract.road||!/^not available|^n\/?a$|^rodoviário$/i.test(value)))||'';
  }
  function bookingInput(id){return document.getElementById(id);}
+
+ function bookingCustomerDetails(c,d,contract,importer,exporter){
+   const value=(...xs)=>xs.map(x=>String(x??'').trim()).find(x=>x&&!/^[-–—]$/.test(x))||'';
+   const date=x=>{const raw=value(x),m=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2})(?::\d{2})?)?$/);return m?m[3]+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1]+' '+m[1]+(m[4]?' '+m[4]:''):raw};
+   const number=bookingDocumentNumber(c,d);
+   const status=value(d.status,d.brStatus,c.bookingStatus);
+   const confirmed=/^(booking confirmed|crt confirmado|booking confirmado)$/i.test(status)&&Boolean(number);
+   const title=c.road?'Road transport / CRT details':confirmed?'Booking confirmation & shipment details':'Booking & shipment details';
+   const days=x=>value(x)?value(x)+(/^\d+(\.\d+)?$/.test(value(x))?' days':''):'';
+   const amount=value(d.brCntrAmount,c.cntrAmount),type=value(d.brCntrType,c.cntrType);
+   const qty=value(c.qty);
+   const sections=[
+     {title:'Order & cargo',fields:[['Order',c.order],['Contract / PO',c.contract],['Exporter / Seller',value(exporter?.name,c.exporter)],['Importer / Buyer',value(importer?.name,c.importer)],['Product',c.product],['Quantity',qty?qty+' MT':''],['Packing',c.packing],['Containers',c.road?'Not applicable':[amount,type].filter(Boolean).join(' × ')]]},
+     {title:c.road?'Road transport':'Reservation & shipment',fields:c.road?[['CRT number',number],['Status',status||'Not informed'],['Carrier',value(d.brRoadCarrier)],['Origin',value(d.brRoadOrigin,c.pol)],['Destination',value(d.brRoadDestination,c.pod)]]:[
+       ['Booking number',number],['Status',status||'Not informed'],['Booking confirmation date',date(d.brConfirmDate)],['Shipping line',value(d.brLine,d.brCarrierLegalName)],['Vessel',d.brVessel],['Voyage',d.brVoyage],['Port of loading (POL)',value(d.brPOL,c.pol)],['Port of discharge (POD)',value(d.brPOD,c.pod)],['ETD – estimated departure',date(d.brETD)],['ETA – estimated arrival',date(d.brETA)],['Free time at origin',days(d.brConfirmedFreeTime)],['Free time at destination',days(d.brDestinationFreeTime)],['Transshipment',d.brTransshipment]]},
+   ];
+   if(!c.road)sections.push({title:'Operational deadlines (as provided)',fields:[['VGM cut-off',date(d.brVgmCutoff)],['Draft deadline',date(d.brDraftDeadline)],['Cargo / CY cut-off',date(d.brCyCutoff)],['SI cut-off',date(d.brSiCutoff)],['Documents cut-off',date(d.brDocsCutoff)],['Empty container release',date(d.brEmptyRelease)],['Receiving date',date(d.brReceiving)]]});
+   const emails=[importer?.email,...(Array.isArray(importer?.contacts)?importer.contacts.map(x=>x.email):[])].flatMap(x=>String(x||'').match(/[A-Z0-9.!#$%&'*+/=?^_~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[]);
+   const seller=value(exporter?.name,c.exporter);
+   const subject=(c.road?'CRT details':confirmed?'Booking confirmation':'Booking details')+' | '+c.order+(number?' | '+number:'');
+   const body=['Dear '+value(importer?.name,c.importer,'Customer')+',','','Please find below the '+(c.road?'road transport': 'booking and shipment')+' details for your order.','',...sections.flatMap(section=>[section.title.toUpperCase(),...section.fields.map(([label,v])=>label+': '+(value(v)||'Not informed')),'']),...(!c.road?['The sailing schedule and estimated dates are subject to carrier updates.','']:[]),'Best regards,',seller].join('\n');
+   const logo=String(exporter?.logo_data||'');
+   return {title,subject,body,email:emails[0]||'',logo:/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(logo)?logo:'',sections,road:c.road,confirmed};
+ }
+ const bookingCustomerReportCss=
+   '.br-share-report{font:12px/1.4 Arial,sans-serif;color:#17344e;background:white}.br-share-report *{box-sizing:border-box}.br-share-report h2{font-size:20px;margin:0 0 4px;color:#153d66}.br-share-report h3{font-size:12px;margin:12px 0 0;padding:6px 8px;background:#e6eef7;border:1px solid #c3d5e5;color:#143f63}.br-share-report .br-share-grid{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #c3d5e5}.br-share-report .br-share-field{border-right:1px solid #c3d5e5;border-bottom:1px solid #c3d5e5;padding:5px 8px;min-width:0;overflow-wrap:anywhere;break-inside:avoid}.br-share-report .br-share-field small{display:block;font-size:10px;color:#52677a;font-weight:600}.br-share-report .br-share-field strong{font-size:12px}.br-share-report img{max-width:155px;max-height:58px;object-fit:contain;margin-bottom:8px}.br-share-report p{font-size:11px;color:#52677a;margin-top:10px}.br-share-report section{break-inside:avoid}';
+ function bookingCustomerMarkup(report){
+   return '<article class="br-share-report" data-no-translate lang="en">'+(report.logo?'<img alt="Exporter logo" src="'+esc(report.logo)+'">':'')+'<h2>'+esc(report.title)+'</h2>'+report.sections.map(s=>'<section><h3>'+esc(s.title)+'</h3><div class="br-share-grid">'+s.fields.map(([label,val])=>'<div class="br-share-field"><small>'+esc(label)+'</small><strong>'+esc(val||'Not informed')+'</strong></div>').join('')+'</div></section>').join('')+(!report.road?'<p>The sailing schedule and estimated dates are subject to carrier updates.</p>':'')+'</article>';
+ }
+ let currentCustomerReport=null;
+ function bookingCustomerDialog(){
+   let dialog=bookingInput('brCustomerDetailsDialog');
+   if(dialog)return dialog;
+   dialog=document.createElement('dialog');dialog.id='brCustomerDetailsDialog';dialog.setAttribute('aria-labelledby','brCustomerDetailsTitle');dialog.dataset.noTranslate='';
+   dialog.innerHTML='<style>'+bookingCustomerReportCss+'#brCustomerDetailsDialog{width:min(850px,95vw);max-height:92vh;overflow:auto;border:1px solid #bfcfdf;border-radius:12px;padding:16px;color:#17344e;background:#fff;box-shadow:0 12px 40px #182e4960}#brCustomerDetailsDialog::backdrop{background:#132c4877}#brCustomerDetailsDialog .br-share-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}#brCustomerDetailsDialog .br-share-top h3{margin:0;font-size:15px}#brCustomerDetailsDialog .br-share-email{margin-top:14px;border-top:1px solid #d7e2ed;padding-top:10px}#brCustomerDetailsDialog .br-share-email input{width:100%;margin:5px 0}#brCustomerDetailsDialog .br-share-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:8px}</style><div class="br-share-top"><h3 id="brCustomerDetailsTitle">Detalhes do booking para o importador</h3><button class="btn" type="button" id="brCustomerClose">Fechar</button></div><div id="brCustomerReport"></div><div class="br-share-email"><label for="brCustomerEmail">E-mail do importador</label><input type="email" id="brCustomerEmail" placeholder="E-mail cadastrado ou informe o destinatário"><div class="sub">O e-mail será aberto como rascunho, para revisar e enviar. Para anexar o relatório, salve-o em PDF.</div><div class="br-share-actions"><button class="btn" type="button" id="brCustomerPdf">Gerar PDF</button><button class="btn" type="button" id="brCustomerCopy">Copiar mensagem</button><button class="btn primary" type="button" id="brCustomerSend">Preparar e-mail</button></div></div>';
+   document.body.append(dialog);
+   bookingInput('brCustomerClose').onclick=()=>dialog.close();
+   bookingInput('brCustomerPdf').onclick=()=>{
+     if(!currentCustomerReport)return;
+     const w=window.open('','_blank');if(!w){notify('Permita pop-ups para gerar o PDF.');return}
+     w.document.open();w.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>'+esc(currentCustomerReport.subject)+'</title><style>@page{size:A4 portrait;margin:12mm}body{margin:0}'+bookingCustomerReportCss+'@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+bookingCustomerMarkup(currentCustomerReport)+'</body></html>');w.document.close();
+     setTimeout(()=>{w.focus();w.print()},350);
+   };
+   bookingInput('brCustomerCopy').onclick=async()=>{
+     if(!currentCustomerReport)return;
+     try{await navigator.clipboard.writeText(currentCustomerReport.body);notify('Mensagem copiada.')}catch{
+       const field=document.createElement('textarea');field.value=currentCustomerReport.body;dialog.append(field);field.select();const ok=document.execCommand('copy');field.remove();notify(ok?'Mensagem copiada.':'Não foi possível copiar automaticamente.');
+     }
+   };
+   bookingInput('brCustomerSend').onclick=()=>{
+     if(!currentCustomerReport)return;
+     const input=bookingInput('brCustomerEmail');
+     if(input.value.trim()&&!input.checkValidity()){input.reportValidity();return}
+     const to=input.value.trim();
+     window.location.href='mailto:'+encodeURIComponent(to).replace(/%40/g,'@')+'?subject='+encodeURIComponent(currentCustomerReport.subject)+'&body='+encodeURIComponent(currentCustomerReport.body);
+   };
+   return dialog;
+ }
+ window.aesViewCustomerBooking=function(button){
+   const order=button.closest('tr')?.dataset.orderNumber,c=contractRows().find(x=>x.order===order);
+   if(!c||isCancelledExportOrder(order))return;
+   const contract=(window.aesPdfContracts||[]).find(x=>x.order_number===order);
+   const saved={...(contract?.details?.booking_request||{}),...(loadAll()[order]||{})};
+   const users=window.aesContractUserRecords||[];
+   const importer=users.find(x=>contract?.importer_id!=null&&String(x.id)===String(contract.importer_id));
+   const exporter=users.find(x=>contract?.exporter_id!=null&&String(x.id)===String(contract.exporter_id));
+   currentCustomerReport=bookingCustomerDetails(c,saved,contract,importer,exporter);
+   const dialog=bookingCustomerDialog();
+   bookingInput('brCustomerReport').innerHTML=bookingCustomerMarkup(currentCustomerReport);
+   bookingInput('brCustomerEmail').value=currentCustomerReport.email;
+   if(!dialog.open)dialog.showModal();
+ };
+
  function saveBookingRow(row,confirmedFields){
    const order=row.dataset.orderNumber;
    const status=confirmedFields?'Booking Confirmed':row.querySelector('.br-inline-status').value;
