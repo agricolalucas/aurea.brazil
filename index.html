@@ -1379,14 +1379,13 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         </div>
         <div class="aes-schedule-top-grid">
           <div class="card" id="aesSchedulingPanel">
-            <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div></div>
+            <div class="pagehead"><div><h3 style="margin:0">Scheduling</h3><p class="sub" id="aesSchedulingInfo">Selecione uma Order liberada. As tarefas aparecem aqui desde o primeiro lançamento.</p></div><div data-no-translate style="display:flex!important;gap:6px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn primary" id="aesFinalizeSchedule" disabled>Finalizar programação</button>
+              <button type="button" class="btn" id="aesScheduleOrderPdf" disabled>Gerar PDF</button>
+            </div></div>
             <div class="tablewrap aes-scheduling-tablewrap"><table class="aes-scheduling-table"><thead><tr><th>Date</th><th>Stage</th><th>Description</th><th>Prestador de serviço</th><th>Status</th><th scope="col" class="aes-task-actions">Actions</th></tr></thead><tbody id="aesSchedulingBody"><tr><td colspan="6" class="sub">Selecione uma Order liberada.</td></tr></tbody></table></div>
           <div id="aesScheduleActions" data-no-translate style="display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0 0;margin-top:12px;border-top:1px solid #dce6f2">
             <div id="aesScheduleActionStatus" style="font-size:12px;font-weight:600;color:#233f69">Selecione uma ordem liberada para programar.</div>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
-              <button class="btn primary" type="button" id="aesFinalizeSchedule" disabled style="display:inline-flex!important;align-items:center;justify-content:center;white-space:normal">Finalizar programação</button>
-              <button class="btn" type="button" id="aesScheduleOrderPdf" disabled style="display:inline-flex!important;align-items:center;justify-content:center;white-space:normal">Gerar PDF</button>
-            </div>
           </div>
           </div>
           <div class="card aes-stage-card" id="aesOperationalCalendar">
@@ -18103,8 +18102,8 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 #schedule :is(#aesScheduleActions,#aesSchedulingPanel .pagehead>div[data-no-translate]) {gap:6px!important}
 #schedule #aesScheduleActions {padding:8px 0!important;margin:8px 0 0!important;border-top:1px solid var(--schedule-border);border-bottom:0!important}
 #schedule #aesScheduleActionStatus {min-width:0;line-height:1.25;flex:1}
-#schedule #aesScheduleActions>div:last-child {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(100%,328px)}
-#schedule :is(#aesFinalizeSchedule,#aesScheduleOrderPdf,#aesFinalizeScheduleInline,#aesScheduleOrderPdfInline) {box-sizing:border-box;width:100%;height:34px;min-height:34px;padding:4px 8px!important;font-size:11px;line-height:1.15;white-space:normal!important}
+#schedule #aesScheduleActions>div:not(#aesScheduleActionStatus) {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(100%,328px)}
+#schedule :is(#aesFinalizeSchedule,#aesScheduleOrderPdf) {box-sizing:border-box;width:100%;height:34px;min-height:34px;padding:4px 8px!important;font-size:11px;line-height:1.15;white-space:normal!important}
 #schedule #aesSchedulingPanel .pagehead>div[data-no-translate] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,328px)}
 #schedule :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="hidden"]),select) {box-sizing:border-box;min-height:var(--schedule-input-height);max-width:100%;padding:4px 6px;border-radius:5px;font-size:11px}
 #schedule :is(#aesStageTaskForm,#aesScheduleSteps) :is(.grid2,.grid3,.grid4) {gap:6px;align-items:end}
@@ -18126,7 +18125,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   #schedule .aes-plan-overview-grid {grid-template-columns:repeat(2,minmax(0,1fr))!important}
   #schedule .aes-plan-flow {grid-template-columns:repeat(2,minmax(0,1fr))!important}
   #schedule #aesScheduleActions {flex-direction:column;align-items:stretch!important}
-  #schedule #aesScheduleActions>div:last-child {width:100%}
+  #schedule #aesScheduleActions>div:not(#aesScheduleActionStatus) {width:100%}
 }
 </style>
 <style id="aesAfterDateRangeStyle">
