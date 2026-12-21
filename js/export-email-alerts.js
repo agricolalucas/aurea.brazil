@@ -439,20 +439,168 @@
     const field = (report, name) => Array.from(report.querySelectorAll('.br-share-field'))
       .find(node => node.querySelector('small')?.textContent.trim() === name)?.querySelector('strong')?.textContent.trim() || '';
     const htmlEscape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-    function richBody(report) {
-      const importer = field(report, 'Importer / Buyer') || 'Customer';
-      const introduction = field(report,'CRT number') ? 'Please find below the road transport details for your order.' : 'Please find below the booking and shipment details for your order.';
-      const exporter = field(report, 'Exporter / Seller') || 'Export Team';
+
+    const outlookConfigKey = 'aes-booking-outlook-client-id';
+    const outlookOwnerKey = 'aes-booking-outlook-app-user';
+    const outlookSender = 'aurea.internacional@hotmail.com';
+    const outlookScope = ['Mail.Send'];
+    const outlookRedirect = new URL('email-auth.html', location.href).href;
+    let outlookApp = null, outlookId = '', outlookLoading = null, outlookSdk = null;
+    let bookingSending = false;
+    const getClientId = () => localStorage.getItem(outlookConfigKey) || '';
+    const validClientId = id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+    const appUser = async () => {
+      const {data,error} = await client().auth.getSession();
+      if (error || !data?.session?.user?.id) throw Error('Entre no sistema antes de conectar ou enviar o e-mail.');
+      return data.session.user.id;
+    };
+    const senderAccount = (app,owner) => sessionStorage.getItem(outlookOwnerKey) === owner
+      ? app?.getAllAccounts().find(a => String(a.username).toLowerCase() === outlookSender) : null;
+    async function outlookClient() {
+      const id = getClientId();
+      if (!validClientId(id)) throw Error('Configure o ID do aplicativo Microsoft primeiro.');
+      if (outlookApp && outlookId === id) return outlookApp;
+      if (outlookLoading) await outlookLoading;
+      if (outlookApp && outlookId === id) return outlookApp;
+      outlookLoading = (async () => {
+        if (!outlookSdk) {
+          outlookSdk = import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm').catch(error => { outlookSdk=null; throw error; });
+        }
+        const {PublicClientApplication} = await outlookSdk;
+        const app = new PublicClientApplication({auth:{clientId:id,authority:'https://login.microsoftonline.com/consumers',redirectUri:outlookRedirect},cache:{cacheLocation:'sessionStorage'}});
+        await app.initialize();
+        outlookId=id; outlookApp=app;
+      })();
+      try { await outlookLoading; return outlookApp; } finally { outlookLoading=null; }
+    }
+    function richBody(report, logoSrc='') {
       const sections = Array.from(report.querySelectorAll('section'));
-      const html = '<div style="font:14px Arial,sans-serif;color:#17344e;max-width:720px"><p>Dear '+htmlEscape(importer)+',</p><p>'+htmlEscape(introduction)+'</p><h2 style="color:#153d66;font-size:20px">'+htmlEscape(report.querySelector('h2')?.textContent)+'</h2>'+
+      const logo = logoSrc ? '<p style="margin:0 0 8px"><img alt="Exporter logo" src="'+htmlEscape(logoSrc)+'" height="58" style="display:block;height:58px;width:auto;max-width:155px;object-fit:contain;border:0"></p>' : '';
+      const html = '<div lang="en" style="font:12px/1.4 Arial,sans-serif;color:#17344e;background:#ffffff;max-width:800px">'+logo+
+        '<h2 style="font: bold 20px/1.4 Arial,sans-serif;color:#153d66;margin:0 0 4px">'+htmlEscape(report.querySelector('h2')?.textContent)+'</h2>'+
         sections.map(section => {
-          const fields = Array.from(section.querySelectorAll('.br-share-field'));
-          const cells = fields.map(node => '<td style="border:1px solid #c3d5e5;padding:8px;width:50%;vertical-align:top"><span style="font-size:11px;color:#52677a">'+htmlEscape(node.querySelector('small')?.textContent)+'</span><br><strong>'+htmlEscape(node.querySelector('strong')?.textContent)+'</strong></td>');
-          const rows=[]; for (let i=0;i<cells.length;i+=2) rows.push('<tr>'+cells[i]+(cells[i+1]||'<td style="border:1px solid #c3d5e5"></td>')+'</tr>');
-          return '<table style="border-collapse:collapse;width:100%;margin:12px 0" role="presentation"><tr><th colspan="2" style="padding:8px;text-align:left;background:#e6eef7;border:1px solid #c3d5e5;color:#143f63">'+htmlEscape(section.querySelector('h3')?.textContent)+'</th></tr>'+rows.join('')+'</table>';
-        }).join('')+Array.from(report.querySelectorAll('p')).map(p=>'<p>'+htmlEscape(p.textContent)+'</p>').join('')+'<p>Best regards,<br>'+htmlEscape(exporter)+'</p></div>';
-      const text = ['Dear '+importer+',','',introduction,'',...sections.flatMap(section => [section.querySelector('h3')?.textContent,...Array.from(section.querySelectorAll('.br-share-field')).map(node=>node.querySelector('small')?.textContent+': '+node.querySelector('strong')?.textContent),'']),...Array.from(report.querySelectorAll('p')).map(p=>p.textContent),'','Best regards,',exporter].join('\n');
+          const cells = Array.from(section.querySelectorAll('.br-share-field')).map(node =>
+            '<td width="50%" valign="top" style="border:1px solid #c3d5e5;padding:5px 8px;width:50%;vertical-align:top;word-wrap:break-word"><span style="font:600 10px/1.4 Arial,sans-serif;color:#52677a">'+htmlEscape(node.querySelector('small')?.textContent)+'</span><br><strong style="font:bold 12px/1.4 Arial,sans-serif;color:#17344e">'+htmlEscape(node.querySelector('strong')?.textContent)+'</strong></td>');
+          const rows=[]; for (let i=0;i<cells.length;i+=2) rows.push('<tr>'+cells[i]+(cells[i+1]||'<td width="50%" style="width:50%">&nbsp;</td>')+'</tr>');
+          return '<table width="100%" cellspacing="0" cellpadding="0" role="presentation" style="border-collapse:collapse;width:100%;table-layout:fixed;margin:12px 0 0;mso-table-lspace:0pt;mso-table-rspace:0pt"><tr><td colspan="2" bgcolor="#e6eef7" style="font:bold 12px/1.4 Arial,sans-serif;padding:6px 8px;text-align:left;background-color:#e6eef7;border:1px solid #c3d5e5;color:#143f63">'+htmlEscape(section.querySelector('h3')?.textContent)+'</td></tr>'+rows.join('')+'</table>';
+        }).join('')+Array.from(report.querySelectorAll('p')).map(p=>'<p style="font:11px/1.4 Arial,sans-serif;color:#52677a;margin:10px 0">'+htmlEscape(p.textContent)+'</p>').join('')+'</div>';
+      const text = [report.querySelector('h2')?.textContent,'',...sections.flatMap(section => [section.querySelector('h3')?.textContent,...Array.from(section.querySelectorAll('.br-share-field')).map(node=>node.querySelector('small')?.textContent+': '+node.querySelector('strong')?.textContent),'']),...Array.from(report.querySelectorAll('p')).map(p=>p.textContent)].join('\n');
       return {html,text};
+    }
+    async function inlineLogo(report) {
+      const img=report.querySelector('img');
+      if (!img) return null;
+      const src=img.getAttribute('src')||'';
+      if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(src)) throw Error('Logo inválido.');
+      const image=new Image();
+      image.src=src;
+      await image.decode();
+      const scale=Math.min(1,310/image.naturalWidth,116/image.naturalHeight);
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      const contentBytes=canvas.toDataURL('image/png').split(',')[1];
+      return {'@odata.type':'#microsoft.graph.fileAttachment',name:'exporter-logo.png',contentType:'image/png',contentId:'exporter-logo',isInline:true,contentBytes};
+    }
+    async function registeredEmails(order) {
+      if (!client()) throw Error('Conexão indisponível.');
+      const {data:contract,error:contractError}=await client().from('contracts').select('importer_id,status').eq('order_number',order).maybeSingle();
+      if (contractError) throw contractError;
+      if (!contract?.importer_id || contract.status==='cancelled') throw Error('Ordem sem importador ativo.');
+      const {data:company,error:companyError}=await client().from('companies').select('email,contacts,status').eq('id',contract.importer_id).maybeSingle();
+      if (companyError) throw companyError;
+      return String(company?.status||'').toLowerCase()==='inactive'?[]:addresses(company);
+    }
+    function addOutlookControls(dialog, send, status, contactList, order, report, token) {
+      let panel=$('brCustomerOutlook');
+      if (!panel) {
+        panel=document.createElement('div'); panel.id='brCustomerOutlook';
+        panel.style.cssText='border:1px solid #c3d5e5;border-radius:6px;padding:8px;margin-top:8px';
+        panel.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><strong style="font-size:12px">Remetente: '+outlookSender+'</strong><span id="brOutlookState" class="sub" role="status"></span><button type="button" class="btn" id="brOutlookConnect">Conectar Outlook</button><button type="button" class="btn" id="brOutlookDisconnect" hidden>Desconectar</button></div><details id="brOutlookSettings"><summary style="cursor:pointer;font-size:12px">Configurar integração Microsoft</summary><label for="brOutlookClientId">ID do aplicativo (Client ID)</label><input id="brOutlookClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off"><div class="sub">Registre um aplicativo para contas pessoais Microsoft, com plataforma SPA e permissão delegada Mail.Send. URI de redirecionamento: <code id="brOutlookRedirect"></code>. Não informe senha nem segredo de cliente.</div><button type="button" class="btn" id="brOutlookSave">Salvar configuração</button></details>';
+        dialog.querySelector('.br-share-email').insertBefore(panel,dialog.querySelector('.br-share-actions'));
+      }
+      const state=$('brOutlookState'), connect=$('brOutlookConnect'), disconnect=$('brOutlookDisconnect'), settings=$('brOutlookSettings'), idInput=$('brOutlookClientId'), save=$('brOutlookSave');
+      $('brOutlookRedirect').textContent=outlookRedirect;
+      idInput.value=getClientId(); settings.open=!validClientId(getClientId());
+      let ready=false, sending=false, recipientReady=false;
+      const active=()=>token===loadingRecipient && dialog.open;
+      const update=()=>{ if(!active())return;send.disabled=bookingSending||sending||!ready||!recipientReady||!contactList.value; connect.hidden=ready; disconnect.hidden=!ready; };
+      const refresh=async()=>{
+        ready=false;update();
+        if (!validClientId(getClientId())) { state.textContent='Não configurado';connect.disabled=true;return; }
+        connect.disabled=true;state.textContent='Verificando conexão…';
+        try {
+          const owner=await appUser(),app=await outlookClient();
+          if (!active()) return;
+          ready=Boolean(senderAccount(app,owner));
+          state.textContent=ready?'Conectado':'Aguardando autorização';
+        } catch { if(active())state.textContent='Não foi possível iniciar a integração. Verifique a configuração e tente novamente.'; }
+        finally {if(active()){connect.disabled=false;update();}}
+      };
+      save.onclick=async()=>{
+        const id=idInput.value.trim();
+        if(!validClientId(id)){state.textContent='Informe um Client ID válido.';return;}
+        if(bookingSending)return;
+        if(id!==getClientId()){
+          if(outlookApp)await outlookApp.clearCache();
+          sessionStorage.removeItem(outlookOwnerKey);
+          localStorage.setItem(outlookConfigKey,id);
+          outlookApp=null;
+        }
+        settings.open=false;await refresh();
+      };
+      connect.onclick=async()=>{
+        if(bookingSending)return;
+        connect.disabled=true;
+        try {
+          const owner=await appUser(), app=await outlookClient();
+          const response=await app.loginPopup({scopes:outlookScope,loginHint:outlookSender,prompt:'select_account'});
+          if(String(response.account?.username).toLowerCase()!==outlookSender){
+            await app.clearCache();sessionStorage.removeItem(outlookOwnerKey);
+            throw Error('Conecte a conta '+outlookSender+'.');
+          }
+          sessionStorage.setItem(outlookOwnerKey,owner);
+          if(active())await refresh();
+        } catch(error){if(active()){ready=false;state.textContent=error.message||'Autorização não concluída.';}}
+        finally{if(active()){connect.disabled=false;update();}}
+      };
+      disconnect.onclick=async()=>{
+        if(bookingSending)return;
+        if(outlookApp)await outlookApp.clearCache();
+        sessionStorage.removeItem(outlookOwnerKey);await refresh();
+      };
+      send.onclick=async()=>{
+        if(!active()||!ready||!recipientReady||bookingSending)return;
+        const recipient=contactList.value;
+        const subject=report.dataset.subject||'';
+        if(!recipient||!subject)return;
+        sending=bookingSending=true;update();send.textContent='Enviando…';
+        const close=$('brCustomerClose');close.disabled=true;contactList.disabled=true;connect.disabled=true;disconnect.disabled=true;save.disabled=true;
+        const cancelDuringSend=e=>e.preventDefault();dialog.addEventListener('cancel',cancelDuringSend);
+        const snapshot=report.cloneNode(true);
+        let attempted=false;
+        try {
+          const owner=await appUser(),app=await outlookClient(),account=senderAccount(app,owner);
+          if(!account)throw Error('Reconecte a conta do remetente.');
+          if(!(await registeredEmails(order)).includes(recipient))throw Error('O destinatário foi alterado no cadastro. Feche e abra os detalhes novamente.');
+          let result;
+          try {result=await app.acquireTokenSilent({account,scopes:outlookScope});}
+          catch {ready=false;state.textContent='Sessão expirada. Conecte o Outlook novamente.';throw Error('Reconecte o Outlook e clique em Enviar novamente.');}
+          if(String(result.account?.username).toLowerCase()!==outlookSender)throw Error('Remetente incorreto. Reconecte o Outlook.');
+          const attachment=await inlineLogo(snapshot);
+          const body=richBody(snapshot,attachment?'cid:exporter-logo':'').html;
+          if (!active()) throw Error('Os detalhes foram fechados. Nenhum e-mail foi enviado.');
+          if (await appUser()!==owner || !active()) throw Error('A sessão do sistema foi alterada. Abra os detalhes novamente.');
+          attempted=true;
+          const response=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{Authorization:'Bearer '+result.accessToken,'Content-Type':'application/json'},body:JSON.stringify({message:{subject,body:{contentType:'HTML',content:body},toRecipients:[{emailAddress:{address:recipient}}],...(attachment?{attachments:[attachment]}:{})},saveToSentItems:true})});
+          if(response.status!==202){attempted=false;if(response.status===401){ready=false;state.textContent='Sessão expirada. Reconecte o Outlook.';}throw Error('Microsoft recusou o envio (HTTP '+response.status+').');}
+          if(active()){status.textContent='Envio aceito pelo Outlook para '+recipient+'. Consulte Itens Enviados.';recipientReady=false;contactList.disabled=true;$('brCustomerNotifyNotice').textContent='Notificação encaminhada ao importador.';}
+        }catch(error){if(active()){status.textContent=attempted?'Não foi possível confirmar o envio. Confira Itens Enviados antes de tentar novamente.':error.message; if(attempted){recipientReady=false;contactList.disabled=true;}}}
+        finally{sending=bookingSending=false;dialog.removeEventListener('cancel',cancelDuringSend);close.disabled=false;connect.disabled=false;disconnect.disabled=false;save.disabled=false;if(active()){contactList.disabled=!recipientReady;send.textContent='Enviar e-mail';update();}}
+      };
+      void refresh();
+      return {setRecipientReady(value){recipientReady=value;update();}};
     }
     async function decorate(button, prompted) {
       const order = button.closest('tr')?.dataset.orderNumber;
@@ -484,10 +632,11 @@
       dialog.querySelector('label[for="brCustomerEmail"]')?.setAttribute('for',contactList.id);
       input.hidden = true; input.style.display = 'none'; input.value = ''; input.readOnly = true;
       send.disabled = true;
-      send.textContent = 'Abrir e-mail para enviar';
+      send.textContent = 'Enviar e-mail';
+      const outlook=addOutlookControls(dialog,send,status,contactList,order,report,token);
       status.textContent = 'Consultando o cadastro do importador.';
       const description = dialog.querySelector('.br-share-email > .sub:not(#brCustomerRecipientStatus)');
-      if (description) description.textContent = 'O e-mail será aberto para revisão e envio manual. Para manter as tabelas e cores, copie o modelo formatado e cole no corpo do e-mail.';
+      if (description) description.textContent = 'O e-mail será enviado diretamente pelo Outlook, mantendo o layout acima. Conecte a conta do remetente para enviar.';
       let rich = $('brCustomerRichCopy');
       if (!rich) {
         rich = document.createElement('button');rich.type='button';rich.id='brCustomerRichCopy';rich.className='btn';
@@ -496,7 +645,7 @@
       rich.textContent='Copiar e-mail formatado';
       rich.onclick=async()=>{
         try {
-          const {html,text}=richBody(report);
+          const {html,text}=richBody(report,report.querySelector('img')?.getAttribute('src')||'');
           await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
           status.textContent='Modelo formatado copiado. Cole no corpo do e-mail para manter as tabelas.';
         } catch {
@@ -505,19 +654,13 @@
       };
       $('brCustomerClose').textContent=prompted?'Agora não':'Fechar';
       try {
-        if (!client()) throw Error('Conexão indisponível.');
-        const {data:contract,error:contractError}=await client().from('contracts').select('importer_id,status').eq('order_number',order).maybeSingle();
-        if (contractError) throw contractError;
-        if (!contract?.importer_id || contract.status==='cancelled') throw Error('Ordem sem importador ativo.');
-        const {data:company,error:companyError}=await client().from('companies').select('email,contacts,status').eq('id',contract.importer_id).maybeSingle();
-        if (companyError) throw companyError;
+        const list=await registeredEmails(order);
         if (token!==loadingRecipient || !dialog.open) return;
-        const list=String(company?.status||'').toLowerCase()==='inactive'?[]:addresses(company);
         contactList.replaceChildren(...(list.length?list.map(email=>new Option(email,email)):[new Option('Sem e-mail cadastrado','')]));
         contactList.disabled=!list.length;
         input.value=contactList.value;
-        contactList.onchange=()=>{input.value=contactList.value;send.disabled=!list.includes(input.value);};
-        send.disabled=!list.length;
+        contactList.onchange=()=>{input.value=contactList.value;outlook.setRecipientReady(list.includes(input.value));};
+        outlook.setRecipientReady(list.length>0);
         status.textContent=list.length?'Destinatário confirmado no cadastro do importador.':'Cadastre um e-mail válido para o importador antes de enviar.';
       } catch(error) {
         if (token!==loadingRecipient || !dialog.open) return;
