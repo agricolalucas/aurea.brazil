@@ -44,7 +44,7 @@
     const {details, booked, savedBL} = shipment;
     const exporter = lookupUserDetails(details.cExporter || order.exporter?.company, shipment.exporterId);
     const shipper = details.siShipper?.trim() ? lookupUserDetails(details.siShipper.trim()) : exporter;
-    const carrierName = booked.brCarrierLegalName || booked.forwarder || booked.brLine || booked.carrier;
+    const carrierName = shipment.shippingLine || booked.brCarrierLegalName || booked.brLine || booked.carrier;
     const carrier = carrierName ? lookupUserDetails(carrierName) : {};
     const consignee = ({to_order:'TO ORDER',bank:'TO ORDER OF BANK'})[savedBL.blf_consignee_type]
       || (shipment.consignee.company ? shipment.consignee : lookupUserDetails(savedBL.blf_importer || order.importer?.company));

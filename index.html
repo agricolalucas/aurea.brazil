@@ -1369,7 +1369,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div id="aesPlanVesselModal" class="aes-plan-modal" hidden role="dialog" aria-modal="true" aria-label="Selecionar navio">
           <div class="aes-plan-modal-box"><div class="aes-plan-modal-head"><div><h3>Selecionar Navio / Opções de Embarque</h3><p class="sub">Consulte o armador e registre os dados confirmados para esta Order.</p></div><button type="button" id="aesPlanCloseVessel" class="btn" aria-label="Fechar">✕</button></div>
             <div class="aes-plan-modal-tools"><b>Opções cadastradas para esta Order</b><button type="button" id="aesPlanAddVessel" class="btn">+ Adicionar opção de navio</button></div><div class="tablewrap"><table class="aes-plan-vessel-table"><thead><tr><th>Shipping Line</th><th>Vessel</th><th>Voyage</th><th>ETD</th><th>ETA</th><th>Ação</th></tr></thead><tbody id="aesPlanVesselRows"></tbody></table></div><div id="aesPlanModalContent" class="aes-manual-vessel-grid">
-              <div><label for="aesManualLine">Armador</label><input id="aesManualLine" placeholder="Ex.: MSC"></div>
+              <div><label for="aesManualLine">Armador / Shipping Line</label><input id="aesManualLine" placeholder="Ex.: MSC"></div>
               <div><label for="aesManualName">Navio</label><input id="aesManualName" placeholder="Nome do navio"></div>
               <div><label for="aesManualVoyage">Viagem</label><input id="aesManualVoyage" placeholder="Número da viagem"></div>
               <div><label for="aesManualEtd">ETD</label><input id="aesManualEtd" type="date"></div>
@@ -1839,9 +1839,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div class="br-modal-section" data-booking-mode="sea"><h3>Reserva e embarque</h3><div class="br-modal-grid">
               <div><label for="brBookingNo">Número do booking *</label><input id="brBookingNo"></div>
               <div><label for="brConfirmDate">Data da confirmação</label><input id="brConfirmDate" type="date"></div>
-              <div><label for="brLine">Armador</label><input id="brLine" list="aesCarrierList" autocomplete="off" onchange="aesBookingCarrierChanged()" placeholder="Nome completo do armador"></div>
-              <div><label for="brVessel">Navio</label><input id="brVessel"></div>
-              <div><label for="brVoyage">Viagem</label><input id="brVoyage"></div>
+              <div><label for="brLine">Armador / Shipping Line</label><input id="brLine" list="aesCarrierList" autocomplete="off" onchange="aesBookingCarrierChanged()" placeholder="Nome completo do armador"></div>
+              <div><label for="brVessel">Navio / Vessel</label><input id="brVessel"></div>
+              <div><label for="brVoyage">Viagem / Voyage</label><input id="brVoyage"></div>
               <div><label for="brETD">ETD</label><input id="brETD" type="date"></div>
               <div><label for="brETA">ETA</label><input id="brETA" type="date"></div>
               <div><label for="brConfirmedFreeTime">Prazo livre origem (dias)</label><input id="brConfirmedFreeTime" type="number" min="0"></div>
@@ -4987,8 +4987,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div><label>Port of Loading</label><input id="blf_port_loading" list="aesPortNames" autocomplete="off"></div>
         <div><label>Port of Discharge</label><input id="blf_port_discharge" list="aesPortNames" autocomplete="off"></div>
         <div><label>Place of Delivery</label><input id="blf_place_delivery"></div>
-        <div><label>Vessel Name</label><input id="blf_vessel"></div>
-        <div><label>Voyage Number</label><input id="blf_voyage"></div>
+        <div><label>Navio / Vessel</label><input id="blf_vessel"></div>
+        <div><label>Viagem / Voyage</label><input id="blf_voyage"></div>
         <div><label>Original Issue Place</label><input id="blf_original_issue_place"></div>
         <div><label>Original B/L(s)</label><input id="blf_original_bls"></div>
         <div><label>Express Release</label><select id="blf_express_release"><option value="no">No</option><option value="yes">Yes</option></select></div>
@@ -5764,9 +5764,9 @@ function updateLabelPreview(){
 });
 function aesSIRequired(label,value){const clean=String(value||'').trim();const missing=!clean||clean==='—'||clean==='-';return '<div style="padding:3px 5px;'+(missing?'background:#fff2a8;color:#713f12;font-weight:700;':'')+'"><b>'+escContract(label)+':</b> '+(missing?'OBRIGATÓRIO — NÃO PREENCHIDO':escContract(clean))+'</div>'}
 function aesSIPartyComplete(id,title){const name=fieldVal(id),d=lookupUserDetails(name);return '<div style="border:1px solid #d9dee5;padding:8px;margin-bottom:8px;break-inside:avoid"><div style="font-weight:700;margin-bottom:4px">'+escContract(title)+'</div>'+aesSIRequired('Nome',name)+aesSIRequired('Endereço',d.address)+aesSIRequired('País',d.country)+aesSIRequired('Identificação fiscal / registro',d.tax)+aesSIRequired('Email',d.email)+aesSIRequired('Nome de Contato',d.contact)+aesSIRequired('Phone',d.phone)+'</div>'}
-function aesSICompletePreview(blNumber=aesCachedOrderBLNumber(fieldVal('contractOrderNumber'))){
+function aesSICompletePreview(blNumber=aesCachedOrderBLNumber(fieldVal('contractOrderNumber')),sailing=aesCachedOrderSailing(fieldVal('contractOrderNumber'))){
  const parties=[['siShipper','Embarcador'],['siConsignee','Consignatário'],['siNotify1','Notificado 1'],['siNotify2','Notificado 2']];
- document.getElementById('siPreviewBl').innerHTML=(blNumber?'<div><b>BL Nº:</b> '+escContract(blNumber)+'</div>':'')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+parties.map(([id,title])=>aesSIPartyComplete(id,title)).join('')+'</div>'+aesSIRequired('Descrição das mercadorias (somente BL)',fieldVal('siGoods'))+aesSIRequired('HS Code',fieldVal('contractHsCode'))+aesSIRequired('Prazo livre no destino',fieldVal('siFreeTime'));
+ document.getElementById('siPreviewBl').innerHTML=(blNumber?'<div><b>BL Nº:</b> '+escContract(blNumber)+'</div>':'')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+parties.map(([id,title])=>aesSIPartyComplete(id,title)).join('')+'</div>'+((sailing.shippingLine||sailing.vessel||sailing.voyage)?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:5px 0">'+[['Shipping Line',sailing.shippingLine],['Vessel',sailing.vessel],['Voyage',sailing.voyage]].map(([label,value])=>'<div><b>'+escContract(label)+':</b> '+escContract(value||'—')+'</div>').join('')+'</div>':'')+aesSIRequired('Descrição das mercadorias (somente BL)',fieldVal('siGoods'))+aesSIRequired('HS Code',fieldVal('contractHsCode'))+aesSIRequired('Prazo livre no destino',fieldVal('siFreeTime'));
  const country=lookupUserDetails(fieldVal('siConsignee')).country;
  const egypt=/(?:egypt|egito|egypte|\bEG\b)/i.test(country+' '+fieldVal('contractPortDestiny'));
  const phyto=document.getElementById('siPreviewPhyto');
@@ -8948,12 +8948,15 @@ function approveBLDraft(){
 async function aesBLDocumentWeights(d){
   try{
     const [weights,shipment]=await Promise.all([aesLoadBrokerDocumentCargo(d),loadPackingShipment(d)]);
-    return {...weights,blNumber:shipment.blNumber};
+    return {...weights,blNumber:shipment.blNumber,booking:shipment.booking,vessel:shipment.vessel,voyage:shipment.voyage};
   }catch(error){notify(error.message);return null;}
 }
 function fillBLDocumentWeights(d,weights){
   const saved=window.aesBLDraftSaved?.[d.order]?.fields||{};
   blset('blf_bl_number',weights.blNumber);
+  blset('blf_booking',weights.booking||d.booking||'');
+  blset('blf_vessel',weights.vessel||'');
+  blset('blf_voyage',weights.voyage||'');
   blset('blf_package_quantity',weights.bags??d.totalBags??'');
   blset('blf_net',weights.net??d.totalKg??'');
   blset('blf_gross',weights.gross==null?saved.blf_gross||'':Number(weights.gross.toFixed(3)));
@@ -9010,28 +9013,32 @@ function brokerShipmentParties(details,importer){
  return {consignee,notify1,notify2};
 }
 
-function brokerDocumentSailing(order,details,cloudBooking,schedule,localProgram,savedBL){
- const clean=value=>{
-  const text=String(value??'').trim();
-  return /^[-–—]+$/.test(text)?'':text;
+function aesSailingFields(source={}){
+ const pick=(...values)=>values.map(value=>String(value??'').trim()).find(value=>value&&!/^[-–—]+$/.test(value))||'';
+ return {
+  shippingLine:pick(source.brLine,source.shipping_line,source.shippingLine,source.armador,source['Shipping Line'],source.Armador,source.Shipping,source.shipping,source.line,source.carrier,source.brCarrierLegalName),
+  vessel:pick(source.brVessel,source.vessel,source.navio,source.Vessel,source.Navio,source.brConfirmedVessel,source.blf_vessel),
+  voyage:pick(source.brVoyage,source.voyage,source.viagem,source.Voyage,source.Viagem,source.brConfirmedVoyage,source.blf_voyage)
  };
- const vesselKey=value=>clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-  .replace(/^(?:M\s*[/.-]?\s*V\.?)(?=\s)\s*/i,'').replace(/[^a-z0-9]/gi,'').toUpperCase();
- const completedBookings=brokerDocumentBookingSources(order,details,cloudBooking).map(booking=>({
-  vessel:clean(booking.brVessel)||clean(booking.vessel),
-  voyage:clean(booking.brVoyage)||clean(booking.voyage)
- }));
- const sources=[
-  ...completedBookings,
-  {vessel:clean(schedule?.vessel)||schedule?.payload?.vessel,voyage:schedule?.payload?.voyage},
-  localProgram,
-  details.schedule_selected_vessel,
-  {vessel:savedBL.blf_vessel,voyage:savedBL.blf_voyage}
- ].filter(Boolean);
- const vessel=clean(sources.find(source=>clean(source.vessel))?.vessel);
- const matching=sources.find(source=>clean(source.voyage)&&
-  (!clean(source.vessel)||vesselKey(source.vessel)===vesselKey(vessel)));
- return {vessel,voyage:clean(matching?.voyage)};
+}
+function brokerDocumentSailing(order,details={},cloudBooking,schedule,localProgram,savedBL={}){
+ if(resolveContractTransportation(details)==='Road')return {shippingLine:'',vessel:'',voyage:''};
+ const clean=value=>String(value??'').trim();
+ const vesselKey=value=>clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^(?:M\s*[/.-]?\s*V\.?)(?=\s)\s*/i,'').replace(/[^a-z0-9]/gi,'').toUpperCase();
+ const bookings=brokerDocumentBookingSources(order,details,cloudBooking).map(aesSailingFields);
+ if(cloudBooking?.shipping_line){
+  if(cloudBooking.payload)bookings[0].shippingLine=clean(cloudBooking.shipping_line);
+  else bookings.unshift(aesSailingFields(cloudBooking));
+ }
+ const sources=[...bookings,schedule&&{...schedule.payload,vessel:schedule.vessel||schedule.payload?.vessel},localProgram,details.schedule_selected_vessel,savedBL].filter(Boolean).map(aesSailingFields);
+ const vessel=sources.find(source=>source.vessel)?.vessel||'';
+ const matching=source=>!source.vessel||vesselKey(source.vessel)===vesselKey(vessel);
+ return {shippingLine:sources.find(source=>source.shippingLine&&matching(source))?.shippingLine||'',vessel,voyage:sources.find(source=>source.voyage&&matching(source))?.voyage||''};
+}
+function aesCachedOrderSailing(order){
+ const details=(window.aesPdfContracts||[]).find(contract=>contract.order_number===order)?.details||{};
+ const program=(getShippingPrograms()||[]).find(item=>item.order===order);
+ return brokerDocumentSailing(order,details,null,null,program,window.aesBLDraftSaved?.[order]?.fields);
 }
 
 function readBrokerDocumentSchedule(client,order){
@@ -9055,7 +9062,7 @@ async function loadPackingShipment(d){
  const localProgram=(getShippingPrograms()||[]).find(item=>item.order===d.order);
  const [contract,booking,program]=client?await Promise.all([
   client.from('contracts').select('details,exporter_id').eq('order_number',d.order).maybeSingle(),
-  client.from('aes_booking_requests').select('booking_number,payload').eq('order_number',d.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
+  client.from('aes_booking_requests').select('booking_number,shipping_line,payload').eq('order_number',d.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
   readBrokerDocumentSchedule(client,d.order)
  ]):[];
  const details=contract?.data?.details||savedContract?.details||{};
@@ -9167,7 +9174,7 @@ async function generateModernPackingDraft(openEditor=false){
   </div>
   <div class="section">Shipment Information</div>
   <div class="ship">
-    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Voyage',shipment.voyage)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}
+    ${shipmentBox('Port of Loading',d.origin)}${shipmentBox('Port of Discharge',d.destiny)}${shipmentBox('Shipping Line',shipment.shippingLine)}${shipmentBox('Vessel',shipment.vessel)}${shipmentBox('Voyage',shipment.voyage)}${shipmentBox('Booking',shipment.booking)}${shipmentBox('Bill of Lading No.',shipment.blNumber)}
     ${shipmentBox('Shipment Date',shipment.shipmentDate)}${shipmentBox('Incoterm',shipment.incoterm)}${shipmentBox('HS Code',shipment.hsCode)}${shipmentBox('Container Type',d.containerType)}${shipmentBox('No. of Containers',d.containerQty)}
   </div>
   <div class="section">Packing Details</div>
@@ -9212,7 +9219,7 @@ async function commercialInvoiceData(order){
  const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===order.order);
  const [contract,booking,weights,program]=await Promise.all([
   client?.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').eq('order_number',order.order).maybeSingle(),
-  client?.from('aes_booking_requests').select('booking_number,payload').eq('order_number',order.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
+  client?.from('aes_booking_requests').select('booking_number,shipping_line,payload').eq('order_number',order.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
   aesLoadBrokerDocumentCargo(order),
   readBrokerDocumentSchedule(client,order.order)
  ]);
@@ -9253,7 +9260,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  const schedule=(getShippingPrograms()||[]).find(record=>record.order===d.order)||{};
  const savedBL=window.aesBLDraftSaved?.[d.order]?.fields||{};
  const bookingNumber=cloudBooking?.booking_number||booking.brBookingNo||booking.booking_number||details.booking_number||d.booking;
- const {vessel,voyage}=brokerDocumentSailing(d.order,details,cloudBooking,cloudSchedule,schedule,savedBL);
+ const {shippingLine,vessel,voyage}=brokerDocumentSailing(d.order,details,cloudBooking,cloudSchedule,schedule,savedBL);
  const blNumber=aesOrderBLNumber(details,booking,savedBL);
  const etd=booking.brETD||booking.etd||schedule.etd;
  const shipmentDate=road?schedule.date:etd;
@@ -9295,7 +9302,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
      +shippingBox('Road Carrier',roadValues('carrier'))
      +shippingBox('Truck Plate(s)',roadValues('plate'))+shippingBox('Shipment Date',shipmentDate)
    : shippingBox('Port of Loading',portOfLoading)+shippingBox('Port of Discharge',portOfDischarge)
-     +shippingBox('Bill of Lading',blNumber)+shippingBox('Vessel',vessel)+shippingBox('Voyage',voyage)+shippingBox('ETD',etd);
+     +shippingBox('Bill of Lading',blNumber)+shippingBox('Shipping Line',shippingLine)+shippingBox('Vessel',vessel)+shippingBox('Voyage',voyage)+shippingBox('ETD',etd);
  w.document.open();
  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Commercial Invoice ${esc(d.order)}</title><style>
  @page{size:A4;margin:10mm}
@@ -9722,13 +9729,14 @@ function bookingFreightCatalogKey(road){
    const status=value(d.status,d.brStatus,c.bookingStatus);
    const confirmed=/^(booking confirmed|crt confirmado|booking confirmado)$/i.test(status)&&Boolean(number);
    const title=c.road?'Road transport / CRT details':confirmed?'Booking confirmation & shipment details':'Booking & shipment details';
+   const sailing=c.road?{}:brokerDocumentSailing(c.order,contract?.details||{}, {payload:d},null,(getShippingPrograms()||[]).find(p=>p.order===c.order),window.aesBLDraftSaved?.[c.order]?.fields);
    const days=x=>value(x)?value(x)+(/^\d+(\.\d+)?$/.test(value(x))?' days':''):'';
    const amount=value(d.brCntrAmount,c.cntrAmount),type=value(d.brCntrType,c.cntrType);
    const qty=value(c.qty);
    const sections=[
      {title:'Order & cargo',fields:[['Order',c.order],['Contract / PO',c.contract],['Exporter / Seller',value(exporter?.name,c.exporter)],['Importer / Buyer',value(importer?.name,c.importer)],['Product',c.product],['Quantity',qty?qty+' MT':''],['Packing',c.packing],['Containers',c.road?'Not applicable':[amount,type].filter(Boolean).join(' × ')]]},
      {title:c.road?'Road transport':'Reservation & shipment',fields:c.road?[['CRT number',number],['Status',status||'Not informed'],['Carrier',value(d.brRoadCarrier)],['Origin',value(d.brRoadOrigin,c.pol)],['Destination',value(d.brRoadDestination,c.pod)]]:[
-       ['Booking number',number],['Status',status||'Not informed'],['Booking confirmation date',date(d.brConfirmDate)],['Shipping line',value(d.brLine,d.brCarrierLegalName)],['Vessel',d.brVessel],['Voyage',d.brVoyage],['Port of loading (POL)',value(d.brPOL,c.pol)],['Port of discharge (POD)',value(d.brPOD,c.pod)],['ETD – estimated departure',date(d.brETD)],['ETA – estimated arrival',date(d.brETA)],['Free time at origin',days(d.brConfirmedFreeTime)],['Free time at destination',days(d.brDestinationFreeTime)],['Transshipment',d.brTransshipment]]},
+       ['Booking number',number],['Status',status||'Not informed'],['Booking confirmation date',date(d.brConfirmDate)],['Shipping Line',sailing.shippingLine],['Vessel',sailing.vessel],['Voyage',sailing.voyage],['Port of loading (POL)',value(d.brPOL,c.pol)],['Port of discharge (POD)',value(d.brPOD,c.pod)],['ETD – estimated departure',date(d.brETD)],['ETA – estimated arrival',date(d.brETA)],['Free time at origin',days(d.brConfirmedFreeTime)],['Free time at destination',days(d.brDestinationFreeTime)],['Transshipment',d.brTransshipment]]},
    ];
    if(!c.road)sections.push({title:'Operational deadlines (as provided)',fields:[['VGM cut-off',date(d.brVgmCutoff)],['Draft deadline',date(d.brDraftDeadline)],['Cargo / CY cut-off',date(d.brCyCutoff)],['SI cut-off',date(d.brSiCutoff)],['Documents cut-off',date(d.brDocsCutoff)],['Empty container release',date(d.brEmptyRelease)],['Receiving date',date(d.brReceiving)]]});
    const emails=[importer?.email,...(Array.isArray(importer?.contacts)?importer.contacts.map(x=>x.email):[])].flatMap(x=>String(x||'').match(/[A-Z0-9.!#$%&'*+/=?^_~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[]);
@@ -9868,7 +9876,10 @@ function bookingFreightCatalogKey(road){
      bookingInput('brRoadDestination').value=firstBookingPort(saved.brRoadDestination,contract.pod,proposal?.destination);
    }else{
      bookingInput('brBookingNo').value=number;
-     bookingInput('brLine').value=saved.brLine||proposal?.line||'';
+     const sailing=aesCachedOrderSailing(contract.order);
+     bookingInput('brLine').value=sailing.shippingLine||proposal?.line||'';
+     bookingInput('brVessel').value=sailing.vessel||'';
+     bookingInput('brVoyage').value=sailing.voyage||'';
      bookingInput('brConfirmedFreeTime').value=String(saved.brConfirmedFreeTime||proposal?.freeTime||'').match(/\d+(?:[.,]\d+)?/)?.[0].replace(',','.')||'';
      window.aesBookingCarrierChanged?.(true);
    }
@@ -12415,20 +12426,20 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  function close(){$('newLabelModelModal').classList.remove('open');draft=null}
  async function save(){const name=val('newLabelModelName');if(!name)return msg('Informe o nome do modelo.');const client=window.aesSharedClient;if(!client)return msg('Supabase indisponível.');const button=$('saveLabelModelButton');button.disabled=true;try{draft.veg=$('labelDesignerVeg').checked;draft.imageX=Number($('labelImageX').value)||82;draft.imageY=Number($('labelImageY').value)||5;const record={name,product:val('siLabelProduct')||null,net_weight:val('siLabelNetWeight')||null,country_origin:val('siLabelOrigin')||null,packing_date:val('siLabelPackingDate')||null,expiry_date:val('siLabelExpiryDate')||null,packer:val('siLabelPacker')||null,layout:draft};const {data,error}=await client.from('label_templates').insert(record).select('id').single();if(error)throw error;await load();$('siLabelModel').value='custom-'+data.id;active=clone(draft);close();render('labelPreview');msg('Modelo salvo no Supabase.')}catch(e){msg('Modelo não salvo: '+(e?.message||String(e)))}finally{button.disabled=false}}
  async function upload(ev){const file=ev.target.files?.[0];if(!file)return;if(file.type!=='image/jpeg')return msg('Envie uma imagem JPG.');if(file.size>4e6)return msg('JPG muito grande. Use até 4 MB.');try{const img=new Image(),url=URL.createObjectURL(file);await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});const scale=Math.min(1,500/img.width,350/img.height),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);const data=canvas.toDataURL('image/jpeg',.67);if(data.length>240000)throw new Error('Imagem maior que 180 KB após compactação. Use outra imagem.');draft.image=data;render('labelDesignerCanvas',draft,true)}catch(e){msg('JPG não carregado: '+e.message)}}
- function previewSI(blNumber){window.generateShippingInstructionPreviewOriginal();aesSICompletePreview(blNumber);render('siPreviewLabel')}
+ function previewSI(blNumber,sailing){window.generateShippingInstructionPreviewOriginal();aesSICompletePreview(blNumber,sailing);render('siPreviewLabel')}
  function openSIPreview(){
   const order=val('contractOrderNumber');
   previewSI();
-  aesReadOrderBLNumber(order).then(blNumber=>{
-   if(val('contractOrderNumber')===order&&$('shippingInstructionModal').classList.contains('open'))aesSICompletePreview(blNumber??undefined);
+  Promise.all([aesReadOrderBLNumber(order),loadPackingShipment({order,importer:{}})]).then(([blNumber,sailing])=>{
+   if(val('contractOrderNumber')===order&&$('shippingInstructionModal').classList.contains('open'))aesSICompletePreview(blNumber??undefined,sailing);
   }).catch(()=>{});
  }
  async function pdf(){const popup=window.open('','_blank');if(!popup)return msg('Permita pop-ups para salvar o PDF.');try{
    const selectedOrder=val('contractOrderNumber');
-   const blNumber=await aesReadOrderBLNumber(selectedOrder).catch(()=>null);
+   const [blNumber,sailing]=await Promise.all([aesReadOrderBLNumber(selectedOrder).catch(()=>null),loadPackingShipment({order:selectedOrder,importer:{}}).catch(()=>undefined)]);
    if(popup.closed)return;
    if(val('contractOrderNumber')!==selectedOrder){popup.close();return;}
-   previewSI(blNumber??undefined);const cloneNode=$('shippingInstructionModal').querySelector('.card').cloneNode(true);cloneNode.querySelector('.toolbar')?.remove();if(!$('siIncludeLabelPDF').checked){const label=cloneNode.querySelector('#siPreviewLabel');if(label){const heading=label.previousElementSibling;const divider=heading?.previousElementSibling;if(heading?.tagName==='H3')heading.remove();if(divider?.tagName==='HR')divider.remove();label.remove()}}const order=val('contractOrderNumber')||'SEM-ORDER';const html=`<!doctype html><html><head><meta charset="utf-8"><title>Shipping Instruction ${esc(order)}</title><style>@page{size:A4;margin:14mm}body{font:11px/1.4 Arial,sans-serif;color:#17345d}h1{font-size:20px;border-bottom:3px solid #17345d;padding-bottom:10px}h3{font-size:12px;margin:15px 0 6px}.sub{white-space:pre-wrap}hr{border:0;border-top:1px solid #ddd}.aes-label-canvas{position:relative!important;border:1px solid #333!important;width:160mm!important;height:94mm!important;max-width:none!important;padding:0!important;break-inside:avoid}.aes-label-item{position:absolute;font-size:9px;max-width:43%;white-space:pre-line}.aes-label-item b{font-size:8px}.aes-label-rows{display:flex;flex-direction:column;gap:3mm;padding:5mm 20mm 5mm 5mm!important}.aes-label-rows .aes-label-item{position:static;display:flex;align-items:flex-start;gap:2mm;max-width:100%}.aes-label-rows .aes-label-item span{white-space:pre-line}.aes-label-rows .aes-label-item.aes-label-stacked{display:block}.aes-label-image{position:absolute;max-width:16%;max-height:18%}.aes-veg-logo{position:absolute;border:2px solid green;color:green;padding:1px 6px;font-size:16px}.noprint{text-align:right}@media print{.noprint{display:none}}</style></head><body><h1>SHIPPING INSTRUCTION</h1><b>Order: ${esc(order)}</b> · ${esc(new Date().toLocaleDateString('pt-BR'))}${cloneNode.innerHTML}<div class="noprint"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div></body></html>`;aesWriteOrderPdf(popup.document,html);popup.document.close();popup.focus();setTimeout(()=>popup.print(),450)}catch(e){popup.close();msg('Erro ao gerar PDF: '+e.message)}}
+   previewSI(blNumber??undefined,sailing);const cloneNode=$('shippingInstructionModal').querySelector('.card').cloneNode(true);cloneNode.querySelector('.toolbar')?.remove();if(!$('siIncludeLabelPDF').checked){const label=cloneNode.querySelector('#siPreviewLabel');if(label){const heading=label.previousElementSibling;const divider=heading?.previousElementSibling;if(heading?.tagName==='H3')heading.remove();if(divider?.tagName==='HR')divider.remove();label.remove()}}const order=val('contractOrderNumber')||'SEM-ORDER';const html=`<!doctype html><html><head><meta charset="utf-8"><title>Shipping Instruction ${esc(order)}</title><style>@page{size:A4;margin:14mm}body{font:11px/1.4 Arial,sans-serif;color:#17345d}h1{font-size:20px;border-bottom:3px solid #17345d;padding-bottom:10px}h3{font-size:12px;margin:15px 0 6px}.sub{white-space:pre-wrap}hr{border:0;border-top:1px solid #ddd}.aes-label-canvas{position:relative!important;border:1px solid #333!important;width:160mm!important;height:94mm!important;max-width:none!important;padding:0!important;break-inside:avoid}.aes-label-item{position:absolute;font-size:9px;max-width:43%;white-space:pre-line}.aes-label-item b{font-size:8px}.aes-label-rows{display:flex;flex-direction:column;gap:3mm;padding:5mm 20mm 5mm 5mm!important}.aes-label-rows .aes-label-item{position:static;display:flex;align-items:flex-start;gap:2mm;max-width:100%}.aes-label-rows .aes-label-item span{white-space:pre-line}.aes-label-rows .aes-label-item.aes-label-stacked{display:block}.aes-label-image{position:absolute;max-width:16%;max-height:18%}.aes-veg-logo{position:absolute;border:2px solid green;color:green;padding:1px 6px;font-size:16px}.noprint{text-align:right}@media print{.noprint{display:none}}</style></head><body><h1>SHIPPING INSTRUCTION</h1><b>Order: ${esc(order)}</b> · ${esc(new Date().toLocaleDateString('pt-BR'))}${cloneNode.innerHTML}<div class="noprint"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div></body></html>`;aesWriteOrderPdf(popup.document,html);popup.document.close();popup.focus();setTimeout(()=>popup.print(),450)}catch(e){popup.close();msg('Erro ao gerar PDF: '+e.message)}}
  document.addEventListener('DOMContentLoaded',()=>{window.openNewLabelModel=open;window.closeNewLabelModel=close;window.saveNewLabelModel=save;window.generateShippingInstructionPreviewOriginal=window.generateShippingInstructionPreview;window.generateShippingInstructionPreview=openSIPreview;window.generateShippingInstructionPDF=pdf;window.applyLabelModel=apply;$('siLabelModel').addEventListener('change',apply);$('labelModelImage').addEventListener('change',upload);$('labelLayoutFlow').addEventListener('change',()=>{draft.flow=$('labelLayoutFlow').value;renderFields();render('labelDesignerCanvas',draft,true)});$('labelDesignerVeg').addEventListener('change',()=>{draft.veg=$('labelDesignerVeg').checked;render('labelDesignerCanvas',draft,true)});for(const id of ['labelImageX','labelImageY'])$(id).addEventListener('input',()=>{draft.imageX=Number($('labelImageX').value)||82;draft.imageY=Number($('labelImageY').value)||5;render('labelDesignerCanvas',draft,true)});for(const id of ['siLabelProduct','siLabelOrigin','siLabelNetWeight','siLabelLot','siLabelPackingDate','siLabelExpiryDate','siLabelPacker','siLabelFssai','siConsignee'])$(id)?.addEventListener('input',()=>{render('labelPreview');if(draft)render('labelDesignerCanvas',draft,true)});render('labelPreview');const gate=$('aesAuthGate');new MutationObserver(()=>{if(gate.style.display==='none')load()}).observe(gate,{attributes:true,attributeFilter:['style']});if(gate.style.display==='none')load()});
 })();
 </script>
@@ -12772,13 +12783,14 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const p=programs().find(p=>p.order===current)||{},info=selectedScheduleInfo()||{};
     const c=(window.aesPdfContracts||[]).find(c=>c.order_number===current)||{},details=c.details||{};
     let localBooking={};try{localBooking=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')[current]||{}}catch{}
-    const booking={...localBooking,...(details.booking_request||{})};
+    const booking={...(details.booking_request||{}),...localBooking};
+    const sailing=brokerDocumentSailing(current,details,{payload:booking},null,p);
     const val=id=>String($(id)?.value||'').trim();
     const dateLabel=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?fmt(d):d||'';
     const cellText=i=>contract?.cells[i]?.textContent?.trim()||'';
     const count=Number(contract?.dataset.totalContainers||details.contractQtyContainer||0),tonnes=Number(c.quantity_mt??contract?.dataset.totalTonnes??info.qty??0);
     const kg=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2})+' kg';
-    const meta=[['Produto',c.product||info.product||p.product||cellText(9)],['PO / Contrato',c.contract_number||cellText(1)],['Booking',booking.brBookingNo||contract?.dataset.bookingNumber||p.booking],['Total de contêineres',count?[count,details.contractContainerType||cellText(5)].join(' '):''],['Peso total',tonnes?kg(tonnes*1000):''],['Quant. média por cont.',count&&tonnes?kg(tonnes*1000/count):''],['Embalagem',details.contractPacking||cellText(4)],['Armador',booking.brLine||p.shippingLine],['Free time',booking.brConfirmedFreeTime||p.freeTime],['Navio / Viagem',[val('scheduleVessel')||p.vessel||booking.brVessel||booking.brConfirmedVessel,val('scheduleVoyage')||p.voyage||booking.brVoyage||booking.brConfirmedVoyage].filter(Boolean).join(' / ')],['ETD',dateLabel(val('scheduleETD')||p.etd||booking.brETD||val('shipDate')||p.date)],['ETA',dateLabel(val('scheduleETA')||p.eta||booking.brETA)],['POL / Local de embarque',val('origin')||p.origin||booking.brPOL||c.port_of_loading],['POD / Local de descarga',val('destination')||p.destination||booking.brPOD||c.port_of_discharge],['Programação',p.programmingFinalized===true?'Finalizada':'A programar']];
+    const meta=[['Produto',c.product||info.product||p.product||cellText(9)],['PO / Contrato',c.contract_number||cellText(1)],['Booking',booking.brBookingNo||contract?.dataset.bookingNumber||p.booking],['Total de contêineres',count?[count,details.contractContainerType||cellText(5)].join(' '):''],['Peso total',tonnes?kg(tonnes*1000):''],['Quant. média por cont.',count&&tonnes?kg(tonnes*1000/count):''],['Embalagem',details.contractPacking||cellText(4)],['Armador / Shipping Line',sailing.shippingLine],['Free time',booking.brConfirmedFreeTime||p.freeTime],['Navio / Vessel',sailing.vessel],['Viagem / Voyage',sailing.voyage],['ETD',dateLabel(val('scheduleETD')||p.etd||booking.brETD||val('shipDate')||p.date)],['ETA',dateLabel(val('scheduleETA')||p.eta||booking.brETA)],['POL / Local de embarque',val('origin')||p.origin||booking.brPOL||c.port_of_loading],['POD / Local de descarga',val('destination')||p.destination||booking.brPOD||c.port_of_discharge],['Programação',p.programmingFinalized===true?'Finalizada':'A programar']];
     const w=window.open('','_blank');if(!w)return window.notify?.('Permita pop-ups para gerar o PDF.');
     const value=v=>esc(v||'—');
     const metaRows=Array.from({length:Math.ceil(meta.length/3)},(_,i)=>'<tr>'+meta.slice(i*3,i*3+3).map(([label])=>'<th>'+esc(label)+'</th>').join('')+'</tr><tr>'+meta.slice(i*3,i*3+3).map(([,v])=>'<td>'+value(v)+'</td>').join('')+'</tr>').join('');
@@ -13256,7 +13268,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  const latestTask=(items,stage)=>items.filter(t=>t.stage===stage).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
  const defs=[
   {title:'2. Route',target:'origin',fields:[['Loading location','origin','origin'],['Discharge location','destination','destination']]},
-  {title:'3. Upcoming vessels',target:'scheduleShippingLine',fields:[['Shipping Line','scheduleShippingLine','shippingLine'],['Vessel','scheduleVessel','vessel'],['Voyage','scheduleVoyage','voyage'],['ETD confirmado','scheduleETD','etd'],['ETA confirmada','scheduleETA','eta'],['Consulta no armador','scheduleCarrierSource','carrierSource']]},
+  {title:'3. Upcoming vessels',target:'scheduleShippingLine',fields:[['Armador / Shipping Line','scheduleShippingLine','shippingLine'],['Navio / Vessel','scheduleVessel','vessel'],['Viagem / Voyage','scheduleVoyage','voyage'],['ETD confirmado','scheduleETD','etd'],['ETA confirmada','scheduleETA','eta'],['Consulta no armador','scheduleCarrierSource','carrierSource']]},
   {title:'4. Dados da Scheduling',target:'containerStuffingDate',fields:[['Data Embarque','shipDate','date'],['Loading location','programLoadingPlace','loadingPlace'],['Data Retirada do Container','containerPickupDate','pickupDate'],['Local Depot Container Coleta','containerPickupDepot','pickupDepot'],['Transportadora de Coleta Container','containerPickupCarrier','pickupCarrier'],['Data Desembarque / Estufagem','containerStuffingDate','stuffingDate'],['Local da Estufagem','containerStuffingPlace','stuffingPlace']]},
   {title:'5. Dados Fumigation',target:'fumigationCompany',fields:[['Empresa Nomeada','fumigationCompany','fumigationCompany'],['Treatment','fumigationTreatment','fumigationTreatment'],['Dosage','fumigationDosage','fumigationDosage'],['Exposition Time','fumigationExposureTime','fumigationExposureTime'],['Temperature Local','fumigationTemperature','fumigationTemperature'],['Date of Fumigation','fumigationDate','fumigationDate'],['Time of Fumigation','fumigationTime','fumigationTime'],['Date of Conclusion','fumigationConclusionDate','conclusionDate'],['Time of Conclusion','fumigationConclusionTime','conclusionTime']]},
   {title:'6. Dados MAPA e Receita Federal',target:'lpcoIssueDate',fields:[['Data Emissão LPCO','lpcoIssueDate','lpcoIssueDate'],['Responsável pela Emissão','lpcoResponsible','lpcoResponsible'],['Data Posicionamento MAPA','mapaPositionDate','mapaPositionDate'],['Local Posicionamento MAPA','mapaPositionPlace','mapaPositionPlace'],['Nome do Recinto Aduaneiro','customsFacilityName','customsFacilityName'],['Código do Recinto Aduaneiro','customsFacilityCode','customsFacilityCode']]}
@@ -13309,16 +13321,16 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   const customs=Object.fromEntries(scheduleCustomsFields.filter(([key])=>mapa?.[key]!=null).map(([key])=>[key,mapa[key]]));
   saved={mapaPositionDate:mapa?.date,mapaPositionPlace:mapa?.description===scheduleMapaDescription?'':mapa?.description,
     ...customs,...saved,...window.aesFumigationTaskData?.(order(),saved)};
-for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]);if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
+const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:sailing.shippingLine,scheduleVessel:sailing.vessel,scheduleVoyage:sailing.voyage};for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=shared[id]||(id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]));if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
  function persist(){if(!order())return;const all=programs(),i=all.findIndex(x=>x.order===order());if(i<0)return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id);if(input)all[i][key]=input.value}window.aesOperationalCalendar.save(KEY,all);window.dispatchEvent(new Event('aes-shipping-program-updated'))}
  window.aesRestoreScheduleFields=restore;window.aesRenderScheduleSummary=render;
  document.addEventListener('DOMContentLoaded',()=>{
   const box=document.createElement('div');box.className='aes-summary-carrier';
   const fields=document.createElement('div');fields.className='grid4';
-  for(const [label,id,type,placeholder] of [['Shipping Line','scheduleShippingLine','text','Armador consultado'],['Vessel','scheduleVessel','text','Nome do navio'],['Voyage','scheduleVoyage','text','Viagem'],['Consulta no armador','scheduleCarrierSource','text','Link ou referência'],['ETD confirmado','scheduleETD','date',''],['ETA confirmada','scheduleETA','date','']]){
+  for(const [label,id,type,placeholder] of [['Armador / Shipping Line','scheduleShippingLine','text','Armador consultado'],['Navio / Vessel','scheduleVessel','text','Nome do navio'],['Viagem / Voyage','scheduleVoyage','text','Viagem'],['Consulta no armador','scheduleCarrierSource','text','Link ou referência'],['ETD confirmado','scheduleETD','date',''],['ETA confirmada','scheduleETA','date','']]){
     const wrap=document.createElement('div'),caption=document.createElement('label'),input=document.createElement('input');caption.htmlFor=id;caption.textContent=label;input.id=id;input.type=type;input.placeholder=placeholder;wrap.append(caption,input);fields.append(wrap)
   }
-  box.append(fields);const help=document.createElement('p');help.className='sub';help.textContent='Preencha após consultar o armador e clique em Salvar Programação.';box.append(help);$('vesselTable').insertAdjacentElement('afterend',box);
+  box.append(fields);const help=document.createElement('p');help.className='sub';help.textContent='Preencha após consultar o armador e clique em Salvar Programação. Nos documentos, o booking confirmado tem prioridade.';box.append(help);$('vesselTable').insertAdjacentElement('afterend',box);
   $('aesSummaryRefresh').addEventListener('click',render);
   $('schedule').addEventListener('input',e=>{if(e.target.matches('input,select,textarea'))render()});  $('schedule').addEventListener('change',event=>{
     const field=event.target.id,current=order(),link=stageForField(field);
@@ -13382,7 +13394,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
  const booking=(order,c,saved=localBookings())=>{
    const d=saved[order]||{},details=c.details||{},bd=details.booking_request||{};
    return {...bd,...d,number:str(d.brBookingNo||bd.brBookingNo||bd.booking_number||details.booking_number).trim(),
-     line:str(d.brLine||bd.brLine||bd.shipping_line).trim()};
+     ...(()=>{const sailing=brokerDocumentSailing(order,details,{payload:d},null,schedule(order));return {line:sailing.shippingLine,brLine:sailing.shippingLine,brVessel:sailing.vessel,brVoyage:sailing.voyage}})()};
  };
  function renderContainers(){
    const body=$('orderContainersTable')?.tBodies[0];if(!body)return;body.replaceChildren();
@@ -13672,7 +13684,7 @@ for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),v
      const localDate=Date.parse(local[row.order_number]?.savedAt||0)||0,cloudDate=Date.parse(row.updated_at||0)||0;
      if(localDate>cloudDate)continue;
      local[row.order_number]={...local[row.order_number],...incoming,brBookingNo:row.booking_number||incoming.brBookingNo||'',
-       brLine:row.shipping_line||incoming.brLine||'',status:row.status||incoming.status||'',savedAt:row.updated_at};
+       brLine:row.shipping_line||aesSailingFields(incoming).shippingLine,brVessel:aesSailingFields(incoming).vessel,brVoyage:aesSailingFields(incoming).voyage,status:row.status||incoming.status||'',savedAt:row.updated_at};
      changed=true;
    }
    if(changed){localStorage.setItem(bookingKey,JSON.stringify(local));window.refreshBookingRequestOrders?.();renderAll()}
@@ -18058,7 +18070,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
 <script src="js/broker-pdf-editor.js?v=20261215-voyage"></script>
 <script src="js/broker-certificates.js?v=20261214-voyage"></script>
-<script src="js/house-bill-of-lading.js?v=20261214-voyage"></script>
+<script src="js/house-bill-of-lading.js?v=20261221-shipping-fields"></script>
 <script src="js/broker-unitization.js?v=20261214-last-version"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">
