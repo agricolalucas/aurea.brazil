@@ -15134,7 +15134,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 /* Export invoice drafts: registered containers and transactional remittance allocations. */
 (()=>{
  const $=id=>document.getElementById(id),db=()=>window.aesSharedClient,notice=t=>window.notify?.(t);
- let trucks=[],containers=[],invoices=[],allocations=[],contractByOrder=new Map(),loading=0,editingInvoice=null,editingDraft=null;
+ let trucks=[],containers=[],invoices=[],allocations=[],contractByOrder=new Map(),bookingByOrder=new Map(),loading=0,editingInvoice=null,editingDraft=null;
  const nf=t=>t.payload?.remessa?.xml?.number||'',kg=t=>Number(t.payload?.remessa?.xml?.weightKg)||Number(t.payload?.weight)||0,fmt=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3}).format(Number(n)||0);
  const order=()=>$('aesExportOrder').value,registered=o=>containers.filter(c=>c.order_number===o);
  const remittanceKey=t=>t?.payload?.remessa?.xml?.key||t?.id;
@@ -15243,12 +15243,19 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   }
  }
  function summary(){window.aesFilterExportRemessas();const quantity=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((s,input)=>s+(Number(input.value)||0),0);$('aesExportSelectionSummary').textContent=(roadWithoutContainers()?'Rodoviário · ':selectedContainers().length+' contêiner(es) · ')+fmt(quantity)+' kg selecionados';window.aesExportRecalculate?.();}
+ function hasExportBooking(contract){
+  if(!contract||isCancelledExportContract(contract))return false;
+  const details=contract.details||{},saved=details.booking_request||{},cloud=bookingByOrder.get(contract.order_number)||{},payload=cloud.payload||{};
+  const road=resolveContractTransportation(details)==='Road';
+  const numbers=road?[payload.brCrtNumber,payload.brBookingNo,cloud.booking_number,saved.brCrtNumber,saved.brBookingNo,saved.booking_number,details.booking_number]:[payload.brBookingNo,payload.booking_number,cloud.booking_number,saved.brBookingNo,saved.booking_number,details.booking_number];
+  return numbers.some(value=>{const number=String(value??'').trim();return number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|pendente|pending|rodoviário|road|sem booking)$/i.test(number);});
+ }
  function showOrderOptions(preferredOrder){
   const select=$('aesExportOrder');
   const previous=editingDraft?.order_number||preferredOrder||select.value;
-  const orders=[...contractByOrder.values()].filter(contract=>contract.order_number&&!isCancelledExportContract(contract))
+  const orders=[...contractByOrder.values()].filter(contract=>contract.order_number&&hasExportBooking(contract))
    .map(contract=>contract.order_number).sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
-  const placeholder=orders.length?'Selecione a ordem de exportação':'Nenhuma ordem de exportação encontrada';
+  const placeholder=orders.length?'Selecione a ordem de exportação':'Nenhuma ordem com booking/CRT cadastrado';
   if(editingDraft&&!orders.includes(previous))orders.push(previous);
   select.replaceChildren(new Option(placeholder,''),...exportOrderOptions(orders));
   if(orders.includes(previous))select.value=previous;
@@ -15303,17 +15310,19 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   const client=db();
   if(!client)return notice('Supabase indisponível.');
   try{
-   const [truckRows,containerRows,invoiceRows,allocationRows,contracts]=await Promise.all([
+   const [truckRows,containerRows,invoiceRows,allocationRows,contracts,bookings]=await Promise.all([
     readExportRows(client.from('aes_loading_trucks').select('id,order_number,payload,removed_at').order('id')),
     readExportRows(client.from('aes_export_containers').select('order_number,number,payload').order('order_number').order('number')),
     readExportRows(client.from('aes_export_invoices').select('id,order_number,mode,container_numbers,status,created_at,invoice_number,invoice_series,invoice_key,xml_path,xml_file_name,ptax_date,ptax,unit_price_contract_mt,currency,unit_price_brl_kg').order('created_at',{ascending:false}).order('id')),
     readExportRows(client.from('aes_export_invoice_allocations').select('invoice_id,truck_id,quantity_kg').order('invoice_id').order('truck_id')),
-    readExportRows(client.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').order('order_number').order('id'))
+    readExportRows(client.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').order('order_number').order('id')),
+    readExportRows(client.from('aes_booking_requests').select('order_number,booking_number,payload,updated_at').order('order_number').order('updated_at',{ascending:false}))
    ]);
    if(token!==loading)return;
    [trucks,containers,invoices,allocations]=[truckRows,containerRows,invoiceRows,allocationRows];
    indexRemittanceBalances();
    contractByOrder=new Map(contracts.map(contract=>[contract.order_number,contract]));
+   bookingByOrder=new Map();for(const booking of bookings){if(!bookingByOrder.has(booking.order_number))bookingByOrder.set(booking.order_number,booking);}
    showOrders(preferredOrder);showInvoices();
   }catch(error){
    if(token===loading)notice('Não foi possível carregar notas de exportação: '+error.message);
@@ -15351,6 +15360,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   const orderNumber=order(),road=roadWithoutContainers(),selected=selectedContainers(),mode=draftMode();
   const inputs=exportWeightInputs(),button=$('aesExportCreate');
   if(!orderNumber)return notice('Selecione uma ordem de exportação.');
+  if(!editingDraft&&!hasExportBooking(contractByOrder.get(orderNumber)))return notice('Cadastre o booking ou CRT antes de criar uma minuta de exportação.');
   if(!road&&!selected.length)return notice('Selecione ao menos um contêiner cadastrado.');
   const ptaxDate=$('aesExportPtaxDate').value,ptax=contractByOrder.get(orderNumber)?.currency==='BRL'?1:rate();
   if(!ptaxDate||!Number.isFinite(ptax)||ptax<=0)return notice('Informe a data e a PTAX positiva.');
