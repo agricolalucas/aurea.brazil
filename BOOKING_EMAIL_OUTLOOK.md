@@ -1,10 +1,8 @@
-# Envio de booking pelo Outlook
-O botão Enviar e-mail envia o HTML do relatório ao contato registrado do importador usando Microsoft Graph (POST /me/sendMail). Usa OAuth 2.0/PKCE com MSAL Browser v4, sem senha ou segredo na aplicação. O endereço remetente previsto é aurea.internacional@hotmail.com. A autorização é delegada e deve ser concedida pelo titular.
-## Configuração inicial
-1. No Microsoft Entra, registre um aplicativo que aceite contas pessoais Microsoft.
-2. Em Authentication, adicione a plataforma Single-page application (SPA) e a URI exata https://agricolalucas.github.io/aurea.brazil/email-auth.html (use o endereço indicado pelo sistema se houver outro domínio).
-3. Em API permissions, adicione Microsoft Graph / Delegated permissions / Mail.Send. Não é necessário Mail.Read ou segredo de cliente.
-4. Nos detalhes do booking, expanda Configurar integração Microsoft, cole o Application (client) ID e salve. O ID público é salvo no navegador; cada navegador que utilizar o envio precisa dessa configuração.
-5. Clique Conectar Outlook e autorize a conta indicada. A conexão permanece durante a sessão do navegador e pode pedir reconexão quando expirar.
-6. Revise o destinatário e clique Enviar e-mail. O HTTP 202 significa aceito pelo Outlook, não confirma entrega. O e-mail fica em Itens Enviados.
-Não compartilhe senha, código MFA, access token ou refresh token. Não altere o remetente sem verificar a conta autorizada. O envio por API exige que a sessão do sistema esteja ativa. Teste primeiro com ordem de teste e destinatário cadastrado de teste. O envio automático agendado existente é uma integração distinta.
+# Envio direto ao importador
+O remetente é o e-mail cadastrado do administrador ativo logado no sistema (app_members). O destinatário deve estar cadastrado no importador e é consultado novamente no momento do envio. O mesmo HTML das seções do relatório é enviado com tabelas e logo PNG inline. A API aceita o envio; isso não garante entrega.
+## Outlook / Microsoft 365
+Registre um aplicativo Microsoft Entra para contas pessoais e corporativas, plataforma Single-page application (SPA), URI https://agricolalucas.github.io/aurea.brazil/email-auth.html (ou a URI indicada pelo próprio sistema), permissão delegada Microsoft Graph Mail.Send. Copie o Application (client) ID público (não o segredo).
+## Gmail / Google Workspace
+No Google Cloud, habilite Gmail API, configure a tela de consentimento OAuth e crie um OAuth client ID do tipo Web, com origem JavaScript autorizada https://agricolalucas.github.io (ou origem do sistema). Autorize escopos Gmail Send e identificação do próprio e-mail. Configure usuários de teste e publicação/verificação conforme exigido pelo Google.
+## No sistema
+Abra Detalhes do booking > Configurar integração de e-mail. Escolha o provedor, cole o ID público e salve. O ID é salvo localmente em cada navegador. Clique Conectar e-mail e autorize exatamente a conta registrada no login. Cada administrador autentica a própria conta; não há senha nem segredo no sistema. Gmail pode requerer reconectar após expirar; Microsoft mantém autorização na sessão do navegador enquanto disponível. Clique Enviar e-mail após revisar o destinatário. Confira Itens Enviados; não reenvie quando a confirmação for incerta sem verificar antes. O envio agendado existente é uma integração separada.

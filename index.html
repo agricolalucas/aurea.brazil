@@ -9759,7 +9759,7 @@ function bookingFreightCatalogKey(road){
    let dialog=bookingInput('brCustomerDetailsDialog');
    if(dialog)return dialog;
    dialog=document.createElement('dialog');dialog.id='brCustomerDetailsDialog';dialog.setAttribute('aria-labelledby','brCustomerDetailsTitle');dialog.dataset.noTranslate='';
-   dialog.innerHTML='<style>'+bookingCustomerReportCss+'#brCustomerDetailsDialog{width:min(850px,95vw);max-height:92vh;overflow:auto;border:1px solid #bfcfdf;border-radius:12px;padding:16px;color:#17344e;background:#fff;box-shadow:0 12px 40px #182e4960}#brCustomerDetailsDialog::backdrop{background:#132c4877}#brCustomerDetailsDialog .br-share-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}#brCustomerDetailsDialog .br-share-top h3{margin:0;font-size:15px}#brCustomerDetailsDialog .br-share-email{margin-top:14px;border-top:1px solid #d7e2ed;padding-top:10px}#brCustomerDetailsDialog .br-share-email input{width:100%;margin:5px 0}#brCustomerDetailsDialog .br-share-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:8px}</style><div class="br-share-top"><h3 id="brCustomerDetailsTitle">Detalhes do booking para o importador</h3><button class="btn" type="button" id="brCustomerClose">Fechar</button></div><div id="brCustomerReport"></div><div class="br-share-email"><label for="brCustomerEmail">E-mail do importador</label><input type="email" id="brCustomerEmail" placeholder="E-mail cadastrado ou informe o destinatário"><div class="sub">Conecte o Outlook para enviar diretamente pelo sistema.</div><div class="br-share-actions"><button class="btn" type="button" id="brCustomerPdf">Gerar PDF</button><button class="btn" type="button" id="brCustomerCopy">Copiar mensagem</button><button class="btn primary" type="button" id="brCustomerSend" disabled>Enviar e-mail</button></div></div>';
+   dialog.innerHTML='<style>'+bookingCustomerReportCss+'#brCustomerDetailsDialog{width:min(850px,95vw);max-height:92vh;overflow:auto;border:1px solid #bfcfdf;border-radius:12px;padding:16px;color:#17344e;background:#fff;box-shadow:0 12px 40px #182e4960}#brCustomerDetailsDialog::backdrop{background:#132c4877}#brCustomerDetailsDialog .br-share-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}#brCustomerDetailsDialog .br-share-top h3{margin:0;font-size:15px}#brCustomerDetailsDialog .br-share-email{margin-top:14px;border-top:1px solid #d7e2ed;padding-top:10px}#brCustomerDetailsDialog .br-share-email input{width:100%;margin:5px 0}#brCustomerDetailsDialog .br-share-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:8px}</style><div class="br-share-top"><h3 id="brCustomerDetailsTitle">Detalhes do booking para o importador</h3><button class="btn" type="button" id="brCustomerClose">Fechar</button></div><div id="brCustomerReport"></div><div class="br-share-email"><label for="brCustomerEmail">E-mail do importador</label><input type="email" id="brCustomerEmail" placeholder="E-mail cadastrado ou informe o destinatário"><div class="sub">Conecte o e-mail do administrador para enviar diretamente pelo sistema.</div><div class="br-share-actions"><button class="btn" type="button" id="brCustomerPdf">Gerar PDF</button><button class="btn" type="button" id="brCustomerCopy">Copiar mensagem</button><button class="btn primary" type="button" id="brCustomerSend" disabled>Enviar e-mail</button></div></div>';
    document.body.append(dialog);
    bookingInput('brCustomerClose').onclick=()=>dialog.close();
    bookingInput('brCustomerPdf').onclick=()=>{
@@ -9774,7 +9774,7 @@ function bookingFreightCatalogKey(road){
        const field=document.createElement('textarea');field.value=currentCustomerReport.body;dialog.append(field);field.select();const ok=document.execCommand('copy');field.remove();notify(ok?'Mensagem copiada.':'Não foi possível copiar automaticamente.');
      }
    };
-   bookingInput('brCustomerSend').onclick=()=>notify('Conecte o Outlook para enviar diretamente pelo sistema.');
+   bookingInput('brCustomerSend').onclick=()=>notify('Conecte o e-mail do administrador para enviar diretamente pelo sistema.');
    return dialog;
  }
  window.aesViewCustomerBooking=function(button){
@@ -17334,7 +17334,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <script src="js/finance-orders-payments-excel.js?v=20261206-finance-header"></script>
 <script src="js/finance-dre.js?v=20261121-1"></script>
 <script src="js/claim-evidence.js?v=20261126-claim-pdf"></script>
-<script src="js/export-email-alerts.js?v=booking-outlook-html-20261221"></script>
+<script src="js/export-email-alerts.js?v=booking-admin-email-html-20261221"></script>
 <style id="tradeCompactFilters20261125">
 #aesTraderList{padding:10px 12px}
 #aesTraderList .aes-trade-tabs{margin-top:6px;margin-bottom:4px;gap:2px}

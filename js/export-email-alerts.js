@@ -442,20 +442,30 @@
 
     const outlookConfigKey = 'aes-booking-outlook-client-id';
     const outlookOwnerKey = 'aes-booking-outlook-app-user';
-    const outlookSender = 'aurea.internacional@hotmail.com';
+
     const outlookScope = ['Mail.Send'];
+    const gmailScope = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.send';
     const outlookRedirect = new URL('email-auth.html', location.href).href;
     let outlookApp = null, outlookId = '', outlookLoading = null, outlookSdk = null;
-    let bookingSending = false;
+    let googleSdk = null, googleToken = null, bookingSending = false;
+    const googleConfigKey='aes-booking-google-client-id';
     const getClientId = () => localStorage.getItem(outlookConfigKey) || '';
+    const getGoogleId = () => localStorage.getItem(googleConfigKey)||'';
     const validClientId = id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+    const validGoogleId = id => /^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(id);
     const appUser = async () => {
-      const {data,error} = await client().auth.getSession();
-      if (error || !data?.session?.user?.id) throw Error('Entre no sistema antes de conectar ou enviar o e-mail.');
-      return data.session.user.id;
+      if(!client())throw Error('Conexão indisponível.');
+      const {data,error} = await client().auth.getUser();
+      const user=data?.user;
+      if(error||!user?.id||!user.email)throw Error('Entre no sistema antes de conectar ou enviar o e-mail.');
+      const member=await client().from('app_members').select('role,active').eq('user_id',user.id).maybeSingle();
+      if(member.error||member.data?.role!=='admin'||!member.data?.active)throw Error('Somente administradores ativos podem enviar e-mails.');
+      const email=user.email.trim().toLowerCase();
+      if(!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))throw Error('E-mail do administrador inválido.');
+      return {id:user.id,email};
     };
-    const senderAccount = (app,owner) => sessionStorage.getItem(outlookOwnerKey) === owner
-      ? app?.getAllAccounts().find(a => String(a.username).toLowerCase() === outlookSender) : null;
+    const senderAccount = (app,owner) => sessionStorage.getItem(outlookOwnerKey) === owner.id
+      ? app?.getAllAccounts().find(a => String(a.username).toLowerCase() === owner.email) : null;
     async function outlookClient() {
       const id = getClientId();
       if (!validClientId(id)) throw Error('Configure o ID do aplicativo Microsoft primeiro.');
@@ -463,15 +473,52 @@
       if (outlookLoading) await outlookLoading;
       if (outlookApp && outlookId === id) return outlookApp;
       outlookLoading = (async () => {
-        if (!outlookSdk) {
-          outlookSdk = import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm').catch(error => { outlookSdk=null; throw error; });
-        }
+        if (!outlookSdk) outlookSdk = import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm').catch(error => { outlookSdk=null; throw error; });
         const {PublicClientApplication} = await outlookSdk;
-        const app = new PublicClientApplication({auth:{clientId:id,authority:'https://login.microsoftonline.com/consumers',redirectUri:outlookRedirect},cache:{cacheLocation:'sessionStorage'}});
+        const app = new PublicClientApplication({auth:{clientId:id,authority:'https://login.microsoftonline.com/common',redirectUri:outlookRedirect},cache:{cacheLocation:'sessionStorage'}});
         await app.initialize();
         outlookId=id; outlookApp=app;
       })();
       try { await outlookLoading; return outlookApp; } finally { outlookLoading=null; }
+    }
+    function loadGoogle() {
+      if(window.google?.accounts?.oauth2)return Promise.resolve(window.google.accounts.oauth2);
+      if(!googleSdk)googleSdk=new Promise((resolve,reject)=>{
+        const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+        s.onload=()=>window.google?.accounts?.oauth2?resolve(window.google.accounts.oauth2):reject(Error('SDK Google indisponível.'));
+        s.onerror=()=>reject(Error('Não foi possível carregar o Google.'));document.head.append(s);
+      }).catch(error=>{googleSdk=null;throw error;});
+      return googleSdk;
+    }
+    const googleReady=owner=>googleToken?.owner===owner.id&&googleToken?.email===owner.email&&googleToken?.clientId===getGoogleId()&&googleToken.expires>Date.now()+60000;
+    async function connectGoogle(owner) {
+      const oauth=await loadGoogle();
+      const result=await new Promise((resolve,reject)=>{
+        oauth.initTokenClient({client_id:getGoogleId(),scope:gmailScope,login_hint:owner.email,include_granted_scopes:false,
+          callback:r=>r.error?reject(Error('Autorização Google não concluída.')):resolve(r),
+          error_callback:()=>reject(Error('Janela de autorização não concluída.'))}).requestAccessToken({prompt:'select_account'});
+      });
+      if (!oauth.hasGrantedAllScopes(result,'https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com/auth/userinfo.email'))throw Error('Autorize o envio e a identificação do e-mail.');
+      const check=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+result.access_token}});
+      if(!check.ok)throw Error('Não foi possível validar a conta Google.');
+      const info=await check.json();
+      if(!info.email_verified||String(info.email).toLowerCase()!==owner.email)throw Error('Conecte exatamente o e-mail do administrador: '+owner.email);
+      googleToken={owner:owner.id,email:owner.email,clientId:getGoogleId(),token:result.access_token,expires:Date.now()+Number(result.expires_in)*1000};
+    }
+    function mimeBase64(value){
+      const bytes=new TextEncoder().encode(value);let raw='';
+      for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      return btoa(raw);
+    }
+    function gmailRaw(sender,recipient,subject,body,attachment){
+      const wrap=s=>s.match(/.{1,76}/g)?.join('\r\n')||'';
+      const boundary='booking_'+crypto.randomUUID();
+      const headers=['From: '+sender,'To: '+recipient,'Subject: =?UTF-8?B?'+mimeBase64(subject)+'?=','MIME-Version: 1.0'];
+      const text=['Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(mimeBase64(body))];
+      let lines;
+      if(attachment)lines=[...headers,'Content-Type: multipart/related; boundary="'+boundary+'"','','--'+boundary,...text,'--'+boundary,'Content-Type: image/png; name="exporter-logo.png"','Content-Transfer-Encoding: base64','Content-ID: <exporter-logo>','Content-Disposition: inline; filename="exporter-logo.png"','',wrap(attachment.contentBytes),'--'+boundary+'--',''];
+      else lines=[...headers,...text,''];
+      return mimeBase64(lines.join('\r\n')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     }
     function richBody(report, logoSrc='') {
       const sections = Array.from(report.querySelectorAll('section'));
@@ -512,94 +559,134 @@
       if (companyError) throw companyError;
       return String(company?.status||'').toLowerCase()==='inactive'?[]:addresses(company);
     }
+
     function addOutlookControls(dialog, send, status, contactList, order, report, token) {
       let panel=$('brCustomerOutlook');
       if (!panel) {
         panel=document.createElement('div'); panel.id='brCustomerOutlook';
         panel.style.cssText='border:1px solid #c3d5e5;border-radius:6px;padding:8px;margin-top:8px';
-        panel.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><strong style="font-size:12px">Remetente: '+outlookSender+'</strong><span id="brOutlookState" class="sub" role="status"></span><button type="button" class="btn" id="brOutlookConnect">Conectar Outlook</button><button type="button" class="btn" id="brOutlookDisconnect" hidden>Desconectar</button></div><details id="brOutlookSettings"><summary style="cursor:pointer;font-size:12px">Configurar integração Microsoft</summary><label for="brOutlookClientId">ID do aplicativo (Client ID)</label><input id="brOutlookClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off"><div class="sub">Registre um aplicativo para contas pessoais Microsoft, com plataforma SPA e permissão delegada Mail.Send. URI de redirecionamento: <code id="brOutlookRedirect"></code>. Não informe senha nem segredo de cliente.</div><button type="button" class="btn" id="brOutlookSave">Salvar configuração</button></details>';
+        panel.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><strong style="font-size:12px" id="brMailSender">Remetente: administrador logado</strong><span id="brOutlookState" class="sub" role="status"></span><button type="button" class="btn" id="brOutlookConnect">Conectar e-mail</button><button type="button" class="btn" id="brOutlookDisconnect" hidden>Desconectar</button></div><details id="brOutlookSettings"><summary style="cursor:pointer;font-size:12px">Configurar integração de e-mail</summary><label for="brMailProvider">Provedor da conta</label><select id="brMailProvider"><option value="microsoft">Outlook / Microsoft 365</option><option value="google">Gmail / Google Workspace</option></select><label for="brOutlookClientId">ID do aplicativo (Client ID)</label><input id="brOutlookClientId" autocomplete="off"><div class="sub" id="brMailInstructions"></div><button type="button" class="btn" id="brOutlookSave">Salvar configuração</button></details>';
         dialog.querySelector('.br-share-email').insertBefore(panel,dialog.querySelector('.br-share-actions'));
       }
-      const state=$('brOutlookState'), connect=$('brOutlookConnect'), disconnect=$('brOutlookDisconnect'), settings=$('brOutlookSettings'), idInput=$('brOutlookClientId'), save=$('brOutlookSave');
-      $('brOutlookRedirect').textContent=outlookRedirect;
-      idInput.value=getClientId(); settings.open=!validClientId(getClientId());
-      let ready=false, sending=false, recipientReady=false;
+      const state=$('brOutlookState'), connect=$('brOutlookConnect'), disconnect=$('brOutlookDisconnect'), settings=$('brOutlookSettings'), idInput=$('brOutlookClientId'), save=$('brOutlookSave'), provider=$('brMailProvider');
+      let owner=null,ready=false,sending=false,recipientReady=false;
       const active=()=>token===loadingRecipient && dialog.open;
-      const update=()=>{ if(!active())return;send.disabled=bookingSending||sending||!ready||!recipientReady||!contactList.value; connect.hidden=ready; disconnect.hidden=!ready; };
+      const isGoogle=()=>provider.value==='google';
+      const providerName=()=>isGoogle()?'Gmail':'Outlook';
+      const configured=()=>isGoogle()?validGoogleId(getGoogleId()):validClientId(getClientId());
+      const update=()=>{ if(!active())return;send.disabled=bookingSending||sending||!ready||!recipientReady||!contactList.value;connect.hidden=ready;disconnect.hidden=!ready; };
+      const setupFields=()=>{
+        idInput.value=isGoogle()?getGoogleId():getClientId();
+        idInput.placeholder=isGoogle()?'….apps.googleusercontent.com':'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
+        $('brMailInstructions').textContent=isGoogle()?'No Google Cloud, habilite a Gmail API e crie um OAuth Client ID de aplicativo Web com origem JavaScript autorizada '+location.origin+'. Permissões: gmail.send e identificação do e-mail.':'No Microsoft Entra, registre um aplicativo para contas pessoais e corporativas, plataforma SPA, permissão delegada Mail.Send. URI de redirecionamento: '+outlookRedirect+'. Não informe senha ou segredo.';
+        settings.open=!configured();
+      };
       const refresh=async()=>{
-        ready=false;update();
-        if (!validClientId(getClientId())) { state.textContent='Não configurado';connect.disabled=true;return; }
-        connect.disabled=true;state.textContent='Verificando conexão…';
-        try {
-          const owner=await appUser(),app=await outlookClient();
-          if (!active()) return;
-          ready=Boolean(senderAccount(app,owner));
-          state.textContent=ready?'Conectado':'Aguardando autorização';
-        } catch { if(active())state.textContent='Não foi possível iniciar a integração. Verifique a configuração e tente novamente.'; }
-        finally {if(active()){connect.disabled=false;update();}}
+        ready=false;update();connect.disabled=true;
+        if(!owner){state.textContent='Identificando administrador…';return;}
+        if(!configured()){state.textContent='Não configurado';return;}
+        state.textContent='Verificando conexão…';
+        try{
+          if(isGoogle()){await loadGoogle();ready=googleReady(owner);}
+          else{const app=await outlookClient();ready=Boolean(senderAccount(app,owner));}
+          if(active())state.textContent=ready?'Conectado':'Aguardando autorização';
+        }catch{if(active())state.textContent='Não foi possível iniciar a integração. Verifique a configuração.';}
+        finally{if(active()){connect.disabled=false;update();}}
+      };
+      provider.onchange=()=>{
+        if(!owner||bookingSending)return;
+        localStorage.setItem('aes-booking-provider-'+owner.id,provider.value);setupFields();void refresh();
       };
       save.onclick=async()=>{
+        if(!owner||bookingSending)return;
         const id=idInput.value.trim();
-        if(!validClientId(id)){state.textContent='Informe um Client ID válido.';return;}
-        if(bookingSending)return;
-        if(id!==getClientId()){
-          if(outlookApp)await outlookApp.clearCache();
-          sessionStorage.removeItem(outlookOwnerKey);
-          localStorage.setItem(outlookConfigKey,id);
-          outlookApp=null;
+        if(isGoogle()){
+          if(!validGoogleId(id)){state.textContent='Informe um Client ID Google válido.';return;}
+          if(id!==getGoogleId()){googleToken=null;localStorage.setItem(googleConfigKey,id);}
+        }else{
+          if(!validClientId(id)){state.textContent='Informe um Client ID Microsoft válido.';return;}
+          if(id!==getClientId()){
+            if(outlookApp)await outlookApp.clearCache();
+            sessionStorage.removeItem(outlookOwnerKey);localStorage.setItem(outlookConfigKey,id);outlookApp=null;
+          }
         }
         settings.open=false;await refresh();
       };
       connect.onclick=async()=>{
-        if(bookingSending)return;
-        connect.disabled=true;
-        try {
-          const owner=await appUser(), app=await outlookClient();
-          const response=await app.loginPopup({scopes:outlookScope,loginHint:outlookSender,prompt:'select_account'});
-          if(String(response.account?.username).toLowerCase()!==outlookSender){
-            await app.clearCache();sessionStorage.removeItem(outlookOwnerKey);
-            throw Error('Conecte a conta '+outlookSender+'.');
+        if(!owner||bookingSending)return;
+        connect.disabled=true;provider.disabled=true;
+        try{
+          if(isGoogle())await connectGoogle(owner);
+          else{
+            const app=await outlookClient();
+            const response=await app.loginPopup({scopes:outlookScope,loginHint:owner.email,prompt:'select_account'});
+            if(String(response.account?.username).toLowerCase()!==owner.email){
+              await app.clearCache();sessionStorage.removeItem(outlookOwnerKey);throw Error('Conecte exatamente o e-mail do administrador: '+owner.email);
+            }
+            sessionStorage.setItem(outlookOwnerKey,owner.id);
           }
-          sessionStorage.setItem(outlookOwnerKey,owner);
+          const actual=await appUser();
+          if(actual.id!==owner.id||actual.email!==owner.email)throw Error('Sessão alterada. Abra os detalhes novamente.');
           if(active())await refresh();
-        } catch(error){if(active()){ready=false;state.textContent=error.message||'Autorização não concluída.';}}
-        finally{if(active()){connect.disabled=false;update();}}
+        }catch(error){if(active()){ready=false;state.textContent=error.message||'Autorização não concluída.';}}
+        finally{if(active()){connect.disabled=false;provider.disabled=false;update();}}
       };
       disconnect.onclick=async()=>{
         if(bookingSending)return;
-        if(outlookApp)await outlookApp.clearCache();
-        sessionStorage.removeItem(outlookOwnerKey);await refresh();
+        if(isGoogle())googleToken=null;
+        else{if(outlookApp)await outlookApp.clearCache();sessionStorage.removeItem(outlookOwnerKey);}
+        await refresh();
       };
       send.onclick=async()=>{
-        if(!active()||!ready||!recipientReady||bookingSending)return;
-        const recipient=contactList.value;
-        const subject=report.dataset.subject||'';
+        if(!active()||!owner||!ready||!recipientReady||bookingSending)return;
+        const recipient=contactList.value,subject=report.dataset.subject||'',google=isGoogle(),service=providerName();
         if(!recipient||!subject)return;
         sending=bookingSending=true;update();send.textContent='Enviando…';
-        const close=$('brCustomerClose');close.disabled=true;contactList.disabled=true;connect.disabled=true;disconnect.disabled=true;save.disabled=true;
+        const close=$('brCustomerClose');close.disabled=true;contactList.disabled=true;connect.disabled=true;disconnect.disabled=true;save.disabled=true;provider.disabled=true;
         const cancelDuringSend=e=>e.preventDefault();dialog.addEventListener('cancel',cancelDuringSend);
         const snapshot=report.cloneNode(true);
         let attempted=false;
-        try {
-          const owner=await appUser(),app=await outlookClient(),account=senderAccount(app,owner);
-          if(!account)throw Error('Reconecte a conta do remetente.');
+        try{
+          const actual=await appUser();
+          if(actual.id!==owner.id||actual.email!==owner.email)throw Error('Sessão alterada. Abra os detalhes novamente.');
           if(!(await registeredEmails(order)).includes(recipient))throw Error('O destinatário foi alterado no cadastro. Feche e abra os detalhes novamente.');
-          let result;
-          try {result=await app.acquireTokenSilent({account,scopes:outlookScope});}
-          catch {ready=false;state.textContent='Sessão expirada. Conecte o Outlook novamente.';throw Error('Reconecte o Outlook e clique em Enviar novamente.');}
-          if(String(result.account?.username).toLowerCase()!==outlookSender)throw Error('Remetente incorreto. Reconecte o Outlook.');
-          const attachment=await inlineLogo(snapshot);
-          const body=richBody(snapshot,attachment?'cid:exporter-logo':'').html;
-          if (!active()) throw Error('Os detalhes foram fechados. Nenhum e-mail foi enviado.');
-          if (await appUser()!==owner || !active()) throw Error('A sessão do sistema foi alterada. Abra os detalhes novamente.');
+          let access;
+          if(google){
+            if(!googleReady(owner)){ready=false;throw Error('Sessão expirada. Conecte o Gmail novamente.');}
+            access=googleToken.token;
+          }else{
+            const app=await outlookClient(),account=senderAccount(app,owner);
+            if(!account){ready=false;throw Error('Reconecte o Outlook.');}
+            let result;try{result=await app.acquireTokenSilent({account,scopes:outlookScope});}catch{ready=false;throw Error('Sessão expirada. Conecte o Outlook novamente.');}
+            if(String(result.account?.username).toLowerCase()!==owner.email)throw Error('Remetente incorreto. Reconecte o Outlook.');
+            access=result.accessToken;
+          }
+          const attachment=await inlineLogo(snapshot),body=richBody(snapshot,attachment?'cid:exporter-logo':'').html;
+          const latest=await appUser();
+          if(latest.id!==owner.id||latest.email!==owner.email||!active())throw Error('A sessão do sistema foi alterada. Abra os detalhes novamente.');
+          const url=google?'https://gmail.googleapis.com/gmail/v1/users/me/messages/send':'https://graph.microsoft.com/v1.0/me/sendMail';
+          const payload=google?{raw:gmailRaw(owner.email,recipient,subject,body,attachment)}:{message:{subject,body:{contentType:'HTML',content:body},toRecipients:[{emailAddress:{address:recipient}}],...(attachment?{attachments:[attachment]}:{})},saveToSentItems:true};
           attempted=true;
-          const response=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{Authorization:'Bearer '+result.accessToken,'Content-Type':'application/json'},body:JSON.stringify({message:{subject,body:{contentType:'HTML',content:body},toRecipients:[{emailAddress:{address:recipient}}],...(attachment?{attachments:[attachment]}:{})},saveToSentItems:true})});
-          if(response.status!==202){attempted=false;if(response.status===401){ready=false;state.textContent='Sessão expirada. Reconecte o Outlook.';}throw Error('Microsoft recusou o envio (HTTP '+response.status+').');}
-          if(active()){status.textContent='Envio aceito pelo Outlook para '+recipient+'. Consulte Itens Enviados.';recipientReady=false;contactList.disabled=true;$('brCustomerNotifyNotice').textContent='Notificação encaminhada ao importador.';}
-        }catch(error){if(active()){status.textContent=attempted?'Não foi possível confirmar o envio. Confira Itens Enviados antes de tentar novamente.':error.message; if(attempted){recipientReady=false;contactList.disabled=true;}}}
-        finally{sending=bookingSending=false;dialog.removeEventListener('cancel',cancelDuringSend);close.disabled=false;connect.disabled=false;disconnect.disabled=false;save.disabled=false;if(active()){contactList.disabled=!recipientReady;send.textContent='Enviar e-mail';update();}}
+          const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+          if(!(google?response.ok:response.status===202)){
+            if(response.status<500)attempted=false;
+            if(response.status===401){ready=false;if(google)googleToken=null;state.textContent='Sessão expirada. Reconecte o e-mail.';}
+            throw Error(service+' recusou o envio (HTTP '+response.status+').');
+          }
+          if(active()){status.textContent='Envio aceito pelo '+service+' para '+recipient+'. Consulte Itens Enviados.';recipientReady=false;contactList.disabled=true;$('brCustomerNotifyNotice').textContent='Notificação encaminhada ao importador.';}
+        }catch(error){if(active()){status.textContent=attempted?'Não foi possível confirmar o envio. Confira Itens Enviados antes de tentar novamente.':error.message;if(attempted)recipientReady=false;if(!ready)state.textContent='Reconecte o e-mail.';}}
+        finally{sending=bookingSending=false;dialog.removeEventListener('cancel',cancelDuringSend);close.disabled=false;connect.disabled=false;disconnect.disabled=false;save.disabled=false;provider.disabled=false;if(active()){contactList.disabled=!recipientReady;send.textContent='Enviar e-mail';update();}}
       };
-      void refresh();
+      connect.disabled=true;provider.disabled=true;save.disabled=true;ready=false;update();$('brMailSender').textContent='Remetente: administrador logado';state.textContent='Identificando administrador…';
+      void (async()=>{
+        try{
+          owner=await appUser();if(!active())return;
+          $('brMailSender').textContent='Remetente: '+owner.email;
+          const saved=localStorage.getItem('aes-booking-provider-'+owner.id);
+          provider.value=['google','microsoft'].includes(saved)?saved:/@(?:gmail|googlemail)\.com$/i.test(owner.email)?'google':'microsoft';
+          provider.disabled=false;save.disabled=false;setupFields();await refresh();
+        }catch(error){if(active()){state.textContent=error.message;connect.disabled=true;send.disabled=true;}}
+      })();
       return {setRecipientReady(value){recipientReady=value;update();}};
     }
     async function decorate(button, prompted) {
@@ -636,7 +723,7 @@
       const outlook=addOutlookControls(dialog,send,status,contactList,order,report,token);
       status.textContent = 'Consultando o cadastro do importador.';
       const description = dialog.querySelector('.br-share-email > .sub:not(#brCustomerRecipientStatus)');
-      if (description) description.textContent = 'O e-mail será enviado diretamente pelo Outlook, mantendo o layout acima. Conecte a conta do remetente para enviar.';
+      if (description) description.textContent = 'O e-mail será enviado diretamente pela conta do administrador logado, mantendo o layout acima.';
       let rich = $('brCustomerRichCopy');
       if (!rich) {
         rich = document.createElement('button');rich.type='button';rich.id='brCustomerRichCopy';rich.className='btn';
