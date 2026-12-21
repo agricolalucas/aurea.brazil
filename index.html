@@ -1398,7 +1398,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <div id="aesTaskBaseFields" class="grid4">
                 <div id="aesTaskDateField"><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
                 <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option>Data Vistoria MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
-                <div id="aesTaskFumigationDocumentField" hidden><label for="aesTaskFumigationDocument">Tipo de documento</label><select id="aesTaskFumigationDocument" disabled><option value="">Selecione</option><option value="certificate">Certificado</option><option value="declaration">Declaração</option></select></div>
+                <div id="aesTaskFumigationDocumentField" hidden><label for="aesTaskFumigationDocument">Documento</label><select id="aesTaskFumigationDocument" disabled><option value="">Selecione</option><option value="certificate">Certificado</option><option value="declaration">Declaração</option></select></div>
                 <div id="aesTaskDescriptionField"><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div id="aesTaskOwnerField"><label for="aesTaskOwner">Prestador de serviço</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome do prestador de serviço" data-no-translate></div>
                 <div id="aesTaskPickupCarrierField" hidden><label for="aesTaskPickupCarrier">Transportadora de Coleta Contêiner</label><input id="aesTaskPickupCarrier" autocomplete="off" placeholder="Digite o nome da transportadora" data-no-translate disabled></div>
@@ -4554,12 +4554,12 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <td><button class="btn primary" type="button" onclick="openBrokerVgm()">Gerar PDF</button></td>
               <td></td>
             </tr>
-            <tr>
-              <td><b>Fumigation Certificate</b></td>
+            <tr id="brokerFumigationDeclarationRow" hidden style="display:none">
+              <td><b data-no-translate>Declaração de Fumigação</b></td>
               <td colspan="3"></td>
               <td>
-                <button class="btn primary" onclick="generateFumigationCertificate()">Gerar PDF</button>
-                <button class="btn" onclick="generateFumigationCertificate(true)">Visualizar / Editar</button>
+                <button class="btn primary" onclick="generateFumigationDeclaration()">Gerar PDF</button>
+                <button class="btn" onclick="generateFumigationDeclaration(true)">Visualizar / Editar</button>
               </td>
               <td></td>
             </tr>
@@ -7180,6 +7180,7 @@ function openBrokerOrder(order,booking,importer,product,origin,destiny){
   document.getElementById('brokerProduct').value=product;
   document.getElementById('brokerOrigin').value=origin;
   document.getElementById('brokerDestiny').value=destiny;
+  window.aesRefreshFumigationDocuments?.();
 }
 
 function backToBrokerOrders(){
@@ -13278,7 +13279,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   {title:'2. Route',target:'origin',fields:[['Loading location','origin','origin'],['Discharge location','destination','destination']]},
   {title:'3. Upcoming vessels',target:'scheduleShippingLine',fields:[['Armador / Shipping Line','scheduleShippingLine','shippingLine'],['Navio / Vessel','scheduleVessel','vessel'],['Viagem / Voyage','scheduleVoyage','voyage'],['ETD confirmado','scheduleETD','etd'],['ETA confirmada','scheduleETA','eta'],['Consulta no armador','scheduleCarrierSource','carrierSource']]},
   {title:'4. Dados da Scheduling',target:'containerStuffingDate',fields:[['Data Embarque','shipDate','date'],['Loading location','programLoadingPlace','loadingPlace'],['Data Retirada do Container','containerPickupDate','pickupDate'],['Local Depot Container Coleta','containerPickupDepot','pickupDepot'],['Transportadora de Coleta Container','containerPickupCarrier','pickupCarrier'],['Data Desembarque / Estufagem','containerStuffingDate','stuffingDate'],['Local da Estufagem','containerStuffingPlace','stuffingPlace']]},
-  {title:'5. Dados Fumigation',target:'fumigationCompany',fields:[['Empresa Nomeada','fumigationCompany','fumigationCompany'],['Tipo de documento','fumigationDocumentType','fumigationDocumentType'],['Treatment','fumigationTreatment','fumigationTreatment'],['Dosage','fumigationDosage','fumigationDosage'],['Exposition Time','fumigationExposureTime','fumigationExposureTime'],['Temperature Local','fumigationTemperature','fumigationTemperature'],['Date of Fumigation','fumigationDate','fumigationDate'],['Time of Fumigation','fumigationTime','fumigationTime'],['Date of Conclusion','fumigationConclusionDate','conclusionDate'],['Time of Conclusion','fumigationConclusionTime','conclusionTime']]},
+  {title:'5. Dados Fumigation',target:'fumigationCompany',fields:[['Empresa Nomeada','fumigationCompany','fumigationCompany'],['Documento','fumigationDocumentType','fumigationDocumentType'],['Treatment','fumigationTreatment','fumigationTreatment'],['Dosage','fumigationDosage','fumigationDosage'],['Exposition Time','fumigationExposureTime','fumigationExposureTime'],['Temperature Local','fumigationTemperature','fumigationTemperature'],['Date of Fumigation','fumigationDate','fumigationDate'],['Time of Fumigation','fumigationTime','fumigationTime'],['Date of Conclusion','fumigationConclusionDate','conclusionDate'],['Time of Conclusion','fumigationConclusionTime','conclusionTime']]},
   {title:'6. Dados MAPA e Receita Federal',target:'lpcoIssueDate',fields:[['Data Emissão LPCO','lpcoIssueDate','lpcoIssueDate'],['Responsável pela Emissão','lpcoResponsible','lpcoResponsible'],['Data Posicionamento MAPA','mapaPositionDate','mapaPositionDate'],['Local Posicionamento MAPA','mapaPositionPlace','mapaPositionPlace'],['Nome do Recinto Aduaneiro','customsFacilityName','customsFacilityName'],['Código do Recinto Aduaneiro','customsFacilityCode','customsFacilityCode']]}
  ];
  const order=()=>typeof selectedScheduleOrder!=='undefined'?(selectedScheduleOrder?.dataset.order||''):'';
@@ -13301,7 +13302,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const fromStage=id==='containerPickupCarrier'?latestTask(related,'Date Pick-up Container')?.pickupCarrier||'':task?(id===stage.date?task.date:id===stage.description?task.description:''):'';
     const actualStageValue=[schedulePickupDescription,scheduleStuffingDescription,scheduleMapaDescription].includes(fromStage)?'':fromStage;
     const value=String(id==='containerPickupDepot'?(input?.value||schedulePickupDepot(saved)||actualStageValue):actualStageValue||input?.value||saved[key]||saved[id]||'').trim();
-    const row=document.createElement('div');row.className='aes-summary-item';const name=document.createElement('small');name.textContent=label;const content=document.createElement('strong');content.textContent=id==='fumigationDocumentType'?({certificate:'Certificado',declaration:'Declaração'}[value]||'Não informado'):fmt(value,input);row.append(name,content);grid.append(row)
+    const row=document.createElement('div');row.className='aes-summary-item';const name=document.createElement('small');name.textContent=label;const content=document.createElement('strong');content.textContent=id==='fumigationDocumentType'?({certificate:'Certificado Fitossanitário',declaration:'Declaração de Fumigação'}[value]||'Não informado'):fmt(value,input);row.append(name,content);grid.append(row)
    }
    details.append(grid);const footer=document.createElement('div');footer.className='aes-summary-footer';const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='Editar esta seção';edit.onclick=()=>$(group.target)?.scrollIntoView({behavior:'smooth',block:'center'});   footer.append(edit);
    const calendars=group.title.startsWith('4.')?[
@@ -18077,7 +18078,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </style>
 <script src="js/cargo-document-weights.js?v=20261214-1"></script>
 <script src="js/broker-pdf-editor.js?v=20261215-voyage"></script>
-<script src="js/broker-certificates.js?v=20261221-fumigation-document"></script>
+<script src="js/broker-certificates.js?v=20261221-fumigation-declaration"></script>
 <script src="js/house-bill-of-lading.js?v=20261221-shipping-fields"></script>
 <script src="js/broker-unitization.js?v=20261214-last-version"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>

@@ -128,7 +128,9 @@
     const emblem = new URL('assets/certificates/phyto-emblem.png', document.baseURI).href;
     const showTreatment=program.fumigationDocumentType==='certificate';
     const fumigationDuration = showTreatment?[program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / '):'';
-    const certTreatment=value=>showTreatment?value:'';
+    // Treatment fields are sourced only from the saved fumigation task.
+    // Do not expose them to saved PDF overrides, especially for declarations.
+    const treatmentField=(label,value)=>`<div class="field"><b>${label}</b><div>${esc(showTreatment?value:'')}</div></div>`;
     return `<main class="phyto">
       <div class="form government">
         <img class="phyto-logo" alt="Brasão do Brasil" src="${esc(emblem)}">
@@ -165,14 +167,14 @@
       ${band('TRATAMENTO DE DESINFESTAÇÃO E/OU DESINFECÇÃO / DISINFESTATION AND/OR DISINFECTION TREATMENT')}
       <div class="form">
         <div class="grid treatment">
-          ${field('12. Data do tratamento / Date of treatment', certTreatment(date(program.fumigationDate)))}
-          ${field('13. Produto Químico (ingrediente ativo) / Chemical (active ingredient)', certTreatment(details.fumigation_active_ingredient || program.fumigationTreatment))}
-          ${field('14. Concentração / Concentration', certTreatment(program.fumigationDosage))}
-          ${field('15. Duração e Temperatura / Duration and Temperature', fumigationDuration)}
+          ${treatmentField('12. Data do tratamento / Date of treatment', date(program.fumigationDate))}
+          ${treatmentField('13. Produto Químico (ingrediente ativo) / Chemical (active ingredient)', details.fumigation_active_ingredient || program.fumigationTreatment)}
+          ${treatmentField('14. Concentração / Concentration', program.fumigationDosage)}
+          ${treatmentField('15. Duração e Temperatura / Duration and Temperature', fumigationDuration)}
         </div>
         <div class="grid two">
-          ${field('16. Tratamento / Treatment', certTreatment(program.fumigationTreatment ? 'FUMIGAÇÃO / FUMIGATION' : ''))}
-          ${field('17. Informação Adicional / Additional Information', certTreatment(details.fumigation_additional_information))}
+          ${treatmentField('16. Tratamento / Treatment', program.fumigationTreatment ? 'FUMIGAÇÃO / FUMIGATION' : '')}
+          ${treatmentField('17. Informação Adicional / Additional Information', details.fumigation_additional_information)}
         </div>
       </div>
       <div class="form phyto-issue">
@@ -187,8 +189,9 @@
     </main>`;
   }
 
-  function fumigation(d) {
+  function fumigation(d, declaration = false) {
     const {details, order, program} = d;
+    if (declaration && program.fumigationDocumentType !== 'declaration') throw Error('Selecione Declaração na tarefa de fumigação desta ordem.');
     const treatmentLocation = details.fumigation_location || program.fumigationLocation;
     const endDate = program.conclusionDate || program.fumigationConclusionDate;
     const endTime = program.conclusionTime || program.fumigationConclusionTime;
@@ -196,9 +199,9 @@
     const timeRow = (start, end) => `<tr class="times"><th scope="row">START TIME</th><td>${esc(start)}</td><th scope="row">CONCLUSION</th><td>${esc(end)}</td></tr>`;
     const treatmentRow = (label, value) => `<tr><th scope="row">${label}</th><td colspan="3">${esc(value)}</td></tr>`;
     return `<main class="fumigation">
-      <h1>FUMIGATION / FUMIGAÇÃO</h1>
-      <p class="fumigation-number"><b>No <span data-broker-field="Número do certificado">${esc(details.fumigation_certificate_number)}</span></b></p>
-      <p><b>We hereby certify that the undermentioned goods, installations or accommodations are treated according to international regulations and under the supervision of the Ministry of Agriculture.</b></p>
+      <h1>${declaration?'FUMIGATION DECLARATION / DECLARAÇÃO DE FUMIGAÇÃO':'FUMIGATION / FUMIGAÇÃO'}</h1>
+      <p class="fumigation-number"><b>No <span data-broker-field="${declaration?'Número da declaração':'Número do certificado'}">${esc(declaration?details.fumigation_declaration_number:details.fumigation_certificate_number)}</span></b></p>
+      ${declaration?'<p><b>Fumigation details for the shipment identified below — draft for verification and signature by the responsible company.</b></p>':'<p><b>We hereby certify that the undermentioned goods, installations or accommodations are treated according to international regulations and under the supervision of the Ministry of Agriculture.</b></p>'}
       <table class="fumigation-shipment" data-broker-table="Embarque"><tbody>${rows([
         ['VESSEL', d.vessel], ['VOYAGE', d.voyage], ['SHIPPER', party(d.exporter)], ['DESCRIPTION OF GOODS', d.product],
         ['QUANTITY OF PACKAGES', [d.packages, d.containerCount && 'IN ' + d.containerCount + ' CONTAINERS'].filter(Boolean).join(', ')],
@@ -207,9 +210,10 @@
         ['ALSO NOTIFY', d.alsoNotify], ['HOUSE BILL OF LADING', d.bill], ['LOT NUMBER', order.order], ['H.S. CODE', d.hsCode]
       ])}</tbody></table>
       <table class="fumigation-treatment" data-broker-table="Tratamento"><colgroup><col style="width:27.5%"><col style="width:26%"><col style="width:20%"><col style="width:26.5%"></colgroup><tbody>
+        ${declaration?treatmentRow('FUMIGATION COMPANY',program.fumigationCompany):''}
         ${treatmentRow('DATE OF FUMIGATION', date(program.fumigationDate))}
         ${timeRow(program.fumigationTime, conclusion)}
-        ${treatmentRow('DATE OF VENTILATION', date(details.fumigation_ventilation_date || program.fumigationVentilationDate))}
+        ${treatmentRow('DATE OF VENTILATION', date(details.fumigation_ventilation_date || program.fumigationVentilationDate || program.conclusionDate))}
         ${timeRow(details.fumigation_ventilation_start || program.fumigationVentilationTime, details.fumigation_ventilation_end || program.fumigationVentilationConclusionTime)}
         ${treatmentRow('LOCAL OF TREATMENT', treatmentLocation)}
         ${treatmentRow('PLACE', details.fumigation_address || program.fumigationAddress)}
@@ -220,6 +224,7 @@
         ${treatmentRow('CONTAINERS NUMBERS', d.containerList)}
       </tbody></table>
       <p class="fumigation-issue">Place and date: <span data-broker-field="Place and date">${esc([details.fumigation_issue_place, date(details.fumigation_issue_date)].filter(Boolean).join(', '))}</span></p>
+      ${declaration?'<p style="margin-top:28px;text-align:right">____________________________________<br>Responsible company / Authorized signature</p>':''}
     </main>`;
   }
 
@@ -314,5 +319,19 @@
 
   window.generateFiepOriginDraft = openEditor => showCertificate('origin', 'Certificate of Origin', origin, openEditor);
   window.generateMapaPhytoDraft = openEditor => showCertificate('phyto', 'Phytosanitary Certificate', phyto, openEditor);
-  window.generateFumigationCertificate = openEditor => showCertificate('fumigation', 'Fumigation Certificate', fumigation, openEditor, 'letter');
+  function refreshFumigationDocuments() {
+    const row=document.getElementById('brokerFumigationDeclarationRow');
+    if(!row)return;
+    const order=document.getElementById('brokerOrder')?.value;
+    const program=window.aesOperationalCalendar?.read?.('aesShippingPrograms')?.find(item=>item.order===order)||{};
+    const task=window.aesFumigationTaskData?.(order,program);
+    const visible=(task?.fumigationDocumentType??program.fumigationDocumentType)==='declaration';
+    row.hidden=!visible;
+    row.style.display=visible?'':'none';
+  }
+  window.aesRefreshFumigationDocuments=refreshFumigationDocuments;
+  window.addEventListener('aes-shipping-program-updated',refreshFumigationDocuments);
+  window.addEventListener('aes-contracts-updated',refreshFumigationDocuments);
+  window.generateFumigationDeclaration = openEditor => showCertificate('fumigation-declaration', 'Fumigation Declaration', data=>fumigation(data,true), openEditor, 'letter');
+  window.generateFumigationCertificate = openEditor => showCertificate('fumigation', 'Fumigation Certificate', data=>fumigation(data,false), openEditor, 'letter');
 })();
