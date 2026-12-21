@@ -18,6 +18,11 @@
       loadPackingShipment(order), aesLoadBrokerDocumentCargo(order)
     ]);
     const {details, booked, savedBL, program} = shipment;
+    await window.aesOperationalCalendar?.refresh?.();
+    const sharedProgram=window.aesOperationalCalendar?.read?.('aesShippingPrograms')?.find(item=>item.order===order.order)||{};
+    const currentProgram={...program,...sharedProgram};
+    const fumigation=window.aesFumigationTaskData?.(order.order,currentProgram)||{};
+    const effectiveProgram={...currentProgram,...fumigation};
     const containers = weights.containers;
     const sum = (keys, fallback) => {
       if (!containers.length) return format(fallback);
@@ -36,7 +41,7 @@
     const loading = booked.brPOL || order.origin;
     const discharge = booked.brPOD || order.destiny;
     return {
-      order, details, program: program || {}, exporter, importer: order.importer,
+      order, details, program: effectiveProgram, exporter, importer: order.importer,
       consigneeName: consigneeType === 'to_order' ? 'TO ORDER' : consigneeType === 'bank' ? 'TO ORDER OF BANK' : party(shipment.consignee),
       notify: party(shipment.notify1, labeled('ACID NO.', acid), labeled('IMPORT PERMIT', permit)),
       alsoNotify: party(shipment.notify2), acid, permit, loading, discharge,
@@ -121,7 +126,9 @@
   function phyto(d) {
     const {details, program} = d;
     const emblem = new URL('assets/certificates/phyto-emblem.png', document.baseURI).href;
-    const fumigationDuration = [program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / ');
+    const showTreatment=program.fumigationDocumentType==='certificate';
+    const fumigationDuration = showTreatment?[program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / '):'';
+    const certTreatment=value=>showTreatment?value:'';
     return `<main class="phyto">
       <div class="form government">
         <img class="phyto-logo" alt="Brasão do Brasil" src="${esc(emblem)}">
@@ -158,14 +165,14 @@
       ${band('TRATAMENTO DE DESINFESTAÇÃO E/OU DESINFECÇÃO / DISINFESTATION AND/OR DISINFECTION TREATMENT')}
       <div class="form">
         <div class="grid treatment">
-          ${field('12. Data do tratamento / Date of treatment', date(program.fumigationDate))}
-          ${field('13. Produto Químico (ingrediente ativo) / Chemical (active ingredient)', details.fumigation_active_ingredient || program.fumigationTreatment)}
-          ${field('14. Concentração / Concentration', program.fumigationDosage)}
+          ${field('12. Data do tratamento / Date of treatment', certTreatment(date(program.fumigationDate)))}
+          ${field('13. Produto Químico (ingrediente ativo) / Chemical (active ingredient)', certTreatment(details.fumigation_active_ingredient || program.fumigationTreatment))}
+          ${field('14. Concentração / Concentration', certTreatment(program.fumigationDosage))}
           ${field('15. Duração e Temperatura / Duration and Temperature', fumigationDuration)}
         </div>
         <div class="grid two">
-          ${field('16. Tratamento / Treatment', program.fumigationTreatment ? 'FUMIGAÇÃO / FUMIGATION' : '')}
-          ${field('17. Informação Adicional / Additional Information', details.fumigation_additional_information)}
+          ${field('16. Tratamento / Treatment', certTreatment(program.fumigationTreatment ? 'FUMIGAÇÃO / FUMIGATION' : ''))}
+          ${field('17. Informação Adicional / Additional Information', certTreatment(details.fumigation_additional_information))}
         </div>
       </div>
       <div class="form phyto-issue">
