@@ -698,7 +698,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <section id="user" class="view">
         <div class="pagehead"><div><h1>USER</h1><div class="sub">Cadastro central de usuários, empresas e locais usados pelo sistema.</div></div><button class="btn primary" onclick="clearUser()">+ Novo USER</button></div>
         <div class="card">
-          <div class="tabs"><button class="tab active" data-tab="userform">Cadastro</button><button class="tab" data-tab="userlist">Lista de USER</button></div>
+          <div class="tabs"><button class="tab active" data-tab="userform">Cadastro</button><button class="tab" data-tab="userlist">Lista de USER</button><button class="tab" type="button" data-tab="aesMailIntegrationPane" id="aesMailIntegrationTab" data-no-translate>Integrações</button></div>
           <div id="userform" class="tabpane active">
             <div class="grid2">
               <div><label>Perfil</label><select id="uProfile"><option>Administrador</option><option>Exportador</option><option>Importador</option><option>Notify</option><option>Consignee</option><option>Transportadora</option><option value="Porto / Terminal / Local" data-no-translate>Terminal / Depot</option><option>Empresa de Fumigação</option><option>Agente de Carga</option><option>Armador</option></select></div>
@@ -729,7 +729,21 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <tr data-profile="Terminal / Depot"><td><span class="badge purple">Terminal / Depot</span></td><td>Paranaguá Port</td><td>Paranaguá Port Area</td><td>Brazil</td><td>-</td><td>-</td><td>-</td><td><span class="badge ok">Active</span></td></tr>
             </tbody></table></div>
           </div>
-        </div>
+        <div id="aesMailIntegrationPane" class="tabpane" data-no-translate>
+<div class="card" style="margin:0;padding:14px">
+<h3 style="margin:0 0 12px">Integração de e-mail</h3>
+<div class="grid2" style="gap:12px;align-items:start">
+<div><label>Administrador logado</label><div id="aesMailIntegrationSender" style="font-weight:600;padding:8px 0">—</div></div>
+<div><label>Situação da conexão</label><div id="aesMailIntegrationState" role="status" style="font-weight:600;padding:8px 0">Aguardando consulta</div></div>
+<div><label for="aesMailIntegrationProvider">Provedor de e-mail</label><select id="aesMailIntegrationProvider" disabled><option value="microsoft">Outlook / Hotmail / Microsoft 365</option><option value="google">Gmail / Google Workspace</option></select></div>
+<div><label for="aesMailIntegrationClientId">Client ID do aplicativo (configuração geral)</label><input id="aesMailIntegrationClientId" autocomplete="off" disabled></div>
+</div>
+<div id="aesMailIntegrationInstructions" class="sub" style="margin:8px 0"></div>
+<div class="toolbar" style="margin:8px 0 14px"><button id="aesMailIntegrationSave" class="btn" type="button" disabled>Salvar configuração geral</button><a class="btn" href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Portal Microsoft Entra</a></div>
+<div style="border-top:1px solid #dfe5ec;padding-top:12px">
+<div class="sub" style="margin-bottom:8px">Cada administrador conecta exclusivamente o próprio e-mail de login. A autorização é individual e pode expirar. Não informe senha nem segredo de cliente no sistema.</div>
+<div class="toolbar"><button id="aesMailIntegrationConnect" class="btn primary" type="button" disabled>Conectar e-mail</button><button id="aesMailIntegrationTest" class="btn" type="button" disabled>Testar conexão</button><button id="aesMailIntegrationDisconnect" class="btn" type="button" disabled>Desconectar</button></div>
+</div></div></div></div>
       </section>
 
       <section id="bank" class="view">
@@ -5349,7 +5363,7 @@ function notify(msg){
 function openLookup(id){lookupTarget=id;document.getElementById('lookupModal').classList.add('open')}
 function closeLookup(){document.getElementById('lookupModal').classList.remove('open')}
 function pickLookup(v){if(lookupTarget)document.getElementById(lookupTarget).value=v;closeLookup()}
-function clearUser(){document.querySelectorAll('#user input').forEach(i=>i.value='');notify('Novo cadastro USER iniciado.')}
+function clearUser(){document.querySelectorAll('#userform input').forEach(i=>i.value='');notify('Novo cadastro USER iniciado.')}
 function showVessels(){
   const box=document.getElementById('vesselTable'),hint=document.getElementById('vesselHint');
   const origin=document.getElementById('origin').value.trim(),destination=document.getElementById('destination').value.trim();
@@ -17344,7 +17358,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 <script src="js/finance-orders-payments-excel.js?v=20261206-finance-header"></script>
 <script src="js/finance-dre.js?v=20261121-1"></script>
 <script src="js/claim-evidence.js?v=20261126-claim-pdf"></script>
-<script src="js/export-email-alerts.js?v=booking-admin-email-html-20261221"></script>
+<script src="js/export-email-alerts.js?v=alerts-20261221-central-mail"></script>
 <style id="tradeCompactFilters20261125">
 #aesTraderList{padding:10px 12px}
 #aesTraderList .aes-trade-tabs{margin-top:6px;margin-bottom:4px;gap:2px}
@@ -18247,5 +18261,6 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 #scheduledOrdersListTable .aes-programmed-actions{white-space:nowrap;min-width:190px}
 #scheduledOrdersListTable .aes-programmed-actions .btn{font-size:11px;min-height:26px;padding:4px 7px}
 </style>
+<script src="js/admin-email-integration.js?v=20261221-central"></script>
 </body>
 </html>

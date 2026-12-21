@@ -1,0 +1,418 @@
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id),client=()=>window.aesSharedClient;
+  function addresses(company) {
+    const contacts = Array.isArray(company?.contacts) ? company.contacts : [];
+    return [...new Set([company?.email, ...contacts.map(contact => contact?.email)]
+      .map(value => String(value || '').trim().toLowerCase())
+      .filter(value => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(value)))];
+  }
+
+  // Booking customer notification: reuse the existing customer report and the
+  // confirmed-save event; do not send anything until the operator chooses.
+  function installBookingNotification() {
+    const openBooking = window.aesOpenConfirmedBookingFromList;
+    const saveBooking = window.aesBookingSaveConfirmedFromList;
+    const viewBooking = window.aesViewCustomerBooking;
+    if (![openBooking, saveBooking, viewBooking].every(fn => typeof fn === 'function')) return;
+    let editor = null;
+    let loadingRecipient = 0;
+    let saving = false;
+    const modal = () => $('brBookingModal');
+    const orderRow = order => Array.from(document.querySelectorAll('#bookingRequestOrdersTable tr[data-order-number]'))
+      .find(row => row.dataset.orderNumber === order);
+    const detailsButton = order => orderRow(order)?.querySelector('button[onclick="aesViewCustomerBooking(this)"]');
+    const field = (report, name) => Array.from(report.querySelectorAll('.br-share-field'))
+      .find(node => node.querySelector('small')?.textContent.trim() === name)?.querySelector('strong')?.textContent.trim() || '';
+    const htmlEscape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+    const outlookOwnerKey = 'aes-booking-outlook-app-user';
+
+    const outlookScope = ['Mail.Send'];
+    const gmailScope = 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.send';
+    const outlookRedirect = new URL('email-auth.html', location.href).href;
+    let outlookApp = null, outlookId = '', outlookLoading = null, outlookSdk = null;
+    let googleSdk = null, googleToken = null, bookingSending = false;
+    let sharedConfig={microsoft_client_id:'',google_client_id:''};
+    const getClientId=()=>sharedConfig.microsoft_client_id||'';
+    const getGoogleId=()=>sharedConfig.google_client_id||'';
+    async function readMailConfig(){
+      const {data,error}=await client().from('aes_mail_integration_config').select('microsoft_client_id,google_client_id').eq('id',true).single();
+      if(error)throw Error('Não foi possível carregar a integração central. '+error.message);
+      sharedConfig=data||{};return sharedConfig;
+    }
+    function selectedProvider(owner){
+      const saved=localStorage.getItem('aes-booking-provider-'+owner.id);
+      return ['microsoft','google'].includes(saved)?saved:'microsoft';
+    }
+    const providerName=provider=>provider==='google'?'Gmail':'Outlook';
+    const configured=provider=>provider==='google'?validGoogleId(getGoogleId()):validClientId(getClientId());
+    const validClientId = id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+    const validGoogleId = id => /^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(id);
+    const appUser = async () => {
+      if(!client())throw Error('Conexão indisponível.');
+      const {data,error} = await client().auth.getUser();
+      const user=data?.user;
+      if(error||!user?.id||!user.email)throw Error('Entre no sistema antes de conectar ou enviar o e-mail.');
+      const member=await client().from('app_members').select('role,active').eq('user_id',user.id).maybeSingle();
+      if(member.error||member.data?.role!=='admin'||!member.data?.active)throw Error('Somente administradores ativos podem enviar e-mails.');
+      const email=user.email.trim().toLowerCase();
+      if(!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))throw Error('E-mail do administrador inválido.');
+      return {id:user.id,email};
+    };
+    const senderAccount = (app,owner) => sessionStorage.getItem(outlookOwnerKey) === owner.id
+      ? app?.getAllAccounts().find(a => String(a.username).toLowerCase() === owner.email) : null;
+    async function outlookClient() {
+      const id = getClientId();
+      if (!validClientId(id)) throw Error('Configure o ID do aplicativo Microsoft primeiro.');
+      if (outlookApp && outlookId === id) return outlookApp;
+      if (outlookLoading) await outlookLoading;
+      if (outlookApp && outlookId === id) return outlookApp;
+      outlookLoading = (async () => {
+        if (!outlookSdk) outlookSdk = import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm').catch(error => { outlookSdk=null; throw error; });
+        const {PublicClientApplication} = await outlookSdk;
+        const app = new PublicClientApplication({auth:{clientId:id,authority:'https://login.microsoftonline.com/common',redirectUri:outlookRedirect},cache:{cacheLocation:'sessionStorage'}});
+        await app.initialize();
+        outlookId=id; outlookApp=app;
+      })();
+      try { await outlookLoading; return outlookApp; } finally { outlookLoading=null; }
+    }
+    function loadGoogle() {
+      if(window.google?.accounts?.oauth2)return Promise.resolve(window.google.accounts.oauth2);
+      if(!googleSdk)googleSdk=new Promise((resolve,reject)=>{
+        const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+        s.onload=()=>window.google?.accounts?.oauth2?resolve(window.google.accounts.oauth2):reject(Error('SDK Google indisponível.'));
+        s.onerror=()=>reject(Error('Não foi possível carregar o Google.'));document.head.append(s);
+      }).catch(error=>{googleSdk=null;throw error;});
+      return googleSdk;
+    }
+    const googleReady=owner=>googleToken?.owner===owner.id&&googleToken?.email===owner.email&&googleToken?.clientId===getGoogleId()&&googleToken.expires>Date.now()+60000;
+    async function connectGoogle(owner) {
+      const oauth=await loadGoogle();
+      const result=await new Promise((resolve,reject)=>{
+        oauth.initTokenClient({client_id:getGoogleId(),scope:gmailScope,login_hint:owner.email,include_granted_scopes:false,
+          callback:r=>r.error?reject(Error('Autorização Google não concluída.')):resolve(r),
+          error_callback:()=>reject(Error('Janela de autorização não concluída.'))}).requestAccessToken({prompt:'select_account'});
+      });
+      if (!oauth.hasGrantedAllScopes(result,'https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com/auth/userinfo.email'))throw Error('Autorize o envio e a identificação do e-mail.');
+      const check=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+result.access_token}});
+      if(!check.ok)throw Error('Não foi possível validar a conta Google.');
+      const info=await check.json();
+      if(!info.email_verified||String(info.email).toLowerCase()!==owner.email)throw Error('Conecte exatamente o e-mail do administrador: '+owner.email);
+      googleToken={owner:owner.id,email:owner.email,clientId:getGoogleId(),token:result.access_token,expires:Date.now()+Number(result.expires_in)*1000};
+    }
+    function mimeBase64(value){
+      const bytes=new TextEncoder().encode(value);let raw='';
+      for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      return btoa(raw);
+    }
+    function gmailRaw(sender,recipient,subject,body,attachment){
+      const wrap=s=>s.match(/.{1,76}/g)?.join('\r\n')||'';
+      const boundary='booking_'+crypto.randomUUID();
+      const headers=['From: '+sender,'To: '+recipient,'Subject: =?UTF-8?B?'+mimeBase64(subject)+'?=','MIME-Version: 1.0'];
+      const text=['Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(mimeBase64(body))];
+      let lines;
+      if(attachment)lines=[...headers,'Content-Type: multipart/related; boundary="'+boundary+'"','','--'+boundary,...text,'--'+boundary,'Content-Type: image/png; name="exporter-logo.png"','Content-Transfer-Encoding: base64','Content-ID: <exporter-logo>','Content-Disposition: inline; filename="exporter-logo.png"','',wrap(attachment.contentBytes),'--'+boundary+'--',''];
+      else lines=[...headers,...text,''];
+      return mimeBase64(lines.join('\r\n')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
+    function richBody(report, logoSrc='') {
+      const sections = Array.from(report.querySelectorAll('section'));
+      const logo = logoSrc ? '<p style="margin:0 0 8px"><img alt="Exporter logo" src="'+htmlEscape(logoSrc)+'" height="58" style="display:block;height:58px;width:auto;max-width:155px;object-fit:contain;border:0"></p>' : '';
+      const html = '<div lang="en" style="font:12px/1.4 Arial,sans-serif;color:#17344e;background:#ffffff;max-width:800px">'+logo+
+        '<h2 style="font: bold 20px/1.4 Arial,sans-serif;color:#153d66;margin:0 0 4px">'+htmlEscape(report.querySelector('h2')?.textContent)+'</h2>'+
+        sections.map(section => {
+          const cells = Array.from(section.querySelectorAll('.br-share-field')).map(node =>
+            '<td width="50%" valign="top" style="border:1px solid #c3d5e5;padding:5px 8px;width:50%;vertical-align:top;word-wrap:break-word"><span style="font:600 10px/1.4 Arial,sans-serif;color:#52677a">'+htmlEscape(node.querySelector('small')?.textContent)+'</span><br><strong style="font:bold 12px/1.4 Arial,sans-serif;color:#17344e">'+htmlEscape(node.querySelector('strong')?.textContent)+'</strong></td>');
+          const rows=[]; for (let i=0;i<cells.length;i+=2) rows.push('<tr>'+cells[i]+(cells[i+1]||'<td width="50%" style="width:50%">&nbsp;</td>')+'</tr>');
+          return '<table width="100%" cellspacing="0" cellpadding="0" role="presentation" style="border-collapse:collapse;width:100%;table-layout:fixed;margin:12px 0 0;mso-table-lspace:0pt;mso-table-rspace:0pt"><tr><td colspan="2" bgcolor="#e6eef7" style="font:bold 12px/1.4 Arial,sans-serif;padding:6px 8px;text-align:left;background-color:#e6eef7;border:1px solid #c3d5e5;color:#143f63">'+htmlEscape(section.querySelector('h3')?.textContent)+'</td></tr>'+rows.join('')+'</table>';
+        }).join('')+Array.from(report.querySelectorAll('p')).map(p=>'<p style="font:11px/1.4 Arial,sans-serif;color:#52677a;margin:10px 0">'+htmlEscape(p.textContent)+'</p>').join('')+'</div>';
+      const text = [report.querySelector('h2')?.textContent,'',...sections.flatMap(section => [section.querySelector('h3')?.textContent,...Array.from(section.querySelectorAll('.br-share-field')).map(node=>node.querySelector('small')?.textContent+': '+node.querySelector('strong')?.textContent),'']),...Array.from(report.querySelectorAll('p')).map(p=>p.textContent)].join('\n');
+      return {html,text};
+    }
+    async function inlineLogo(report) {
+      const img=report.querySelector('img');
+      if (!img) return null;
+      const src=img.getAttribute('src')||'';
+      if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(src)) throw Error('Logo inválido.');
+      const image=new Image();
+      image.src=src;
+      await image.decode();
+      const scale=Math.min(1,310/image.naturalWidth,116/image.naturalHeight);
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      const contentBytes=canvas.toDataURL('image/png').split(',')[1];
+      return {'@odata.type':'#microsoft.graph.fileAttachment',name:'exporter-logo.png',contentType:'image/png',contentId:'exporter-logo',isInline:true,contentBytes};
+    }
+    async function registeredEmails(order) {
+      if (!client()) throw Error('Conexão indisponível.');
+      const {data:contract,error:contractError}=await client().from('contracts').select('importer_id,status').eq('order_number',order).maybeSingle();
+      if (contractError) throw contractError;
+      if (!contract?.importer_id || contract.status==='cancelled') throw Error('Ordem sem importador ativo.');
+      const {data:company,error:companyError}=await client().from('companies').select('email,contacts,status').eq('id',contract.importer_id).maybeSingle();
+      if (companyError) throw companyError;
+      return String(company?.status||'').toLowerCase()==='inactive'?[]:addresses(company);
+    }
+
+
+    async function connected(owner,provider){
+      if(!configured(provider))return false;
+      if(provider==='google'){await loadGoogle();return Boolean(googleReady(owner));}
+      const app=await outlookClient();return Boolean(senderAccount(app,owner));
+    }
+    async function acquireMailToken(owner,provider){
+      if(provider==='google'){
+        if(!googleReady(owner))throw Error('Sessão expirada. Conecte o Gmail em Cadastro > Integrações.');
+        return googleToken.token;
+      }
+      const app=await outlookClient(),account=senderAccount(app,owner);
+      if(!account)throw Error('Conecte o Outlook em Cadastro > Integrações.');
+      let result;try{result=await app.acquireTokenSilent({account,scopes:outlookScope});}
+      catch{throw Error('Sessão expirada. Reconecte o Outlook em Cadastro > Integrações.');}
+      if(String(result.account?.username).toLowerCase()!==owner.email)throw Error('Remetente diferente do administrador logado.');
+      return result.accessToken;
+    }
+    function installIntegrationTab(){
+      const tab=$('aesMailIntegrationTab'),pane=$('aesMailIntegrationPane');
+      if(!tab||!pane)return;
+      const sender=$('aesMailIntegrationSender'),state=$('aesMailIntegrationState'),provider=$('aesMailIntegrationProvider'),input=$('aesMailIntegrationClientId'),save=$('aesMailIntegrationSave'),connect=$('aesMailIntegrationConnect'),disconnect=$('aesMailIntegrationDisconnect'),test=$('aesMailIntegrationTest'),instructions=$('aesMailIntegrationInstructions');
+      let owner=null,request=0,busy=false;
+      const setButtons=(ready=false)=>{
+        const allowed=!!owner&&!busy;
+        provider.disabled=!allowed;input.disabled=!allowed;save.disabled=!allowed;
+        connect.disabled=!allowed||!configured(provider.value)||ready;
+        disconnect.disabled=!allowed||!ready;test.disabled=!allowed||!ready;
+      };
+      const fields=()=>{
+        const google=provider.value==='google';
+        input.value=google?getGoogleId():getClientId();
+        input.placeholder=google?'….apps.googleusercontent.com':'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
+        instructions.textContent=google?'Google Cloud: habilite Gmail API e configure o OAuth Client ID Web com origem '+location.origin+'.':'Microsoft Entra: registre um aplicativo que aceite contas pessoais e corporativas, plataforma SPA, permissão delegada Mail.Send. URI de redirecionamento: '+outlookRedirect+'.';
+      };
+      const refresh=async()=>{
+        const id=++request;
+        owner=null;setButtons();state.textContent='Identificando administrador…';sender.textContent='—';
+        try{
+          const user=await appUser();await readMailConfig();if(id!==request)return;
+          owner=user;sender.textContent=user.email;provider.value=selectedProvider(user);fields();
+          if(!configured(provider.value)){state.textContent='API não configurada';setButtons();return;}
+          state.textContent='Verificando conexão…';
+          const ready=await connected(user,provider.value);if(id!==request)return;
+          state.textContent=ready?'Conectado nesta sessão':'Aguardando autorização neste navegador';
+          setButtons(ready);
+        }catch(error){if(id!==request)return;owner=null;state.textContent=error.message;setButtons();}
+      };
+      tab.addEventListener('click',()=>void refresh());
+      provider.onchange=()=>{if(owner){localStorage.setItem('aes-booking-provider-'+owner.id,provider.value);void refresh();}};
+      save.onclick=async()=>{
+        if(!owner||busy)return;
+        const id=input.value.trim(),google=provider.value==='google';
+        if(!(google?validGoogleId(id):validClientId(id))){state.textContent='Informe um Client ID válido.';return;}
+        if(!window.confirm('Salvar este identificador público para todos os administradores deste sistema?'))return;
+        busy=true;setButtons();
+        try{
+          const actual=await appUser();if(actual.id!==owner.id)throw Error('Sessão alterada.');
+          const {data,error}=await client().from('aes_mail_integration_config').update(google?{google_client_id:id}:{microsoft_client_id:id}).eq('id',true).select('id').single();
+          if(error||!data)throw Error(error?.message||'Não foi possível salvar.');
+          if(google)googleToken=null;else{if(outlookApp)await outlookApp.clearCache();sessionStorage.removeItem(outlookOwnerKey);outlookApp=null;}
+          busy=false;await refresh();
+          state.textContent='Identificador salvo para todos os administradores. Conecte sua conta.';
+        }catch(error){busy=false;state.textContent=error.message;setButtons();}
+      };
+      connect.onclick=async()=>{
+        if(!owner||busy)return;
+        const selected=provider.value,user=owner;busy=true;setButtons();state.textContent='Aguardando autorização…';
+        try{
+          if(selected==='google')await connectGoogle(user);
+          else{
+            const app=await outlookClient();
+            const response=await app.loginPopup({scopes:outlookScope,loginHint:user.email,prompt:'select_account'});
+            if(String(response.account?.username).toLowerCase()!==user.email){
+              await app.clearCache();sessionStorage.removeItem(outlookOwnerKey);
+              throw Error('Conecte exatamente o e-mail do administrador: '+user.email);
+            }
+            sessionStorage.setItem(outlookOwnerKey,user.id);
+          }
+          const actual=await appUser();if(actual.id!==user.id||actual.email!==user.email)throw Error('Sessão alterada.');
+          busy=false;await refresh();
+        }catch(error){busy=false;state.textContent=error.message||'Autorização não concluída.';setButtons();}
+      };
+      disconnect.onclick=async()=>{
+        if(!owner||busy)return;busy=true;setButtons();
+        try{if(provider.value==='google')googleToken=null;else{if(outlookApp)await outlookApp.clearCache();sessionStorage.removeItem(outlookOwnerKey);}busy=false;await refresh();}
+        catch(error){busy=false;state.textContent=error.message;setButtons();}
+      };
+      test.onclick=async()=>{
+        if(!owner||busy)return;busy=true;setButtons();state.textContent='Testando autorização…';
+        try{const user=await appUser();if(user.id!==owner.id||user.email!==owner.email)throw Error('Sessão alterada.');await readMailConfig();await acquireMailToken(user,provider.value);state.textContent='Autorização de envio confirmada. Nenhum e-mail enviado.';busy=false;setButtons(true);}
+        catch(error){busy=false;state.textContent=error.message;setButtons(false);}
+      };
+      client()?.auth.onAuthStateChange((event)=>{
+        if(event==='SIGNED_OUT'){request++;owner=null;googleToken=null;sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)void outlookApp.clearCache().catch(()=>{});state.textContent='Sessão encerrada';sender.textContent='—';input.value='';setButtons();}
+      });
+    }
+    installIntegrationTab();
+    function addOutlookControls(dialog, send, status, contactList, order, report, token) {
+      let panel=$('brCustomerOutlook');
+      if (!panel) {
+        panel=document.createElement('div');panel.id='brCustomerOutlook';
+        panel.style.cssText='border:1px solid #c3d5e5;border-radius:6px;padding:8px;margin-top:8px';
+        panel.innerHTML='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong style="font-size:12px" id="brMailSender">Remetente: administrador logado</strong><span id="brOutlookState" class="sub" role="status"></span><button type="button" class="btn" id="brOpenMailIntegration">Cadastro · Integrações</button></div>';
+        dialog.querySelector('.br-share-email').insertBefore(panel,dialog.querySelector('.br-share-actions'));
+      }
+      const state=$('brOutlookState'),open=$('brOpenMailIntegration');
+      let owner=null,provider='microsoft',ready=false,sending=false,recipientReady=false;
+      const active=()=>token===loadingRecipient && dialog.open;
+      const update=()=>{if(active())send.disabled=bookingSending||sending||!ready||!recipientReady||!contactList.value;};
+      open.onclick=()=>{if(bookingSending)return;dialog.close();document.querySelector('.navbtn[data-view="user"]')?.click();$('aesMailIntegrationTab')?.click();};
+      send.onclick=async()=>{
+        if(!active()||!owner||!ready||!recipientReady||bookingSending)return;
+        const recipient=contactList.value,subject=report.dataset.subject||'',google=provider==='google',service=providerName(provider);
+        if(!recipient||!subject)return;
+        sending=bookingSending=true;update();send.textContent='Enviando…';
+        const close=$('brCustomerClose');close.disabled=true;contactList.disabled=true;open.disabled=true;
+        const cancelDuringSend=e=>e.preventDefault();dialog.addEventListener('cancel',cancelDuringSend);
+        const snapshot=report.cloneNode(true);
+        let attempted=false;
+        try{
+          const actual=await appUser();
+          if(actual.id!==owner.id||actual.email!==owner.email)throw Error('Sessão alterada. Abra os detalhes novamente.');
+          if(!(await registeredEmails(order)).includes(recipient))throw Error('O destinatário foi alterado no cadastro. Feche e abra os detalhes novamente.');
+          await readMailConfig();
+          let access;
+          try{access=await acquireMailToken(owner,provider);}catch(error){ready=false;throw error;}
+          const attachment=await inlineLogo(snapshot),body=richBody(snapshot,attachment?'cid:exporter-logo':'').html;
+          const latest=await appUser();
+          if(latest.id!==owner.id||latest.email!==owner.email||!active())throw Error('A sessão do sistema foi alterada. Abra os detalhes novamente.');
+          const url=google?'https://gmail.googleapis.com/gmail/v1/users/me/messages/send':'https://graph.microsoft.com/v1.0/me/sendMail';
+          const payload=google?{raw:gmailRaw(owner.email,recipient,subject,body,attachment)}:{message:{subject,body:{contentType:'HTML',content:body},toRecipients:[{emailAddress:{address:recipient}}],...(attachment?{attachments:[attachment]}:{})},saveToSentItems:true};
+          attempted=true;
+          const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+          if(!(google?response.ok:response.status===202)){
+            if(response.status<500)attempted=false;
+            if(response.status===401){ready=false;if(google)googleToken=null;state.textContent='Sessão expirada. Reconecte o e-mail.';}
+            throw Error(service+' recusou o envio (HTTP '+response.status+').');
+          }
+          if(active()){status.textContent='Envio aceito pelo '+service+' para '+recipient+'. Consulte Itens Enviados.';recipientReady=false;contactList.disabled=true;$('brCustomerNotifyNotice').textContent='Notificação encaminhada ao importador.';}
+        }catch(error){if(active()){status.textContent=attempted?'Não foi possível confirmar o envio. Confira Itens Enviados antes de tentar novamente.':error.message;if(attempted)recipientReady=false;if(!ready)state.textContent='Reconecte o e-mail.';}}
+        finally{sending=bookingSending=false;dialog.removeEventListener('cancel',cancelDuringSend);close.disabled=false;open.disabled=false;if(active()){contactList.disabled=!recipientReady;send.textContent='Enviar e-mail';update();}}
+      };
+      ready=false;update();$('brMailSender').textContent='Remetente: administrador logado';state.textContent='Identificando administrador…';
+      void (async()=>{
+        try{
+          owner=await appUser();await readMailConfig();if(!active())return;
+          $('brMailSender').textContent='Remetente: '+owner.email;provider=selectedProvider(owner);
+          ready=await connected(owner,provider);if(!active())return;
+          state.textContent=ready?providerName(provider)+' conectado':'Conecte seu e-mail em Cadastro > Integrações.';
+          update();
+        }catch(error){if(active()){state.textContent=error.message;send.disabled=true;}}
+      })();
+      return {setRecipientReady(value){recipientReady=value;update();}};
+    }
+    async function decorate(button, prompted) {
+      const order = button.closest('tr')?.dataset.orderNumber;
+      const dialog = $('brCustomerDetailsDialog'), report = $('brCustomerReport'), input = $('brCustomerEmail'), send = $('brCustomerSend');
+      if (!order || !dialog?.open || !report || !input || !send) return;
+      const token = ++loadingRecipient;
+      let notice = $('brCustomerNotifyNotice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'brCustomerNotifyNotice';
+        notice.setAttribute('role','status');
+        notice.style.cssText='background:#e6eef7;border:1px solid #c3d5e5;padding:8px 10px;border-radius:6px;margin:0 0 10px;font-weight:600';
+        report.before(notice);
+      }
+      notice.textContent = prompted ? 'Booking salvo. Você deve notificar o importador.' : 'Revise os dados antes de notificar o importador.';
+      let status = $('brCustomerRecipientStatus');
+      if (!status) {
+        status = document.createElement('div'); status.id='brCustomerRecipientStatus';
+        status.setAttribute('role','status');status.className='sub';input.after(status);
+      }
+      let contactList = $('brCustomerRegisteredContacts');
+      if (!contactList) {
+        contactList = document.createElement('select');contactList.id='brCustomerRegisteredContacts';
+        contactList.setAttribute('aria-label','E-mail cadastrado do importador');contactList.style.cssText='width:100%;margin:5px 0';
+        input.after(contactList);
+      }
+      contactList.replaceChildren(new Option('Buscando e-mail cadastrado…',''));
+      contactList.disabled = true;
+      dialog.querySelector('label[for="brCustomerEmail"]')?.setAttribute('for',contactList.id);
+      input.hidden = true; input.style.display = 'none'; input.value = ''; input.readOnly = true;
+      send.disabled = true;
+      send.textContent = 'Enviar e-mail';
+      const outlook=addOutlookControls(dialog,send,status,contactList,order,report,token);
+      status.textContent = 'Consultando o cadastro do importador.';
+      const description = dialog.querySelector('.br-share-email > .sub:not(#brCustomerRecipientStatus)');
+      if (description) description.textContent = 'O e-mail será enviado diretamente pela conta do administrador logado, mantendo o layout acima.';
+      let rich = $('brCustomerRichCopy');
+      if (!rich) {
+        rich = document.createElement('button');rich.type='button';rich.id='brCustomerRichCopy';rich.className='btn';
+        $('brCustomerCopy').after(rich);
+      }
+      rich.textContent='Copiar e-mail formatado';
+      rich.onclick=async()=>{
+        try {
+          const {html,text}=richBody(report,report.querySelector('img')?.getAttribute('src')||'');
+          await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+          status.textContent='Modelo formatado copiado. Cole no corpo do e-mail para manter as tabelas.';
+        } catch {
+          status.textContent='O navegador não permitiu copiar a formatação. Use Copiar mensagem para texto simples ou Gerar PDF.';
+        }
+      };
+      $('brCustomerClose').textContent=prompted?'Agora não':'Fechar';
+      try {
+        const list=await registeredEmails(order);
+        if (token!==loadingRecipient || !dialog.open) return;
+        contactList.replaceChildren(...(list.length?list.map(email=>new Option(email,email)):[new Option('Sem e-mail cadastrado','')]));
+        contactList.disabled=!list.length;
+        input.value=contactList.value;
+        contactList.onchange=()=>{input.value=contactList.value;outlook.setRecipientReady(list.includes(input.value));};
+        outlook.setRecipientReady(list.length>0);
+        status.textContent=list.length?'Destinatário confirmado no cadastro do importador.':'Cadastre um e-mail válido para o importador antes de enviar.';
+      } catch(error) {
+        if (token!==loadingRecipient || !dialog.open) return;
+        contactList.replaceChildren(new Option('E-mail indisponível',''));
+        status.textContent='Não foi possível confirmar o e-mail cadastrado. '+error.message;
+      }
+    }
+    window.aesOpenConfirmedBookingFromList=function(button) {
+      const result=openBooking.apply(this,arguments);
+      if (modal() && !modal().hidden) editor={order:$('brBookingModalOrder')?.textContent.trim(),number:$('brBookingNo')?.value.trim(),status:button.closest('tr')?.dataset.status,road:$('brBookingModalKind')?.textContent.trim()==='CRT'};
+      return result;
+    };
+    window.aesViewCustomerBooking=function(button) {
+      const result=viewBooking.apply(this,arguments);
+      if ($('brCustomerDetailsDialog')?.open) void decorate(button,false);
+      return result;
+    };
+    window.aesBookingSaveConfirmedFromList=async function() {
+      if (saving || $('brBookingModalSave')?.disabled) return;
+      const context=editor;
+      const number=$('brBookingNo')?.value.trim();
+      const shouldPrompt=context && !context.road && number && (context.number!==number || context.status!=='Booking Confirmed');
+      let completed=false;
+      const onSaved=()=>{completed=true};
+      saving=true;
+      window.addEventListener('aes-booking-document-saved',onSaved);
+      try {
+        const result=await saveBooking.apply(this,arguments);
+        if (completed && shouldPrompt && modal()?.hidden) {
+          const target=detailsButton(context.order);
+          if (target) {
+            viewBooking(target);
+            if ($('brCustomerDetailsDialog')?.open) void decorate(target,true);
+          } else window.alert('Booking salvo. Você deve notificar o importador. Abra os Detalhes do booking para preparar o e-mail.');
+        }
+        return result;
+      } finally {
+        saving=false;
+        window.removeEventListener('aes-booking-document-saved',onSaved);
+        if (completed) editor=null;
+      }
+    };
+  }
+  document.addEventListener('DOMContentLoaded', installBookingNotification);
+
+})();

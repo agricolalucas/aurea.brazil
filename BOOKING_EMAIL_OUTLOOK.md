@@ -1,8 +1,13 @@
-# Envio direto ao importador
-O remetente é o e-mail cadastrado do administrador ativo logado no sistema (app_members). O destinatário deve estar cadastrado no importador e é consultado novamente no momento do envio. O mesmo HTML das seções do relatório é enviado com tabelas e logo PNG inline. A API aceita o envio; isso não garante entrega.
-## Outlook / Microsoft 365
-Registre um aplicativo Microsoft Entra para contas pessoais e corporativas, plataforma Single-page application (SPA), URI https://agricolalucas.github.io/aurea.brazil/email-auth.html (ou a URI indicada pelo próprio sistema), permissão delegada Microsoft Graph Mail.Send. Copie o Application (client) ID público (não o segredo).
-## Gmail / Google Workspace
-No Google Cloud, habilite Gmail API, configure a tela de consentimento OAuth e crie um OAuth client ID do tipo Web, com origem JavaScript autorizada https://agricolalucas.github.io (ou origem do sistema). Autorize escopos Gmail Send e identificação do próprio e-mail. Configure usuários de teste e publicação/verificação conforme exigido pelo Google.
-## No sistema
-Abra Detalhes do booking > Configurar integração de e-mail. Escolha o provedor, cole o ID público e salve. O ID é salvo localmente em cada navegador. Clique Conectar e-mail e autorize exatamente a conta registrada no login. Cada administrador autentica a própria conta; não há senha nem segredo no sistema. Gmail pode requerer reconectar após expirar; Microsoft mantém autorização na sessão do navegador enquanto disponível. Clique Enviar e-mail após revisar o destinatário. Confira Itens Enviados; não reenvie quando a confirmação for incerta sem verificar antes. O envio agendado existente é uma integração separada.
+# Cadastro > Integrações de e-mail
+O identificador público do aplicativo é compartilhado por todos os administradores ativos do mesmo banco. As contas não são compartilhadas: cada administrador conecta exatamente seu e-mail de login. Os tokens Microsoft ficam na sessão do navegador e os Google em memória, nunca no banco. A subaba permite salvar o Client ID, conectar a própria conta, testar autorização de envio sem mandar mensagem e desconectar.
+## Microsoft Entra
+Registre um aplicativo que aceite contas pessoais e corporativas, plataforma SPA com URIs:
+- https://agricolalucas.github.io/agricola-lucas/email-auth.html
+- https://agricolalucas.github.io/aurea.brazil/email-auth.html
+Permissão delegada Microsoft Graph Mail.Send. Não crie segredos no navegador. Salve o Application (client) ID na subaba em cada sistema. Cada administrador deve conectar sua própria conta.
+## Envio de booking
+O sistema avisa após salvar booking novo; abra os detalhes, revise o importador cadastrado e clique Enviar e-mail. O HTML mantém logo e tabelas do relatório. Se desconectado, o botão Cadastro · Integrações leva à configuração. A aceitação da API não comprova entrega.
+## Gmail (alternativa)
+Ative Gmail API e OAuth client Web com origem autorizada https://agricolalucas.github.io e escopos gmail.send e identificação do e-mail. Configure consentimento e usuários de teste conforme Google.
+## Acessos
+Os usuários precisam existir no Supabase Auth e em app_members com role admin e active true. O cadastro comercial de uma empresa ou pessoa não cria a conta de autenticação nem concede acesso. Crie identidades reais mediante convite e autorização, sem compartilhar credenciais.
