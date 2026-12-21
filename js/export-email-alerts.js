@@ -422,4 +422,145 @@
       });
     }
   });
+  // Booking customer notification: reuse the existing customer report and the
+  // confirmed-save event; do not send anything until the operator chooses.
+  function installBookingNotification() {
+    const openBooking = window.aesOpenConfirmedBookingFromList;
+    const saveBooking = window.aesBookingSaveConfirmedFromList;
+    const viewBooking = window.aesViewCustomerBooking;
+    if (![openBooking, saveBooking, viewBooking].every(fn => typeof fn === 'function')) return;
+    let editor = null;
+    let loadingRecipient = 0;
+    let saving = false;
+    const modal = () => $('brBookingModal');
+    const orderRow = order => Array.from(document.querySelectorAll('#bookingRequestOrdersTable tr[data-order-number]'))
+      .find(row => row.dataset.orderNumber === order);
+    const detailsButton = order => orderRow(order)?.querySelector('button[onclick="aesViewCustomerBooking(this)"]');
+    const field = (report, name) => Array.from(report.querySelectorAll('.br-share-field'))
+      .find(node => node.querySelector('small')?.textContent.trim() === name)?.querySelector('strong')?.textContent.trim() || '';
+    const htmlEscape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    function richBody(report) {
+      const importer = field(report, 'Importer / Buyer') || 'Customer';
+      const introduction = field(report,'CRT number') ? 'Please find below the road transport details for your order.' : 'Please find below the booking and shipment details for your order.';
+      const exporter = field(report, 'Exporter / Seller') || 'Export Team';
+      const sections = Array.from(report.querySelectorAll('section'));
+      const html = '<div style="font:14px Arial,sans-serif;color:#17344e;max-width:720px"><p>Dear '+htmlEscape(importer)+',</p><p>'+htmlEscape(introduction)+'</p><h2 style="color:#153d66;font-size:20px">'+htmlEscape(report.querySelector('h2')?.textContent)+'</h2>'+
+        sections.map(section => {
+          const fields = Array.from(section.querySelectorAll('.br-share-field'));
+          const cells = fields.map(node => '<td style="border:1px solid #c3d5e5;padding:8px;width:50%;vertical-align:top"><span style="font-size:11px;color:#52677a">'+htmlEscape(node.querySelector('small')?.textContent)+'</span><br><strong>'+htmlEscape(node.querySelector('strong')?.textContent)+'</strong></td>');
+          const rows=[]; for (let i=0;i<cells.length;i+=2) rows.push('<tr>'+cells[i]+(cells[i+1]||'<td style="border:1px solid #c3d5e5"></td>')+'</tr>');
+          return '<table style="border-collapse:collapse;width:100%;margin:12px 0" role="presentation"><tr><th colspan="2" style="padding:8px;text-align:left;background:#e6eef7;border:1px solid #c3d5e5;color:#143f63">'+htmlEscape(section.querySelector('h3')?.textContent)+'</th></tr>'+rows.join('')+'</table>';
+        }).join('')+Array.from(report.querySelectorAll('p')).map(p=>'<p>'+htmlEscape(p.textContent)+'</p>').join('')+'<p>Best regards,<br>'+htmlEscape(exporter)+'</p></div>';
+      const text = ['Dear '+importer+',','',introduction,'',...sections.flatMap(section => [section.querySelector('h3')?.textContent,...Array.from(section.querySelectorAll('.br-share-field')).map(node=>node.querySelector('small')?.textContent+': '+node.querySelector('strong')?.textContent),'']),...Array.from(report.querySelectorAll('p')).map(p=>p.textContent),'','Best regards,',exporter].join('\n');
+      return {html,text};
+    }
+    async function decorate(button, prompted) {
+      const order = button.closest('tr')?.dataset.orderNumber;
+      const dialog = $('brCustomerDetailsDialog'), report = $('brCustomerReport'), input = $('brCustomerEmail'), send = $('brCustomerSend');
+      if (!order || !dialog?.open || !report || !input || !send) return;
+      const token = ++loadingRecipient;
+      let notice = $('brCustomerNotifyNotice');
+      if (!notice) {
+        notice = document.createElement('div');
+        notice.id = 'brCustomerNotifyNotice';
+        notice.setAttribute('role','status');
+        notice.style.cssText='background:#e6eef7;border:1px solid #c3d5e5;padding:8px 10px;border-radius:6px;margin:0 0 10px;font-weight:600';
+        report.before(notice);
+      }
+      notice.textContent = prompted ? 'Booking salvo. Você deve notificar o importador.' : 'Revise os dados antes de notificar o importador.';
+      let status = $('brCustomerRecipientStatus');
+      if (!status) {
+        status = document.createElement('div'); status.id='brCustomerRecipientStatus';
+        status.setAttribute('role','status');status.className='sub';input.after(status);
+      }
+      let contactList = $('brCustomerRegisteredContacts');
+      if (!contactList) {
+        contactList = document.createElement('select');contactList.id='brCustomerRegisteredContacts';
+        contactList.setAttribute('aria-label','E-mail cadastrado do importador');contactList.style.cssText='width:100%;margin:5px 0';
+        input.after(contactList);
+      }
+      contactList.replaceChildren(new Option('Buscando e-mail cadastrado…',''));
+      contactList.disabled = true;
+      dialog.querySelector('label[for="brCustomerEmail"]')?.setAttribute('for',contactList.id);
+      input.hidden = true; input.style.display = 'none'; input.value = ''; input.readOnly = true;
+      send.disabled = true;
+      send.textContent = 'Abrir e-mail para enviar';
+      status.textContent = 'Consultando o cadastro do importador.';
+      const description = dialog.querySelector('.br-share-email > .sub:not(#brCustomerRecipientStatus)');
+      if (description) description.textContent = 'O e-mail será aberto para revisão e envio manual. Para manter as tabelas e cores, copie o modelo formatado e cole no corpo do e-mail.';
+      let rich = $('brCustomerRichCopy');
+      if (!rich) {
+        rich = document.createElement('button');rich.type='button';rich.id='brCustomerRichCopy';rich.className='btn';
+        $('brCustomerCopy').after(rich);
+      }
+      rich.textContent='Copiar e-mail formatado';
+      rich.onclick=async()=>{
+        try {
+          const {html,text}=richBody(report);
+          await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);
+          status.textContent='Modelo formatado copiado. Cole no corpo do e-mail para manter as tabelas.';
+        } catch {
+          status.textContent='O navegador não permitiu copiar a formatação. Use Copiar mensagem para texto simples ou Gerar PDF.';
+        }
+      };
+      $('brCustomerClose').textContent=prompted?'Agora não':'Fechar';
+      try {
+        if (!client()) throw Error('Conexão indisponível.');
+        const {data:contract,error:contractError}=await client().from('contracts').select('importer_id,status').eq('order_number',order).maybeSingle();
+        if (contractError) throw contractError;
+        if (!contract?.importer_id || contract.status==='cancelled') throw Error('Ordem sem importador ativo.');
+        const {data:company,error:companyError}=await client().from('companies').select('email,contacts,status').eq('id',contract.importer_id).maybeSingle();
+        if (companyError) throw companyError;
+        if (token!==loadingRecipient || !dialog.open) return;
+        const list=String(company?.status||'').toLowerCase()==='inactive'?[]:addresses(company);
+        contactList.replaceChildren(...(list.length?list.map(email=>new Option(email,email)):[new Option('Sem e-mail cadastrado','')]));
+        contactList.disabled=!list.length;
+        input.value=contactList.value;
+        contactList.onchange=()=>{input.value=contactList.value;send.disabled=!list.includes(input.value);};
+        send.disabled=!list.length;
+        status.textContent=list.length?'Destinatário confirmado no cadastro do importador.':'Cadastre um e-mail válido para o importador antes de enviar.';
+      } catch(error) {
+        if (token!==loadingRecipient || !dialog.open) return;
+        contactList.replaceChildren(new Option('E-mail indisponível',''));
+        status.textContent='Não foi possível confirmar o e-mail cadastrado. '+error.message;
+      }
+    }
+    window.aesOpenConfirmedBookingFromList=function(button) {
+      const result=openBooking.apply(this,arguments);
+      if (modal() && !modal().hidden) editor={order:$('brBookingModalOrder')?.textContent.trim(),number:$('brBookingNo')?.value.trim(),status:button.closest('tr')?.dataset.status,road:$('brBookingModalKind')?.textContent.trim()==='CRT'};
+      return result;
+    };
+    window.aesViewCustomerBooking=function(button) {
+      const result=viewBooking.apply(this,arguments);
+      if ($('brCustomerDetailsDialog')?.open) void decorate(button,false);
+      return result;
+    };
+    window.aesBookingSaveConfirmedFromList=async function() {
+      if (saving || $('brBookingModalSave')?.disabled) return;
+      const context=editor;
+      const number=$('brBookingNo')?.value.trim();
+      const shouldPrompt=context && !context.road && number && (context.number!==number || context.status!=='Booking Confirmed');
+      let completed=false;
+      const onSaved=()=>{completed=true};
+      saving=true;
+      window.addEventListener('aes-booking-document-saved',onSaved);
+      try {
+        const result=await saveBooking.apply(this,arguments);
+        if (completed && shouldPrompt && modal()?.hidden) {
+          const target=detailsButton(context.order);
+          if (target) {
+            viewBooking(target);
+            if ($('brCustomerDetailsDialog')?.open) void decorate(target,true);
+          } else window.alert('Booking salvo. Você deve notificar o importador. Abra os Detalhes do booking para preparar o e-mail.');
+        }
+        return result;
+      } finally {
+        saving=false;
+        window.removeEventListener('aes-booking-document-saved',onSaved);
+        if (completed) editor=null;
+      }
+    };
+  }
+  document.addEventListener('DOMContentLoaded', installBookingNotification);
+
 })();
