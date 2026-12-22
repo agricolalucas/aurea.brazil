@@ -36,10 +36,10 @@
     const getClientId=()=>sharedConfig.microsoft_client_id||'';
     const getGoogleId=()=>sharedConfig.google_client_id||'';
     // Limit waiting on read-only operations; no permission checks are bypassed.
-    function withDeadline(operation, description, ms=12000) {
+    function withDeadline(operation, description, ms=8000) {
       let timer;
       return Promise.race([Promise.resolve(operation),new Promise((_,reject)=>{
-        timer=setTimeout(()=>reject(Error(description+' demorou demais. Clique em Atualizar para tentar novamente.')),ms);
+        timer=setTimeout(()=>reject(Error(description+' demorou demais. Clique em Atualizar integração para consultar novamente.')),ms);
       })]).finally(()=>clearTimeout(timer));
     }
     async function readMailConfig(){
@@ -96,11 +96,11 @@
     const googleReady=owner=>googleToken?.owner===owner.id&&googleToken?.email===owner.email&&googleToken?.clientId===getGoogleId()&&googleToken.expires>Date.now()+60000;
     async function connectGoogle(owner) {
       const oauth=await loadGoogle();
-      const result=await new Promise((resolve,reject)=>{
+      const result=await withDeadline(new Promise((resolve,reject)=>{
         oauth.initTokenClient({client_id:getGoogleId(),scope:gmailScope,login_hint:owner.email,include_granted_scopes:false,
           callback:r=>r.error?reject(Error('Autorização Google não concluída.')):resolve(r),
           error_callback:()=>reject(Error('Janela de autorização não concluída.'))}).requestAccessToken({prompt:'select_account'});
-      });
+      }),'A autorização do Gmail',120000);
       if (!oauth.hasGrantedAllScopes(result,'https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com/auth/userinfo.email'))throw Error('Autorize o envio e a identificação do e-mail.');
       const check=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+result.access_token}});
       if(!check.ok)throw Error('Não foi possível validar a conta Google.');
@@ -177,7 +177,7 @@
       }
       const app=await outlookClient(),account=senderAccount(app,owner);
       if(!account)throw Error('Conecte o Outlook em Cadastro > Integrações.');
-      let result;try{result=await app.acquireTokenSilent({account,scopes:outlookScope});}
+      let result;try{result=await withDeadline(app.acquireTokenSilent({account,scopes:outlookScope}),'A renovação da autorização do Outlook');}
       catch{throw Error('Sessão expirada. Reconecte o Outlook em Cadastro > Integrações.');}
       if(String(result.account?.username).toLowerCase()!==owner.email)throw Error('Remetente diferente do administrador logado.');
       return result.accessToken;
@@ -187,7 +187,10 @@
       if(!tab||!pane)return;
       const sender=$('aesMailIntegrationSender'),state=$('aesMailIntegrationState'),provider=$('aesMailIntegrationProvider'),input=$('aesMailIntegrationClientId'),save=$('aesMailIntegrationSave'),connect=$('aesMailIntegrationConnect'),disconnect=$('aesMailIntegrationDisconnect'),test=$('aesMailIntegrationTest'),instructions=$('aesMailIntegrationInstructions');
       let owner=null,request=0,busy=false;
+      test.textContent='Enviar e-mail de teste';
+      connect.textContent='Conectar meu e-mail (OAuth)';
       const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='Atualizar integração';state.after(retry);
+      const hint=document.createElement('div');hint.className='sub';hint.textContent='O envio de teste será feito somente para o próprio e-mail do administrador logado. Nenhuma senha será solicitada pelo sistema.';test.after(hint);
       const setButtons=(ready=false)=>{
         const allowed=!!owner&&!busy;
         retry.disabled=busy;
@@ -226,7 +229,12 @@
         }catch(error){if(id!==request)return;owner=null;state.textContent=error.message||'Não foi possível carregar. Clique em Atualizar integração.';setButtons();}
       };
       retry.onclick=()=>void refresh();
-      tab.addEventListener('click',()=>void refresh());
+      tab.addEventListener('click',()=>{
+        // Do not depend on the general tab handler, which may fail in another module.
+        const tabs=tab.closest('.tabs'),card=tabs?.closest('.card');
+        if(tabs&&card){tabs.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));card.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('active',p===pane));}
+        void refresh();
+      });
       if(tab.classList.contains('active'))void refresh();
       provider.onchange=()=>{if(owner){localStorage.setItem('aes-booking-provider-'+owner.id,provider.value);void refresh();}};
       save.onclick=async()=>{
@@ -234,14 +242,15 @@
         const id=input.value.trim(),google=provider.value==='google';
         if(!(google?validGoogleId(id):validClientId(id))){state.textContent='Informe um Client ID válido.';return;}
         if(!window.confirm('Salvar este identificador público para todos os administradores deste sistema?'))return;
-        busy=true;setButtons();
+        busy=true;setButtons();state.textContent='Salvando configuração geral…';
+        const previous=owner;
         try{
-          const actual=await appUser();if(actual.id!==owner.id)throw Error('Sessão alterada.');
-          const {data,error}=await client().from('aes_mail_integration_config').update(google?{google_client_id:id}:{microsoft_client_id:id}).eq('id',true).select('id').single();
+          const actual=await appUser();if(actual.id!==previous.id||actual.email!==previous.email||owner!==previous)throw Error('Sessão alterada.');
+          const {data,error}=await withDeadline(client().from('aes_mail_integration_config').update(google?{google_client_id:id}:{microsoft_client_id:id}).eq('id',true).select('id').single(),'A gravação da configuração central');
           if(error||!data)throw Error(error?.message||'Não foi possível salvar.');
-          if(google)googleToken=null;else{if(outlookApp)await outlookApp.clearCache();sessionStorage.removeItem(outlookOwnerKey);outlookApp=null;}
+          if(google)googleToken=null;else{sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)await withDeadline(outlookApp.clearCache(),'A limpeza da sessão do Outlook');outlookApp=null;}
           busy=false;await refresh();
-          state.textContent='Identificador salvo para todos os administradores. Conecte sua conta.';
+          if(owner)state.textContent='Identificador salvo para todos os administradores. Conecte sua conta.';
         }catch(error){busy=false;state.textContent=error.message;setButtons();}
       };
       connect.onclick=async()=>{
@@ -251,11 +260,12 @@
           if(selected==='google')await connectGoogle(user);
           else{
             const app=await outlookClient();
-            const response=await app.loginPopup({scopes:outlookScope,loginHint:user.email,prompt:'select_account'});
+            const response=await withDeadline(app.loginPopup({scopes:outlookScope,loginHint:user.email,prompt:'select_account'}),'A autorização do Outlook',120000);
             if(String(response.account?.username).toLowerCase()!==user.email){
-              await app.clearCache();sessionStorage.removeItem(outlookOwnerKey);
+              sessionStorage.removeItem(outlookOwnerKey);await withDeadline(app.clearCache(),'A limpeza da sessão do Outlook');
               throw Error('Conecte exatamente o e-mail do administrador: '+user.email);
             }
+            if(owner!==user)throw Error('Sessão alterada.');
             sessionStorage.setItem(outlookOwnerKey,user.id);
           }
           const actual=await appUser();if(actual.id!==user.id||actual.email!==user.email)throw Error('Sessão alterada.');
@@ -264,16 +274,40 @@
       };
       disconnect.onclick=async()=>{
         if(!owner||busy)return;busy=true;setButtons();
-        try{if(provider.value==='google')googleToken=null;else{if(outlookApp)await outlookApp.clearCache();sessionStorage.removeItem(outlookOwnerKey);}busy=false;await refresh();}
+        try{if(provider.value==='google')googleToken=null;else{sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)await withDeadline(outlookApp.clearCache(),'A limpeza da sessão do Outlook');}busy=false;await refresh();}
         catch(error){busy=false;state.textContent=error.message;setButtons();}
       };
       test.onclick=async()=>{
-        if(!owner||busy)return;busy=true;setButtons();state.textContent='Testando autorização…';
-        try{const user=await appUser();if(user.id!==owner.id||user.email!==owner.email)throw Error('Sessão alterada.');await readMailConfig();await acquireMailToken(user,provider.value);state.textContent='Autorização de envio confirmada. Nenhum e-mail enviado.';busy=false;setButtons(true);}
-        catch(error){busy=false;state.textContent=error.message;setButtons(false);}
+        if(!owner||busy)return;
+        const previous=owner,selected=provider.value,google=selected==='google',service=providerName(selected);
+        if(!window.confirm('Enviar um e-mail de teste exclusivamente para '+previous.email+'?'))return;
+        busy=true;setButtons();state.textContent='Validando autorização de envio…';
+        let attempted=false,ready=false;
+        try{
+          const user=await appUser();
+          if(user.id!==previous.id||user.email!==previous.email||owner!==previous)throw Error('Sessão alterada.');
+          await readMailConfig();
+          const access=await acquireMailToken(user,selected);ready=true;
+          const latest=await appUser();
+          if(latest.id!==user.id||latest.email!==user.email||owner!==previous)throw Error('Sessão alterada.');
+          const subject='Teste de envio — AUREA EXPORT SYSTEM';
+          const body='<p>Seu e-mail foi integrado ao AUREA EXPORT SYSTEM.</p><p>Esta é uma mensagem de teste solicitada pelo administrador.</p>';
+          const url=google?'https://gmail.googleapis.com/gmail/v1/users/me/messages/send':'https://graph.microsoft.com/v1.0/me/sendMail';
+          const payload=google?{raw:gmailRaw(user.email,user.email,subject,body,null)}:{message:{subject,body:{contentType:'HTML',content:body},toRecipients:[{emailAddress:{address:user.email}}]},saveToSentItems:true};
+          state.textContent='Enviando e-mail de teste…';attempted=true;
+          const response=await withDeadline(fetch(url,{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(payload)}),'O envio de teste',15000);
+          if(!(google?response.ok:response.status===202)){
+            if(response.status<500)attempted=false;
+            if(response.status===401||response.status===403)ready=false;
+            throw Error(service+' recusou o envio (HTTP '+response.status+').');
+          }
+          if(owner===previous)state.textContent='E-mail de teste aceito pelo '+service+' para '+user.email+'. Confira sua Caixa de Entrada e Itens Enviados.';
+        }catch(error){
+          if(owner===previous)state.textContent=attempted?'Não foi possível confirmar o resultado do teste. Confira Itens Enviados antes de tentar novamente.':(error.message||'Falha no envio de teste.');
+        }finally{busy=false;setButtons(owner===previous&&ready);}
       };
       client()?.auth.onAuthStateChange((event)=>{
-        if(event==='SIGNED_OUT'){request++;owner=null;googleToken=null;sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)void outlookApp.clearCache().catch(()=>{});state.textContent='Sessão encerrada';sender.textContent='—';input.value='';setButtons();}
+        if(event==='SIGNED_OUT'){request++;owner=null;busy=false;googleToken=null;sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)void outlookApp.clearCache().catch(()=>{});state.textContent='Sessão encerrada';sender.textContent='—';input.value='';setButtons();}
       });
     }
     installIntegrationTab();
