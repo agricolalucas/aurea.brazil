@@ -14,7 +14,6 @@
     const openBooking = window.aesOpenConfirmedBookingFromList;
     const saveBooking = window.aesBookingSaveConfirmedFromList;
     const viewBooking = window.aesViewCustomerBooking;
-    if (![openBooking, saveBooking, viewBooking].every(fn => typeof fn === 'function')) return;
     let editor = null;
     let loadingRecipient = 0;
     let saving = false;
@@ -36,8 +35,15 @@
     let sharedConfig={microsoft_client_id:'',google_client_id:''};
     const getClientId=()=>sharedConfig.microsoft_client_id||'';
     const getGoogleId=()=>sharedConfig.google_client_id||'';
+    // Limit waiting on read-only operations; no permission checks are bypassed.
+    function withDeadline(operation, description, ms=12000) {
+      let timer;
+      return Promise.race([Promise.resolve(operation),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error(description+' demorou demais. Clique em Atualizar para tentar novamente.')),ms);
+      })]).finally(()=>clearTimeout(timer));
+    }
     async function readMailConfig(){
-      const {data,error}=await client().from('aes_mail_integration_config').select('microsoft_client_id,google_client_id').eq('id',true).single();
+      const {data,error}=await withDeadline(client().from('aes_mail_integration_config').select('microsoft_client_id,google_client_id').eq('id',true).single(),'A consulta da configuração central');
       if(error)throw Error('Não foi possível carregar a integração central. '+error.message);
       sharedConfig=data||{};return sharedConfig;
     }
@@ -51,11 +57,12 @@
     const validGoogleId = id => /^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(id);
     const appUser = async () => {
       if(!client())throw Error('Conexão indisponível.');
-      const {data,error} = await client().auth.getUser();
+      const {data,error} = await withDeadline(client().auth.getUser(),'A identificação do administrador');
       const user=data?.user;
       if(error||!user?.id||!user.email)throw Error('Entre no sistema antes de conectar ou enviar o e-mail.');
-      const member=await client().from('app_members').select('role,active').eq('user_id',user.id).maybeSingle();
-      if(member.error||member.data?.role!=='admin'||!member.data?.active)throw Error('Somente administradores ativos podem enviar e-mails.');
+      const member=await withDeadline(client().from('app_members').select('role,active').eq('user_id',user.id).maybeSingle(),'A consulta da permissão');
+      if(member.error)throw Error('Não foi possível consultar a permissão: '+member.error.message);
+      if(member.data?.role!=='admin'||!member.data?.active)throw Error('Somente administradores ativos podem enviar e-mails.');
       const email=user.email.trim().toLowerCase();
       if(!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))throw Error('E-mail do administrador inválido.');
       return {id:user.id,email};
@@ -69,21 +76,21 @@
       if (outlookLoading) await outlookLoading;
       if (outlookApp && outlookId === id) return outlookApp;
       outlookLoading = (async () => {
-        if (!outlookSdk) outlookSdk = import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm').catch(error => { outlookSdk=null; throw error; });
+        if (!outlookSdk) outlookSdk = withDeadline(import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm'),'O carregamento do Outlook').catch(error => { outlookSdk=null; throw error; });
         const {PublicClientApplication} = await outlookSdk;
         const app = new PublicClientApplication({auth:{clientId:id,authority:'https://login.microsoftonline.com/common',redirectUri:outlookRedirect},cache:{cacheLocation:'sessionStorage'}});
-        await app.initialize();
+        await withDeadline(app.initialize(),'A inicialização do Outlook');
         outlookId=id; outlookApp=app;
       })();
       try { await outlookLoading; return outlookApp; } finally { outlookLoading=null; }
     }
     function loadGoogle() {
       if(window.google?.accounts?.oauth2)return Promise.resolve(window.google.accounts.oauth2);
-      if(!googleSdk)googleSdk=new Promise((resolve,reject)=>{
+      if(!googleSdk)googleSdk=withDeadline(new Promise((resolve,reject)=>{
         const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
         s.onload=()=>window.google?.accounts?.oauth2?resolve(window.google.accounts.oauth2):reject(Error('SDK Google indisponível.'));
         s.onerror=()=>reject(Error('Não foi possível carregar o Google.'));document.head.append(s);
-      }).catch(error=>{googleSdk=null;throw error;});
+      }),'O carregamento do Google').catch(error=>{googleSdk=null;throw error;});
       return googleSdk;
     }
     const googleReady=owner=>googleToken?.owner===owner.id&&googleToken?.email===owner.email&&googleToken?.clientId===getGoogleId()&&googleToken.expires>Date.now()+60000;
@@ -159,7 +166,8 @@
 
     async function connected(owner,provider){
       if(!configured(provider))return false;
-      if(provider==='google'){await loadGoogle();return Boolean(googleReady(owner));}
+      if(provider==='google')return Boolean(googleReady(owner));
+      if(sessionStorage.getItem(outlookOwnerKey)!==owner.id)return false;
       const app=await outlookClient();return Boolean(senderAccount(app,owner));
     }
     async function acquireMailToken(owner,provider){
@@ -179,8 +187,10 @@
       if(!tab||!pane)return;
       const sender=$('aesMailIntegrationSender'),state=$('aesMailIntegrationState'),provider=$('aesMailIntegrationProvider'),input=$('aesMailIntegrationClientId'),save=$('aesMailIntegrationSave'),connect=$('aesMailIntegrationConnect'),disconnect=$('aesMailIntegrationDisconnect'),test=$('aesMailIntegrationTest'),instructions=$('aesMailIntegrationInstructions');
       let owner=null,request=0,busy=false;
+      const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='Atualizar integração';state.after(retry);
       const setButtons=(ready=false)=>{
         const allowed=!!owner&&!busy;
+        retry.disabled=busy;
         provider.disabled=!allowed;input.disabled=!allowed;save.disabled=!allowed;
         connect.disabled=!allowed||!configured(provider.value)||ready;
         disconnect.disabled=!allowed||!ready;test.disabled=!allowed||!ready;
@@ -192,19 +202,32 @@
         instructions.textContent=google?'Google Cloud: habilite Gmail API e configure o OAuth Client ID Web com origem '+location.origin+'.':'Microsoft Entra: registre um aplicativo que aceite contas pessoais e corporativas, plataforma SPA, permissão delegada Mail.Send. URI de redirecionamento: '+outlookRedirect+'.';
       };
       const refresh=async()=>{
+        if(busy)return;
         const id=++request;
         owner=null;setButtons();state.textContent='Identificando administrador…';sender.textContent='—';
         try{
-          const user=await appUser();await readMailConfig();if(id!==request)return;
-          owner=user;sender.textContent=user.email;provider.value=selectedProvider(user);fields();
-          if(!configured(provider.value)){state.textContent='API não configurada';setButtons();return;}
+          const user=await appUser();if(id!==request)return;
+          sender.textContent=user.email;state.textContent='Carregando configuração central…';
+          await readMailConfig();if(id!==request)return;
+          owner=user;provider.value=selectedProvider(user);fields();
+          if(!configured(provider.value)){state.textContent='Informe o Client ID e salve a configuração geral.';setButtons();return;}
           state.textContent='Verificando conexão…';
-          const ready=await connected(user,provider.value);if(id!==request)return;
+          let ready=false;
+          try{
+            ready=await withDeadline(connected(user,provider.value),'A verificação do provedor de e-mail');
+          }catch(error){
+            if(id!==request)return;
+            state.textContent='Configuração disponível. '+(error.message||'Não foi possível verificar o provedor.');
+            setButtons();return;
+          }
+          if(id!==request)return;
           state.textContent=ready?'Conectado nesta sessão':'Aguardando autorização neste navegador';
           setButtons(ready);
-        }catch(error){if(id!==request)return;owner=null;state.textContent=error.message;setButtons();}
+        }catch(error){if(id!==request)return;owner=null;state.textContent=error.message||'Não foi possível carregar. Clique em Atualizar integração.';setButtons();}
       };
+      retry.onclick=()=>void refresh();
       tab.addEventListener('click',()=>void refresh());
+      if(tab.classList.contains('active'))void refresh();
       provider.onchange=()=>{if(owner){localStorage.setItem('aes-booking-provider-'+owner.id,provider.value);void refresh();}};
       save.onclick=async()=>{
         if(!owner||busy)return;
@@ -254,6 +277,8 @@
       });
     }
     installIntegrationTab();
+    // The settings tab must work independently of the booking module.
+    if (![openBooking, saveBooking, viewBooking].every(fn => typeof fn === 'function')) return;
     function addOutlookControls(dialog, send, status, contactList, order, report, token) {
       let panel=$('brCustomerOutlook');
       if (!panel) {
@@ -413,6 +438,7 @@
       }
     };
   }
-  document.addEventListener('DOMContentLoaded', installBookingNotification);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded', installBookingNotification);
+  else installBookingNotification();
 
 })();
