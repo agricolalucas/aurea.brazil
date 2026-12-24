@@ -370,10 +370,132 @@
       })();
       return {setRecipientReady(value){recipientReady=value;update();}};
     }
+
+    // Download the exact report currently displayed, independently of OAuth.
+    let bookingPdfLibRequest,bookingPdfFontsRequest;
+    function loadBookingPdfAsset(src,read,label){
+      const existing=read();if(existing)return Promise.resolve(existing);
+      return new Promise((resolve,reject)=>{
+        const script=document.createElement('script');let timer;
+        const finish=error=>{clearTimeout(timer);script.onload=null;script.onerror=null;if(error){script.remove();reject(Error(label+' indisponível. Tente novamente.'));}else resolve(read());};
+        script.src=src;
+        script.onload=()=>finish(!read());
+        script.onerror=()=>finish(true);
+        timer=setTimeout(()=>finish(true),15000);
+        document.head.append(script);
+      });
+    }
+    function bookingPdfLibrary(){
+      if(!bookingPdfLibRequest)bookingPdfLibRequest=loadBookingPdfAsset('js/jspdf-4.2.1.umd.min.js',()=>window.jspdf?.jsPDF,'Gerador de PDF').finally(()=>{bookingPdfLibRequest=null;});
+      return bookingPdfLibRequest;
+    }
+    function bookingPdfFonts(){
+      if(!bookingPdfFontsRequest)bookingPdfFontsRequest=loadBookingPdfAsset('js/export-invoice-pdf-fonts.js',()=>window.aesExportInvoiceFonts,'Fonte do PDF').finally(()=>{bookingPdfFontsRequest=null;});
+      return bookingPdfFontsRequest;
+    }
+    function createBookingPdf(Pdf,fonts,report,logo){
+      const doc=new Pdf({format:'a4',unit:'mm',compress:true,putOnlyUsedFonts:true});
+      const family='DejaVuSans';
+      for(const [style,content] of Object.entries(fonts)){
+        const file='Booking-'+style+'.ttf';doc.addFileToVFS(file,content);doc.addFont(file,family,style);
+      }
+      const left=12,width=186,cell=width/2,bottom=280,step=4.7;
+      const color={ink:'#17344e',title:'#153d66',muted:'#52677a',border:'#c3d5e5',band:'#e6eef7'};
+      const txt=node=>node?.textContent?.trim()||'';
+      const title=txt(report.querySelector('h2'))||'Booking & shipment details';
+      const subject=report.dataset.subject||'Booking details';
+      let y=12;
+      function font(size,bold,ink){doc.setFont(family,bold?'bold':'normal').setFontSize(size).setTextColor(ink);}
+      function wrap(value,max,size,bold,ink){font(size,bold,ink);return doc.splitTextToSize(value||'Not informed',max);}
+      function text(lines,x,baseline,size,bold,ink){font(size,bold,ink);doc.text(lines,x,baseline,{lineHeightFactor:step/(size*25.4/72)});}
+      function startPage(first){
+        if(!first)doc.addPage();
+        y=12;
+        if(first&&logo){
+          const properties=doc.getImageProperties(logo);
+          const scale=Math.min(44/properties.width,16/properties.height);
+          doc.addImage(logo,'PNG',left,y,properties.width*scale,properties.height*scale);
+          y+=properties.height*scale+3;
+        }
+        const heading=wrap(title,width,first?15:12,true,color.title);
+        text(heading,left,y+4.5,first?15:12,true,color.title);
+        y+=Math.max(7,heading.length*step+2);
+      }
+      function sectionBand(name){
+        doc.setDrawColor(color.border).setFillColor(color.band).setLineWidth(.25).rect(left,y,width,7,'FD');
+        text(name,left+2,y+4.8,10,true,color.title);y+=7;
+      }
+      startPage(true);
+      for(const section of report.querySelectorAll('section')){
+        const name=txt(section.querySelector('h3'));
+        const fields=Array.from(section.querySelectorAll('.br-share-field')).map(node=>({label:txt(node.querySelector('small')),value:txt(node.querySelector('strong'))}));
+        if(!fields.length)continue;
+        if(y+7+15>bottom)startPage(false);
+        y+=3;sectionBand(name);
+        for(let i=0;i<fields.length;i+=2){
+          const pair=fields.slice(i,i+2).map(f=>({...f,lines:wrap(f.value,cell-5,10,true,color.ink)}));
+          const max=Math.max(...pair.map(f=>f.lines.length));
+          let offset=0;
+          while(offset<max){
+            const capacity=Math.floor((bottom-y-8)/step);
+            if(capacity<1||(offset===0&&max>capacity&&max<=Math.floor((bottom-34)/step))){
+              startPage(false);sectionBand(name+' (continued)');
+            }
+            const count=Math.min(max-offset,Math.max(1,Math.floor((bottom-y-8)/step)));
+            const height=8+count*step;
+            doc.setDrawColor(color.border).setLineWidth(.25);
+            for(let col=0;col<2;col++){
+              const x=left+col*cell,f=pair[col];doc.rect(x,y,cell,height);
+              if(!f||offset>=f.lines.length)continue;
+              text(f.label,x+2,y+3.9,8,false,color.muted);
+              text(f.lines.slice(offset,offset+count),x+2,y+8,10,true,color.ink);
+            }
+            y+=height;offset+=count;
+          }
+        }
+      }
+      for(const p of report.querySelectorAll('p')){
+        const lines=wrap(txt(p),width,9,false,color.muted);
+        if(y+5+step*lines.length>bottom)startPage(false);
+        y+=5;text(lines,left,y,9,false,color.muted);y+=step*lines.length;
+      }
+      const pages=doc.getNumberOfPages();
+      for(let page=1;page<=pages;page++){
+        doc.setPage(page);font(8,false,color.muted);
+        doc.text(page+' / '+pages,198,289,{align:'right'});
+      }
+      doc.setProperties({title:subject,subject:title});
+      return doc;
+    }
+    function installBookingDownload(report,send){
+      if(!report||!send)return;
+      let download=$('brCustomerDownloadPdf');
+      if(!download){
+        download=document.createElement('button');download.type='button';download.id='brCustomerDownloadPdf';download.className='btn';download.textContent='Baixar PDF';
+        send.before(download);
+        const status=document.createElement('div');status.id='brCustomerPdfStatus';status.className='sub';status.setAttribute('role','status');download.closest('.br-share-actions').after(status);
+      }
+      const status=$('brCustomerPdfStatus');status.textContent='';
+      download.onclick=async()=>{
+        if(download.disabled)return;
+        const snapshot=report.cloneNode(true),subject=snapshot.dataset.subject||'Booking details';
+        download.disabled=true;download.textContent='Preparando PDF…';status.textContent='';
+        try{
+          const [Pdf,fonts,attachment]=await Promise.all([bookingPdfLibrary(),bookingPdfFonts(),inlineLogo(snapshot)]);
+          const logo=attachment?'data:image/png;base64,'+attachment.contentBytes:'';
+          const doc=createBookingPdf(Pdf,fonts,snapshot,logo);
+          const filename=subject.replace(/[^\p{L}\p{N}._-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,150)||'Booking-details';
+          doc.save(filename+'.pdf');status.textContent='PDF gerado para download.';
+        }catch(error){status.textContent='Não foi possível baixar o PDF: '+(error.message||'erro inesperado');}
+        finally{download.disabled=false;download.textContent='Baixar PDF';}
+      };
+    }
+
     async function decorate(button, prompted) {
       const order = button.closest('tr')?.dataset.orderNumber;
       const dialog = $('brCustomerDetailsDialog'), report = $('brCustomerReport'), input = $('brCustomerEmail'), send = $('brCustomerSend');
       if (!order || !dialog?.open || !report || !input || !send) return;
+      installBookingDownload(report,send);
       const token = ++loadingRecipient;
       let notice = $('brCustomerNotifyNotice');
       if (!notice) {
