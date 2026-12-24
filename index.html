@@ -15259,10 +15259,10 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  function summary(){window.aesFilterExportRemessas();const quantity=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((s,input)=>s+(Number(input.value)||0),0);$('aesExportSelectionSummary').textContent=(roadWithoutContainers()?'Rodoviário · ':selectedContainers().length+' contêiner(es) · ')+fmt(quantity)+' kg selecionados';window.aesExportRecalculate?.();}
  function hasExportBooking(contract){
   if(!contract||isCancelledExportContract(contract))return false;
-  const details=contract.details||{},saved=details.booking_request||{},cloud=bookingByOrder.get(contract.order_number)||{},payload=cloud.payload||{};
-  const road=resolveContractTransportation(details)==='Road';
-  const numbers=road?[payload.brCrtNumber,payload.brBookingNo,cloud.booking_number,saved.brCrtNumber,saved.brBookingNo,saved.booking_number,details.booking_number]:[payload.brBookingNo,payload.booking_number,cloud.booking_number,saved.brBookingNo,saved.booking_number,details.booking_number];
-  return numbers.some(value=>{const number=String(value??'').trim();return number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|pendente|pending|rodoviário|road|sem booking)$/i.test(number);});
+  // The booking module persists the actual maritime booking or road CRT in booking_number.
+  const booking=bookingByOrder.get(contract.order_number);
+  const number=String(booking?.booking_number??'').trim();
+  return Boolean(number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|não informado ainda|pendente|pending|rodoviário|road|sem booking|sem crt|não cadastrado|a definir|tbd|null|undefined)$/i.test(number));
  }
  function showOrderOptions(preferredOrder){
   const select=$('aesExportOrder');
@@ -15339,7 +15339,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    bookingByOrder=new Map();for(const booking of bookings){if(!bookingByOrder.has(booking.order_number))bookingByOrder.set(booking.order_number,booking);}
    showOrders(preferredOrder);showInvoices();
   }catch(error){
-   if(token===loading)notice('Não foi possível carregar notas de exportação: '+error.message);
+   if(token===loading){bookingByOrder.clear();showOrders();notice('Não foi possível carregar notas de exportação: '+error.message);}
   }
  }
  async function attachXML(invoice,input){const file=input.files?.[0];if(!file)return;if(!file.name.toLowerCase().endsWith('.xml')||file.size>5*1024*1024)return notice('Selecione XML de até 5 MB.');let path='';try{const doc=new DOMParser().parseFromString(await file.text(),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('XML inválido.');const nodes=name=>[...doc.getElementsByTagName('*')].filter(n=>n.localName===name),first=(base,name)=>[...base.getElementsByTagName('*')].find(n=>n.localName===name)?.textContent?.trim()||'';const nfe=nodes('infNFe')[0],ide=nfe&&[...nfe.getElementsByTagName('*')].find(n=>n.localName==='ide');if(!ide)throw Error('Arquivo sem NF-e.');const number=first(ide,'nNF'),series=first(ide,'serie'),key=(nfe.getAttribute('Id')||'').replace(/^NFe/,'');if(!/^\d+$/.test(number)||!/^\d{44}$/.test(key))throw Error('Número ou chave da NF-e inválidos.');const protocol=nodes('infProt')[0],authorized=!!protocol&&first(protocol,'cStat')==='100'&&first(protocol,'chNFe')===key;const {data:{user},error:userError}=await db().auth.getUser();if(userError||!user)throw Error('Faça login.');path=user.id+'/export/'+invoice.id+'/'+crypto.randomUUID()+'.xml';const uploaded=await db().storage.from('aes-nfe-xml').upload(path,file,{contentType:'application/xml',upsert:false});if(uploaded.error)throw uploaded.error;const saved=await db().rpc('aes_attach_export_invoice_xml',{p_invoice:invoice.id,p_number:number,p_series:series,p_key:key,p_path:path,p_file_name:file.name,p_authorized:authorized});if(saved.error)throw saved.error;notice('NF-e de exportação '+number+' vinculada'+(authorized?' com protocolo autorizado.':'. Autorização ainda não confirmada no XML.'));path='';await load()}catch(e){if(path)await db().storage.from('aes-nfe-xml').remove([path]);notice('XML de exportação não salvo: '+e.message)}finally{input.value=''}}
