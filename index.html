@@ -2142,7 +2142,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label for="aesExportOrder">Order</label><select id="aesExportOrder" onchange="aesExportOrderChanged()"><option value="">Selecione a Order</option></select></div>
       <div><label for="aesExportMode">Modalidade</label><select id="aesExportMode" onchange="aesExportModeChanged()"><option value="single">Nota única para os contêineres selecionados</option><option value="container">Uma nota por contêiner selecionado</option></select></div>
     </div>
-    <div class="aes-export-ptax"><div><label for="aesExportPtaxDate">Data da PTAX</label><input id="aesExportPtaxDate" type="date" onchange="aesExportRecalculate()"></div><div><label for="aesExportPtax">PTAX do dia</label><input id="aesExportPtax" type="text" inputmode="decimal" placeholder="Ex.: 5,4321" oninput="aesExportRecalculate()"></div><div><label for="aesExportUnitForeign">Preço do produto / kg</label><input id="aesExportUnitForeign" readonly></div><div><label for="aesExportUnitBRL">Preço unitário em R$/kg</label><input id="aesExportUnitBRL" readonly></div><div><label for="aesExportTotalBRL">Valor selecionado em R$</label><input id="aesExportTotalBRL" readonly></div></div><div class="aes-export-panels"><section><h3>Contêineres cadastrados</h3><div id="aesExportContainers" class="aes-export-checklist">Selecione uma Order.</div></section><section><h3>Notas de remessa e saldo disponível</h3><div class="sub">Saldo atualizado a cada peso informado. Para dividir entre contêineres, selecione uma nota por contêiner.</div><div class="aes-export-remessa-tools"><input type="search" id="aesExportRemessaSearch" aria-label="Buscar por NF-e, placa ou ordem de origem" placeholder="Buscar NF-e, placa ou ordem de origem" oninput="aesFilterExportRemessas()"><button type="button" id="aesExportOtherOrders" class="btn" aria-pressed="false" onclick="aesToggleExportOtherOrders()">Mostrar remessas de outras ordens</button></div><div id="aesExportRemessas" class="aes-export-checklist">Selecione uma Order.</div><div id="aesExportRemessaEmpty" class="sub" role="status" hidden></div></section></div>
+    <div class="aes-export-ptax"><div><label for="aesExportPtaxDate">Data da PTAX</label><input id="aesExportPtaxDate" type="date" onchange="aesExportRecalculate()"></div><div><label for="aesExportPtax">PTAX do dia</label><input id="aesExportPtax" type="text" inputmode="decimal" placeholder="Ex.: 5,4321" oninput="aesExportRecalculate()"></div><div><label for="aesExportUnitForeign">Preço do produto / kg</label><input id="aesExportUnitForeign" readonly></div><div><label for="aesExportUnitBRL">Preço unitário em R$/kg</label><input id="aesExportUnitBRL" readonly></div><div><label for="aesExportTotalBRL">Valor selecionado em R$</label><input id="aesExportTotalBRL" readonly></div></div><div class="aes-export-panels"><section><h3>Contêineres cadastrados</h3><div id="aesExportContainers" class="aes-export-checklist">Selecione uma Order.</div></section><section><h3>Notas de remessa e saldo disponível</h3><div class="sub">Distribua o peso de cada remessa entre os contêineres selecionados. O saldo é atualizado automaticamente em ambas as modalidades.</div><div class="aes-export-remessa-tools"><input type="search" id="aesExportRemessaSearch" aria-label="Buscar por NF-e, placa ou ordem de origem" placeholder="Buscar NF-e, placa ou ordem de origem" oninput="aesFilterExportRemessas()"><button type="button" id="aesExportOtherOrders" class="btn" aria-pressed="false" onclick="aesToggleExportOtherOrders()">Mostrar remessas de outras ordens</button></div><div id="aesExportRemessas" class="aes-export-checklist">Selecione uma Order.</div><div id="aesExportRemessaEmpty" class="sub" role="status" hidden></div></section></div>
     <div class="aes-export-actions"><span id="aesExportSelectionSummary" class="sub"></span><button type="button" class="btn primary" id="aesExportCreate" onclick="aesCreateExportInvoices()">Criar draft de exportação</button></div>
     <h3 style="margin-top:26px">Notas de exportação preparadas</h3><div class="tablewrap"><table class="aes-arrivals-table aes-export-invoice-table"><thead><tr><th>Order / Modalidade</th><th>Contêineres</th><th>Remessa NF-e / Quantidade</th><th>Peso total</th><th>PTAX / R$/kg</th><th>Status</th><th>Ação</th></tr></thead><tbody id="aesExportInvoicesBody"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>
     <dialog id="aesExportPtaxDialog" class="aes-export-dialog"><form method="dialog"><h3>PTAX da nota de exportação</h3><p id="aesExportPtaxDialogInfo" class="sub"></p><label>Data da PTAX<input id="aesExportEditDate" type="date" required></label><label>PTAX do dia<input id="aesExportEditRate" type="text" inputmode="decimal" placeholder="Ex.: 5,4321" required></label><div class="aes-export-dialog-actions"><button type="button" class="btn" onclick="document.getElementById('aesExportPtaxDialog').close()">Cancelar</button><button type="button" class="btn primary" id="aesExportEditSave" onclick="aesSaveExportPtax()">Salvar PTAX</button></div></form></dialog>
@@ -13639,11 +13639,18 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    const text=[data.order,data.booking,data.product].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
    return bookingMatches&&etdMatches&&terms.every(term=>text.includes(term));
  }
+ function compareReleaseETD(a,b,today){
+   const da=releaseDateKey(a.etd),db=releaseDateKey(b.etd);
+   if(!da||!db)return Number(!da)-Number(!db)||String(a.order).localeCompare(String(b.order),'pt-BR',{numeric:true});
+   const pa=da<today,pb=db<today;
+   return Number(pa)-Number(pb)||(pa?db.localeCompare(da):da.localeCompare(db))||String(a.order).localeCompare(String(b.order),'pt-BR',{numeric:true});
+ }
  window.applyReleaseFilters=()=>{
    const body=$('aesReleasingTable')?.tBodies[0];if(!body)return;
    const bookingFilter=$('aesReleaseBookingFilter')?.value||'booked',etdFilter=$('aesReleaseEtdFilter')?.value||'active';
    const terms=String($('aesReleaseSearch')?.value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean);
-   const today=releaseToday(),rows=[...body.querySelectorAll('tr[data-order]')];let visible=0;
+   const today=releaseToday(),rows=[...body.querySelectorAll('tr[data-order]')].sort((a,b)=>compareReleaseETD(a.dataset,b.dataset,today));let visible=0;
+   const endRow=$('aesReleaseFilterEmpty');for(const row of rows)body.insertBefore(row,endRow||null);
    for(const row of rows){row.hidden=!releaseMatchesFilters(row.dataset,bookingFilter,etdFilter,today,terms);if(!row.hidden)visible++}
    const empty=$('aesReleaseFilterEmpty');if(empty)empty.hidden=visible>0;
    const count=$('aesReleaseFilterCount');if(count)count.textContent=visible+' de '+rows.length+' ordens';
@@ -15657,12 +15664,11 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 function showRemessas(){
   const holder=$('aesExportRemessas'),current=order(),mode=draftMode(),selected=selectedContainers();
   const previous=holder.dataset.order===current?new Map([...holder.querySelectorAll('input[data-truck]')].map(input=>[input.dataset.truck+'|'+input.dataset.container,input.value])):new Map();
-  const previousMode=holder.dataset.mode;
-  holder.replaceChildren();holder.dataset.order=current;holder.dataset.mode=mode;
+   holder.replaceChildren();holder.dataset.order=current;holder.dataset.mode=mode;
   if(!current){holder.textContent='Selecione uma ordem de exportação.';return}
   const list=sources(current);
   if(!list.length){holder.textContent='Nenhuma remessa com NF-e e peso cadastrado.';return}
-  const targets=mode==='single'?['total']:selected;
+  const targets=roadWithoutContainers()?['total']:selected;
   const table=document.createElement('table');table.className='aes-export-compact-table aes-export-remessa-grid';
   const header=table.createTHead().insertRow();
   for(const title of ['NF-e','Placa','Ordem','Peso total (kg)','Usado (kg)','Saldo (kg)',...targets.map(t=>t==='total'?'Peso nesta nota (kg)':t+' (kg)')]){
@@ -15681,12 +15687,7 @@ function showRemessas(){
     input.id='aesExportWeight-'+truck.id+'-'+target;
     input.setAttribute('aria-label','NF-e '+nf(truck)+' · '+(target==='total'?'peso nesta nota':target)+' em kg');
     input.dataset.truck=truck.id;input.dataset.container=target;
-    let value=previous.get(truck.id+'|'+target)||'';
-    if(previousMode==='single'&&mode==='container'&&target===selected[0]&&!value)value=previous.get(truck.id+'|total')||'';
-    if(previousMode==='container'&&mode==='single'){
-     const total=selected.reduce((sum,c)=>sum+Math.round((Number(previous.get(truck.id+'|'+c))||0)*1000),0);
-     if(total)value=String(total/1000);
-    }
+    const value=previous.get(truck.id+'|'+target)||'';
     input.value=value;input.disabled=!remaining;input.oninput=()=>handleExportWeightInput(input);row.insertCell().append(input);
    }
   }
@@ -15794,7 +15795,47 @@ function showRemessas(){
    return;
   }
   for(const invoice of rows){const related=allocations.filter(a=>a.invoice_id===invoice.id),row=body.insertRow(),t=(id,value)=>{const c=row.insertCell();c.textContent=value;return c};t('',invoice.order_number+' · '+(invoice.mode==='single'?'Nota única':'Por contêiner'));t('',(invoice.container_numbers||[]).join(', '));t('',related.map(a=>{const tr=trucks.find(x=>x.id===a.truck_id);return 'NF-e '+(tr?nf(tr):'—')+' · '+fmt(a.quantity_kg)+' kg'}).join(' | '));t('',fmt(related.reduce((sum,a)=>sum+Number(a.quantity_kg),0))+' kg');t('',(invoice.ptax_date||'Data pendente')+' · PTAX '+(invoice.ptax||'pendente')+' · '+(invoice.unit_price_brl_kg?'R$ '+aesExportUnitPrice(invoice.unit_price_brl_kg).toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})+'/kg':'Preço pendente'));t('',invoice.invoice_number?'NF-e '+invoice.invoice_number+(invoice.status==='issued'?'':' · XML sem protocolo'):'Draft para emissão');const actionCell=row.insertCell(),action=document.createElement('div');action.className='aes-export-invoice-actions';actionCell.append(action);const btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent='Visualizar / PDF';btn.onclick=()=>printInvoice(invoice);action.append(btn);if(invoice.status==='draft'&&!invoice.xml_path){const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='Editar draft';edit.onclick=()=>beginDraftEdit(invoice);action.append(edit)}if(invoice.status==='draft'){const update=document.createElement('button');update.type='button';update.className='btn';update.textContent='PTAX / data';update.onclick=()=>openPtaxEditor(invoice);action.append(update)}const label=document.createElement('label');label.className='aes-export-attach';label.textContent='XML de exportação';const input=document.createElement('input');input.type='file';input.accept='.xml,application/xml,text/xml';input.setAttribute('aria-label','Anexar XML da nota de exportação da Order '+invoice.order_number);input.onchange=()=>attachXML(invoice,input);label.append(input);action.append(label);if(invoice.xml_path){const download=document.createElement('button');download.type='button';download.className='btn';download.textContent='Baixar XML';download.onclick=()=>downloadXML(invoice);action.append(download)}}}
- function beginDraftEdit(invoice){editingDraft=invoice;showOtherRemittanceOrders(false);$('aesExportRemessaSearch').value='';showOrderOptions();showInvoices();$('aesExportOrder').disabled=true;$('aesExportMode').value=invoice.mode;$('aesExportMode').disabled=true;$('aesExportPtaxDate').value=invoice.ptax_date||todayCuiaba();$('aesExportPtax').value=invoice.currency==='BRL'?'1':invoice.ptax||'';$('aesExportPtax').disabled=invoice.currency==='BRL';$('aesExportEditBanner').hidden=false;$('aesExportEditInfo').textContent='Order '+invoice.order_number+' · '+(invoice.container_numbers||[]).join(', ');$('aesExportCreate').textContent='Salvar alterações do draft';showContainers();for(const check of $('aesExportContainers').querySelectorAll('input[type="checkbox"]'))if(invoice.container_numbers.includes(check.value))check.checked=true;showRemessas();for(const field of $('aesExportRemessas').querySelectorAll('input[data-truck]'))field.value='';for(const a of allocations.filter(x=>x.invoice_id===invoice.id)){const input=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].find(x=>x.dataset.truck===a.truck_id&&(invoice.mode==='single'||x.dataset.container===invoice.container_numbers[0]));if(input)input.value=a.quantity_kg}summary();$('aesExportEditBanner').scrollIntoView({behavior:'smooth',block:'center'})}
+ function buildExportBatches(mode,selected,groups,road){
+  if(road)return [{target:'total',containers:[],allocations:groups.get('total')||[],distribution:[]}];
+  const batches=selected.map(target=>({target,containers:[target],allocations:groups.get(target)||[],distribution:(groups.get(target)||[]).map(a=>({...a,container_number:target}))}));
+  if(mode==='container')return batches;
+  return [{target:'total',containers:selected,allocations:batches.flatMap(b=>b.allocations),distribution:batches.flatMap(b=>b.distribution)}];
+ }
+ async function saveExportDistribution(batch,orderNumber,mode,ptaxDate,ptax,invoiceId){
+  if(batch.containers.length)return db().rpc('aes_save_export_invoice_distribution',{p_invoice:invoiceId||null,p_order:orderNumber,p_mode:mode,p_containers:batch.containers,p_distribution:batch.distribution,p_ptax_date:ptaxDate,p_ptax:ptax});
+  return invoiceId?db().rpc('aes_update_export_invoice_draft',{p_invoice:invoiceId,p_containers:[],p_allocations:batch.allocations,p_ptax_date:ptaxDate,p_ptax:ptax}):db().rpc('aes_create_export_invoice',{p_order:orderNumber,p_mode:mode,p_containers:[],p_allocations:batch.allocations,p_ptax_date:ptaxDate,p_ptax:ptax});
+ }
+ function restoreExportDraftWeights(invoice){
+  const inputs=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')];
+  const registeredTargets=invoice.container_numbers||[],saved=allocations.filter(a=>a.invoice_id===invoice.id);
+  for(const input of inputs)input.value='';
+  const toGrams=n=>Math.round(Number(n)*1000)||0;
+  const allocatedByTruck=new Map(),splitByTruck=new Map(),distribution=Array.isArray(invoice.container_allocations)?invoice.container_allocations:[];
+  for(const a of saved)allocatedByTruck.set(a.truck_id,(allocatedByTruck.get(a.truck_id)||0)+toGrams(a.quantity_kg));
+  for(const a of distribution)splitByTruck.set(a.truck_id,(splitByTruck.get(a.truck_id)||0)+toGrams(a.quantity_kg));
+  const exact=distribution.length&&distribution.every(a=>registeredTargets.includes(a.container_number)&&toGrams(a.quantity_kg)>0&&inputs.some(x=>x.dataset.truck===a.truck_id&&x.dataset.container===a.container_number))&&splitByTruck.size===allocatedByTruck.size&&[...allocatedByTruck].every(([id,qty])=>splitByTruck.get(id)===qty);
+  if(exact){
+   for(const a of distribution){const input=inputs.find(x=>x.dataset.truck===a.truck_id&&x.dataset.container===a.container_number);if(input)input.value=String((toGrams(input.value)+toGrams(a.quantity_kg))/1000)}
+   return;
+  }
+  if(registeredTargets.length<=1){
+   for(const a of saved){const input=inputs.find(x=>x.dataset.truck===a.truck_id&&x.dataset.container===(registeredTargets[0]||'total'));if(input)input.value=String((toGrams(input.value)+toGrams(a.quantity_kg))/1000)}
+   return;
+  }
+  const used=new Map();
+  for(const [truckId,qty] of allocatedByTruck){
+   let remaining=qty;
+   for(let i=0;i<registeredTargets.length&&remaining>0;i++){
+    const target=registeredTargets[i],input=inputs.find(x=>x.dataset.truck===truckId&&x.dataset.container===target);
+    if(!input)continue;
+    const planned=exportTargetForColumn(target,registeredTargets),room=planned?Math.max(0,planned.grams-(used.get(target)||0)):remaining;
+    const amount=i===registeredTargets.length-1?remaining:Math.min(room,remaining);
+    if(amount>0){input.value=String(amount/1000);used.set(target,(used.get(target)||0)+amount);remaining-=amount}
+   }
+  }
+  notice('Minuta anterior sem distribuição registrada. Confira a sugestão de pesos por contêiner antes de salvar.');
+ }
+ function beginDraftEdit(invoice){editingDraft=invoice;showOtherRemittanceOrders(false);$('aesExportRemessaSearch').value='';showOrderOptions();showInvoices();$('aesExportOrder').disabled=true;$('aesExportMode').value=invoice.mode;$('aesExportMode').disabled=true;$('aesExportPtaxDate').value=invoice.ptax_date||todayCuiaba();$('aesExportPtax').value=invoice.currency==='BRL'?'1':invoice.ptax||'';$('aesExportPtax').disabled=invoice.currency==='BRL';$('aesExportEditBanner').hidden=false;$('aesExportEditInfo').textContent='Order '+invoice.order_number+' · '+(invoice.container_numbers||[]).join(', ');$('aesExportCreate').textContent='Salvar alterações do draft';showContainers();for(const check of $('aesExportContainers').querySelectorAll('input[type="checkbox"]'))if(invoice.container_numbers.includes(check.value))check.checked=true;showRemessas();restoreExportDraftWeights(invoice);summary();$('aesExportEditBanner').scrollIntoView({behavior:'smooth',block:'center'})}
  window.aesCancelExportEdit=()=>{editingDraft=null;showOtherRemittanceOrders(false);showOrderOptions();showInvoices();$('aesExportEditBanner').hidden=true;$('aesExportCreate').textContent='Criar draft de exportação';$('aesExportOrder').disabled=false;$('aesExportMode').disabled=false;const currentCurrency=contractByOrder.get(order())?.currency;$('aesExportPtax').value=currentCurrency==='BRL'?'1':'';$('aesExportPtaxDate').value=todayCuiaba();showContainers();showRemessas();for(const field of $('aesExportRemessas').querySelectorAll('input[data-truck]'))field.value='';summary()};
  function openPtaxEditor(invoice){editingInvoice=invoice;$('aesExportPtaxDialogInfo').textContent='Order '+invoice.order_number+' · '+(invoice.container_numbers||[]).join(', ');$('aesExportEditDate').value=invoice.ptax_date||new Date().toLocaleDateString('sv-SE',{timeZone:'America/Cuiaba'});const currency=invoice.currency||contractByOrder.get(invoice.order_number)?.currency;$('aesExportEditRate').value=currency==='BRL'?'1':invoice.ptax||'';$('aesExportEditRate').disabled=currency==='BRL';$('aesExportPtaxDialog').showModal()}
  window.aesSaveExportPtax=async()=>{if(!editingInvoice)return;const date=$('aesExportEditDate').value,raw=$('aesExportEditRate').value.trim().replace(/\s/g,''),value=Number(raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw),currency=editingInvoice.currency||contractByOrder.get(editingInvoice.order_number)?.currency;if(!date||currency!=='BRL'&&(!Number.isFinite(value)||value<=0))return notice('Informe data e PTAX positiva.');const button=$('aesExportEditSave');button.disabled=true;try{const {error}=await db().rpc('aes_update_export_invoice_ptax',{p_invoice:editingInvoice.id,p_date:date,p_ptax:currency==='BRL'?1:value});if(error)throw error;$('aesExportPtaxDialog').close();notice('PTAX e preço em reais atualizados.');await load()}catch(e){notice('PTAX não salva: '+e.message)}finally{button.disabled=false}};
@@ -15815,7 +15856,7 @@ function showRemessas(){
    const [truckRows,containerRows,invoiceRows,allocationRows,contracts,bookings]=await Promise.all([
     readExportRows(client.from('aes_loading_trucks').select('id,order_number,payload,removed_at').order('id')),
     readExportRows(client.from('aes_export_containers').select('order_number,number,payload').order('order_number').order('number')),
-    readExportRows(client.from('aes_export_invoices').select('id,order_number,mode,container_numbers,status,created_at,invoice_number,invoice_series,invoice_key,xml_path,xml_file_name,ptax_date,ptax,unit_price_contract_mt,currency,unit_price_brl_kg').order('created_at',{ascending:false}).order('id')),
+    readExportRows(client.from('aes_export_invoices').select('id,order_number,mode,container_numbers,container_allocations,status,created_at,invoice_number,invoice_series,invoice_key,xml_path,xml_file_name,ptax_date,ptax,unit_price_contract_mt,currency,unit_price_brl_kg').order('created_at',{ascending:false}).order('id')),
     readExportRows(client.from('aes_export_invoice_allocations').select('invoice_id,truck_id,quantity_kg').order('invoice_id').order('truck_id')),
     readExportRows(client.from('contracts').select('order_number,importer_id,exporter_id,product,quantity_mt,unit_price,currency,port_of_loading,port_of_discharge,status,details').order('order_number').order('id')),
     readExportRows(client.from('aes_booking_requests').select('order_number,booking_number,payload,updated_at').order('order_number').order('updated_at',{ascending:false}))
@@ -15864,10 +15905,11 @@ function showRemessas(){
   if(!orderNumber)return notice('Selecione uma ordem de exportação.');
   if(!editingDraft&&!hasExportBooking(contractByOrder.get(orderNumber)))return notice('Cadastre o booking ou CRT antes de criar uma minuta de exportação.');
   if(!road&&!selected.length)return notice('Selecione ao menos um contêiner cadastrado.');
+  if(!road&&selected.some(target=>!(exportAssignedByTarget(inputs).get(target)>0)))return notice('Informe peso para cada contêiner selecionado.');
   if(!road){for(const [target,used] of exportAssignedByTarget(inputs)){const planned=exportTargetForColumn(target,selected);if(planned&&used>planned.grams)return notice('Peso acima do previsto para '+(target==='total'?'os contêineres selecionados':target)+'. Reduza o peso ou corrija o previsto.')}}
   const ptaxDate=$('aesExportPtaxDate').value,ptax=contractByOrder.get(orderNumber)?.currency==='BRL'?1:rate();
   if(!ptaxDate||!Number.isFinite(ptax)||ptax<=0)return notice('Informe a data e a PTAX positiva.');
-  const groups=new Map((mode==='single'?['total']:selected).map(target=>[target,[]]));
+  const groups=new Map((road?['total']:selected).map(target=>[target,[]]));
   const perSource=new Map();
   for(const input of inputs){
    const quantity=Number(input.value||0),weight=grams(quantity);
@@ -15884,7 +15926,7 @@ function showRemessas(){
    groups.get(input.dataset.container).push({truck_id:truck.id,quantity_kg:weight/1000});
   }
 
-  const batches=Array.from(groups,([target,allocations])=>({target,containers:mode==='single'?selected:[target],allocations}));
+  const batches=buildExportBatches(mode,selected,groups,road);
   if(batches.some(batch=>!batch.allocations.length)){
    return notice(road?'Informe o peso de ao menos uma remessa para a minuta.':'Informe o peso da remessa para cada nota ou contêiner.');
   }
@@ -15894,20 +15936,16 @@ function showRemessas(){
    if(editingDraft){
     if(batches.length!==1)throw Error('Edite um draft por vez.');
     const batch=batches[0];
-    const {error}=await db().rpc('aes_update_export_invoice_draft',{
-     p_invoice:editingDraft.id,p_containers:batch.containers,p_allocations:batch.allocations,p_ptax_date:ptaxDate,p_ptax:ptax
-    });
+    const {error}=await saveExportDistribution(batch,orderNumber,mode,ptaxDate,ptax,editingDraft.id);
     if(error)throw error;
     window.aesCancelExportEdit();
     notice('Minuta atualizada e saldo recalculado.');
    }else{
     for(const batch of batches){
-     const {error}=await db().rpc('aes_create_export_invoice',{
-      p_order:orderNumber,p_mode:mode,p_containers:batch.containers,p_allocations:batch.allocations,p_ptax_date:ptaxDate,p_ptax:ptax
-     });
+     const {error}=await saveExportDistribution(batch,orderNumber,mode,ptaxDate,ptax,null);
      if(error)throw error;
      created++;
-     for(const input of inputs)if(input.dataset.container===batch.target)input.value='';
+     for(const input of inputs)if(mode==='single'||input.dataset.container===batch.target)input.value='';
     }
     notice(created+' minuta(s) de exportação salva(s).');
    }
