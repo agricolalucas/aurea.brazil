@@ -35,25 +35,45 @@
  }
  function identify(text,road){
   const found=new Map(),notes=[];
+  // Formato tabular explícito: serviço | tarifa unitária | base | moeda | total(is).
+  // Só usa a coluna de tarifa quando o cabeçalho identifica Rate / Unit / Currency.
+  const tabularRow=new RegExp('^(.+?)\\s+('+moneyNumber+')\\s+((?:per|por|/)\\s+(?:container|contêiner|conteiner|cntr|ctr|teu|feu|b\\s*/?\\s*l|bill of lading|ton(?:ne|elada)?|mt|viagem|trip|truck|documentation fee))\\s+('+currencies+')(?:\\s+'+moneyNumber+'){0,2}\\s*$','i');
+  let unitRateTable=false;
+  function add(record){
+   const key=norm(record.type);
+   if(!found.has(key))found.set(key,record);
+   else{
+    const previous=found.get(key);
+    if(!previous||previous.currency!==record.currency||previous.value!==record.value||previous.base!==record.base){found.set(key,null);notes.push(record.source)}
+   }
+  }
   for(const raw of text.split(/\r?\n/)){
    const line=raw.trim(),n=norm(line);
+   if(/\b(?:rate|tarifa|valor unitario)\b.*\b(?:unit|unidade|base)\b.*\b(?:currency|moeda)\b/.test(n)){unitRateTable=true;continue}
+   if(unitRateTable&&/\b(?:charges name|invoice party|customer code|collection business unit|total geral|grand total)\b/.test(n)){unitRateTable=false;continue}
    if(!line||/[-−]\s*\d|\(\s*(?:USD|BRL|EUR|R\$|US\$)?\s*\d/i.test(line)||/\b(?:subtotal|grand\s+total|total(?:\s+geral|\s+amount)?|somatorio)\b/.test(n)||/%/.test(n))continue;
+   if(unitRateTable){
+    const table=line.match(tabularRow);
+    if(table){
+     const [,label,rate,unit,cur]=table;
+     const labelNorm=norm(label),hits=rules.filter(x=>x[1].test(labelNorm)&&(!road||x[0]==='Frete rodoviário'||!x[2])&&(road||x[0]!=='Frete rodoviário'));
+     const base=explicitBase(norm(unit)),val=number(rate);
+     // "Per Documentation Fee" não é uma base inequívoca de BL; não converte automaticamente.
+     if(!base||base==='ambiguous'||hits.length>1||!Number.isFinite(val)||val<0||/\d/.test(label)||(!road&&base==='Por Viagem')||(road&&['Por Container','Por BL'].includes(base))){notes.push(line);continue}
+     const type=hits.length===1?hits[0][0]:label.trim(),defaultBase=hits[0]?.[2]||'';
+     add({type,currency:currency(cur),value:String(val),base,defaultBase,source:line});
+     continue;
+    }
+   }
    const hits=rules.filter(x=>x[1].test(n)&&(!road||x[0]==='Frete rodoviário'||!x[2])&&(road||x[0]!=='Frete rodoviário'));
    if(!hits.length)continue;
    const matched=[...line.matchAll(moneyPattern)];
    if(hits.length!==1||matched.length!==1){if(matched.length)notes.push(line);continue}
    const m=matched[0],cur=currency(m[1]||m[4]),val=number(m[2]||m[3]),base=explicitBase(n);
-   // Não aplicar valores com outras quantias na mesma linha (ex.: tabela 20'/40', total e unitário).
    const remainder=line.slice(0,m.index)+line.slice(m.index+m[0].length);
    if(!Number.isFinite(val)||val<0||base==='ambiguous'||/\d+[.,]\d+|\b\d{2,}\b(?!\s*['’]|(?:ft|hc|gp)\b)/i.test(remainder)){notes.push(line);continue}
    const [type,,fallback]=hits[0];
-   const record={type,currency:cur,value:String(val),base,defaultBase:fallback,source:line};
-   const key=norm(type);
-   if(!found.has(key))found.set(key,record);
-   else{
-    const previous=found.get(key);
-    if(!previous||previous.currency!==cur||previous.value!==record.value||previous.base!==base){found.set(key,null);notes.push(line)}
-   }
+   add({type,currency:cur,value:String(val),base,defaultBase:fallback,source:line});
   }
   return {records:[...found.values()].filter(Boolean),notes};
  }
