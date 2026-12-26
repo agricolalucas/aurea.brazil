@@ -13571,6 +13571,45 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    if(!contract||!field)return window.notify?.('Selecione uma ordem cadastrada.');
    openReleaseDocumentEditor(contract,field);
  };
+ let releaseInvoiceRequest=0;
+ function releaseInvoiceDisplay(items,manual){
+   const issued=[...new Set(items.filter(i=>i.status==='issued'&&/^\d{1,9}$/.test(String(i.invoice_number??''))).map(i=>String(i.invoice_number)))].sort((a,b)=>Number(a)-Number(b));
+   const unconfirmed=[...new Set(items.filter(i=>i.status!=='issued'&&/^\d{1,9}$/.test(String(i.invoice_number??''))).map(i=>String(i.invoice_number)))].filter(n=>!issued.includes(n)).sort((a,b)=>Number(a)-Number(b));
+   const drafts=items.filter(i=>i.status!=='issued'&&!String(i.invoice_number??'').trim()).length;
+   const numbers=[...issued,...unconfirmed.map(n=>n+' (sem autorização)')];
+   const text=numbers.length?numbers.join(' / ')+(drafts?' · '+drafts+' minuta(s) pendente(s)':''):(manual||(drafts?drafts+' minuta(s) pendente(s)':'Pendente'));
+   return {text,automatic:numbers.length>0};
+ }
+ async function refreshReleaseInvoiceNumbers(){
+   const token=++releaseInvoiceRequest,client=window.aesSharedClient,body=$('aesReleasingTable')?.tBodies[0];
+   if(!client||!body||$('aesAuthGate')?.style.display!=='none')return;
+   try{
+     const all=[];
+     for(let offset=0;;offset+=500){
+       const {data,error}=await client.from('aes_export_invoices').select('id,order_number,invoice_number,status').order('id').range(offset,offset+499);
+       if(token!==releaseInvoiceRequest)return;
+       if(error)throw error;
+       all.push(...(data||[]));if((data||[]).length<500)break;
+     }
+     const grouped=new Map();for(const i of all){if(!grouped.has(i.order_number))grouped.set(i.order_number,[]);grouped.get(i.order_number).push(i)}
+     if(token!==releaseInvoiceRequest||$('aesAuthGate')?.style.display!=='none')return;
+     for(const node of body.querySelectorAll('[data-release-invoice-order]')){
+       const result=releaseInvoiceDisplay(grouped.get(node.dataset.releaseInvoiceOrder)||[],node.dataset.manualInvoice||'');
+       node.textContent=result.text;
+       node.title=result.automatic?'NF-e de exportação vinculadas à ordem: '+result.text:'';
+       const pencil=node.parentElement.querySelector('button');if(pencil)pencil.hidden=result.automatic;
+     }
+   }catch(error){
+     if(token!==releaseInvoiceRequest)return;
+     for(const node of body.querySelectorAll('[data-release-invoice-order]')){
+       node.textContent=node.dataset.manualInvoice||'Consulta indisponível';
+       node.title='Não foi possível consultar as NF-e de exportação. Abra novamente a liberação para tentar.';
+       const pencil=node.parentElement.querySelector('button');if(pencil)pencil.hidden=false;
+     }
+     console.warn('Liberação — consulta de NF-e de exportação:',error.message);
+   }
+ }
+ window.addEventListener('aes-export-invoice-saved',()=>refreshReleaseInvoiceNumbers());
  function releaseDocumentCell(row,contract,field,booked){
    const td=row.insertCell(),wrap=document.createElement('div'),value=document.createElement('span');
    const order=contract.order_number;
@@ -13584,6 +13623,11 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    pencil.className='btn aes-release-pencil';
    pencil.title='Editar '+field.label+' da ordem '+order;
    pencil.setAttribute('aria-label',pencil.title);
+   if(field.key==='nfe_number'){
+     value.dataset.releaseInvoiceOrder=order;
+     value.dataset.manualInvoice=documentValue(contract,field,booked)||'';
+     value.style.cssText='white-space:normal;overflow-wrap:anywhere;max-width:210px;min-width:75px;font-variant-numeric:tabular-nums';
+   }
    wrap.append(value,pencil);td.append(wrap);
  }
  releaseDocumentCancel.addEventListener('click',()=>releaseDocumentDialog.close());
@@ -13665,6 +13709,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    if($('aesReleaseBookingFilter'))$('aesReleaseBookingFilter').value='booked';
    if($('aesReleaseEtdFilter'))$('aesReleaseEtdFilter').value='active';
    window.applyReleaseFilters();
+   refreshReleaseInvoiceNumbers();
  };
  function renderReleasing(){
    const body=$('aesReleasingTable')?.tBodies[0];if(!body)return;body.replaceChildren();
@@ -13683,6 +13728,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    }
    const emptyRow=body.insertRow();emptyRow.id='aesReleaseFilterEmpty';const message=emptyRow.insertCell();message.colSpan=body.closest('table').tHead.rows[0].cells.length;message.className='sub';message.textContent='Nenhuma ordem corresponde aos filtros.';
    window.applyReleaseFilters();
+   refreshReleaseInvoiceNumbers();
  }
  function renderAfter(){
    const body=$('afterShippingTable')?.tBodies[0];if(!body)return;body.replaceChildren();
@@ -15978,7 +16024,7 @@ function showRemessas(){
    if(token===loading){bookingByOrder.clear();showOrders();notice('Não foi possível carregar notas de exportação: '+error.message);}
   }
  }
- async function attachXML(invoice,input){const file=input.files?.[0];if(!file)return;if(!file.name.toLowerCase().endsWith('.xml')||file.size>5*1024*1024)return notice('Selecione XML de até 5 MB.');let path='';try{const doc=new DOMParser().parseFromString(await file.text(),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('XML inválido.');const nodes=name=>[...doc.getElementsByTagName('*')].filter(n=>n.localName===name),first=(base,name)=>[...base.getElementsByTagName('*')].find(n=>n.localName===name)?.textContent?.trim()||'';const nfe=nodes('infNFe')[0],ide=nfe&&[...nfe.getElementsByTagName('*')].find(n=>n.localName==='ide');if(!ide)throw Error('Arquivo sem NF-e.');const number=first(ide,'nNF'),series=first(ide,'serie'),key=(nfe.getAttribute('Id')||'').replace(/^NFe/,'');if(!/^\d+$/.test(number)||!/^\d{44}$/.test(key))throw Error('Número ou chave da NF-e inválidos.');const protocol=nodes('infProt')[0],authorized=!!protocol&&first(protocol,'cStat')==='100'&&first(protocol,'chNFe')===key;const {data:{user},error:userError}=await db().auth.getUser();if(userError||!user)throw Error('Faça login.');path=user.id+'/export/'+invoice.id+'/'+crypto.randomUUID()+'.xml';const uploaded=await db().storage.from('aes-nfe-xml').upload(path,file,{contentType:'application/xml',upsert:false});if(uploaded.error)throw uploaded.error;const saved=await db().rpc('aes_attach_export_invoice_xml',{p_invoice:invoice.id,p_number:number,p_series:series,p_key:key,p_path:path,p_file_name:file.name,p_authorized:authorized});if(saved.error)throw saved.error;notice('NF-e de exportação '+number+' vinculada'+(authorized?' com protocolo autorizado.':'. Autorização ainda não confirmada no XML.'));path='';await load()}catch(e){if(path)await db().storage.from('aes-nfe-xml').remove([path]);notice('XML de exportação não salvo: '+e.message)}finally{input.value=''}}
+ async function attachXML(invoice,input){const file=input.files?.[0];if(!file)return;if(!file.name.toLowerCase().endsWith('.xml')||file.size>5*1024*1024)return notice('Selecione XML de até 5 MB.');let path='';try{const doc=new DOMParser().parseFromString(await file.text(),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('XML inválido.');const nodes=name=>[...doc.getElementsByTagName('*')].filter(n=>n.localName===name),first=(base,name)=>[...base.getElementsByTagName('*')].find(n=>n.localName===name)?.textContent?.trim()||'';const nfe=nodes('infNFe')[0],ide=nfe&&[...nfe.getElementsByTagName('*')].find(n=>n.localName==='ide');if(!ide)throw Error('Arquivo sem NF-e.');const number=first(ide,'nNF'),series=first(ide,'serie'),key=(nfe.getAttribute('Id')||'').replace(/^NFe/,'');if(!/^\d+$/.test(number)||!/^\d{44}$/.test(key))throw Error('Número ou chave da NF-e inválidos.');const protocol=nodes('infProt')[0],authorized=!!protocol&&first(protocol,'cStat')==='100'&&first(protocol,'chNFe')===key;const {data:{user},error:userError}=await db().auth.getUser();if(userError||!user)throw Error('Faça login.');path=user.id+'/export/'+invoice.id+'/'+crypto.randomUUID()+'.xml';const uploaded=await db().storage.from('aes-nfe-xml').upload(path,file,{contentType:'application/xml',upsert:false});if(uploaded.error)throw uploaded.error;const saved=await db().rpc('aes_attach_export_invoice_xml',{p_invoice:invoice.id,p_number:number,p_series:series,p_key:key,p_path:path,p_file_name:file.name,p_authorized:authorized});if(saved.error)throw saved.error;notice('NF-e de exportação '+number+' vinculada'+(authorized?' com protocolo autorizado.':'. Autorização ainda não confirmada no XML.'));path='';window.dispatchEvent(new Event('aes-export-invoice-saved'));await load()}catch(e){if(path)await db().storage.from('aes-nfe-xml').remove([path]);notice('XML de exportação não salvo: '+e.message)}finally{input.value=''}}
  async function downloadXML(invoice){const {data,error}=await db().storage.from('aes-nfe-xml').download(invoice.xml_path);if(error)return notice('XML indisponível: '+error.message);const url=URL.createObjectURL(data),link=document.createElement('a');link.href=url;link.download=invoice.xml_file_name||'nfe-exportacao.xml';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
  window.aesLoadExportInvoices=load;
  const todayCuiaba=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
