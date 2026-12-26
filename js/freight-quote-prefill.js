@@ -33,12 +33,66 @@
   if(/(?:por|per|\/)\s*(?:viagem|trip|truck)\b/.test(s))a.push('Por Viagem');
   return a.length===1?a[0]:a.length>1?'ambiguous':'';
  }
+ // SCAN: usar somente a coluna Valor Unitário e a coluna Tipo de Cobrança.
+ const scanColumns=/\b(?:tipo\s+de\s+cobranca|valor\s+unitario|(?:valor\s+)?total(?:\s+(?:em\s+)?(?:brl|usd|reais|dolares|da\s+taxa))?|moeda|currency|quantidade|qtd\.?|qtde\.?|tipo\s+de\s+despesa\s*\/\s*servico|(?:descricao|nome)(?:\s+(?:da\s+(?:taxa|despesa)|do\s+servico))?|taxa\s+de\s+cambio|servico|despesa|taxa|equipamento|tipo\s+de\s+container|modalidade|observacao|cotacao)\b/gi;
+ function scanColumnKind(label){
+  if(/^tipo\s+de\s+cobranca$/.test(label))return 'base';
+  if(/^valor\s+unitario$/.test(label))return 'rate';
+  if(/^(?:moeda|currency)$/.test(label))return 'currency';
+  if(/^(?:valor\s+)?total\b/.test(label))return 'total';
+  if(/^(?:quantidade|qtd|qtde)/.test(label))return 'qty';
+  if(/^(?:descricao|nome|servico|despesa|taxa)$/.test(label)||/^(?:descricao|nome)\s/.test(label)||/^tipo\s+de\s+despesa/.test(label))return 'service';
+  return 'other';
+ }
+ function scanHeader(line){
+  const n=norm(line);
+  if(!/\bvalor\s+unitario\b/.test(n)||!/\btipo\s+de\s+cobranca\b/.test(n))return null;
+  const columns=[...n.matchAll(scanColumns)].map(m=>scanColumnKind(m[0].trim()));
+  if(columns.filter(x=>x==='rate').length!==1||columns.filter(x=>x==='base').length!==1)return null;
+  if(!columns.includes('service'))columns.unshift('service');
+  if(columns.filter(x=>x==='service').length!==1)return null;
+  return columns;
+ }
+ const scanUnit='(?:por\\s+|per\\s+|/\\s*)?(?:cont[eê]iner(?:es)?|containers?|cntrs?|cnt|ctr|fcl|teu|feu|b\\s*[./-]?\\s*l|bill\\s+of\\s+lading|ton(?:eladas?|nes?)?|mt|viagem|trip|truck)';
+ const scanAmount='(?:'+currencies+'\\s*)?'+moneyNumber+'(?:\\s*'+currencies+')?';
+ function scanBase(text){
+  const n=norm(text).trim().replace(/[.]+$/,'').replace(/\s+/g,' ');
+  if(/^(?:por |per |\/\s*)?(?:conteiner(?:es)?|containers?|cntrs?|cnt|ctr|fcl|teu|feu)$/.test(n))return 'Por Container';
+  if(/^(?:por |per |\/\s*)?(?:b\s*[./-]?\s*l|bill of lading)$/.test(n))return 'Por BL';
+  if(/^(?:por |per |\/\s*)?(?:ton(?:eladas?|nes?)?|mt)$/.test(n))return 'Por Ton';
+  if(/^(?:por |per |\/\s*)?(?:viagem|trip|truck)$/.test(n))return 'Por Viagem';
+  return '';
+ }
+ function scanRow(line,columns,road){
+  const fragments={service:'.+?',rate:scanAmount,base:scanUnit,currency:currencies,total:scanAmount,qty:moneyNumber,other:'.+?'};
+  const cells=line.trim().split(/\s*[|;\t]\s*|\s{2,}/).filter(Boolean);
+  let values=cells.length===columns.length?cells:null;
+  function valid(values){
+   return values&&values.every((v,i)=>new RegExp('^(?:'+fragments[columns[i]]+')$','i').test(v));
+  }
+  if(!valid(values)){
+   const pattern=new RegExp('^'+columns.map(c=>'('+fragments[c]+')').join('\\s+')+'$','i');
+   values=line.replace(/\s*[|;\t]\s*/g,' ').trim().match(pattern)?.slice(1);
+  }
+  if(!valid(values))return null;
+  const field=k=>values[columns.indexOf(k)]||'';
+  const label=field('service').trim(),amount=field('rate').trim(),base=scanBase(field('base'));
+  if(!label||!/[a-z]/i.test(norm(label))||!base||/^(?:sub)?total\b/i.test(norm(label))||(!road&&base==='Por Viagem')||(road&&['Por Container','Por BL'].includes(base)))return null;
+  const match=amount.match(new RegExp('^(?:('+currencies+')\\s*)?('+moneyNumber+')(?:\\s*('+currencies+'))?$','i'));
+  if(!match)return null;
+  const cur=[field('currency'),match[1],match[3]].filter(Boolean).map(currency);
+  const val=number(match[2]);
+  if(!cur.length||new Set(cur).size!==1||!Number.isFinite(val)||val<0)return null;
+  const hits=rules.filter(x=>x[1].test(norm(label))&&(!road||x[0]==='Frete rodoviário'||!x[2])&&(road||x[0]!=='Frete rodoviário'));
+  const type=hits.length===1?hits[0][0]:label;
+  return {type,currency:cur[0],value:String(val),base,defaultBase:base,source:line,scan:true};
+ }
  function identify(text,road){
   const found=new Map(),notes=[];
   // Formato tabular explícito: serviço | tarifa unitária | base | moeda | total(is).
   // Só usa a coluna de tarifa quando o cabeçalho identifica Rate / Unit / Currency.
   const tabularRow=new RegExp('^(.+?)\\s+('+moneyNumber+')\\s+((?:per|por|/)\\s+(?:container|contêiner|conteiner|cntr|ctr|teu|feu|b\\s*/?\\s*l|bill of lading|ton(?:ne|elada)?|mt|viagem|trip|truck|documentation fee))\\s+('+currencies+')(?:\\s+'+moneyNumber+'){0,2}\\s*$','i');
-  let unitRateTable=false;
+  let unitRateTable=false,scanTable=null;
   function add(record){
    const key=norm(record.type);
    if(!found.has(key))found.set(key,record);
@@ -49,6 +103,15 @@
   }
   for(const raw of text.split(/\r?\n/)){
    const line=raw.trim(),n=norm(line);
+   const scan=scanHeader(line);
+   if(scan){scanTable=scan;unitRateTable=false;continue;}
+   if(scanTable){
+    if(/^(?:total(?: geral)?|subtotal|observacoes?|condicoes|validade|informacoes adicionais|notas?|termos)\b/i.test(n)){scanTable=null;continue;}
+    if(!line)continue;
+    const rec=scanRow(line,scanTable,road);
+    if(rec)add(rec);else if(/\d/.test(line))notes.push(line);
+    continue;
+   }
    if(/\b(?:rate|tarifa|valor unitario)\b.*\b(?:unit|unidade|base)\b.*\b(?:currency|moeda)\b/.test(n)){unitRateTable=true;continue}
    if(unitRateTable&&/\b(?:charges name|invoice party|customer code|collection business unit|total geral|grand total)\b/.test(n)){unitRateTable=false;continue}
    if(!line||/[-−]\s*\d|\(\s*(?:USD|BRL|EUR|R\$|US\$)?\s*\d/i.test(line)||/\b(?:subtotal|grand\s+total|total(?:\s+geral|\s+amount)?|somatorio)\b/.test(n)||/%/.test(n))continue;
@@ -249,7 +312,7 @@
    const result=edit.apply(this,arguments);
    try{const q=JSON.parse(localStorage.getItem(bookingFreightCatalogKey(road))||'[]')[i];savedFile=restoreFile(q);}catch{}
    hint.textContent=savedFile?'Arquivo salvo disponível para leitura.':'Anexe PDF ou imagem para preencher automaticamente.';
-   if(savedFile&&editor.classList.contains('open')&&rows().every(r=>!r.querySelector('.fq-s-val')?.value))readProposal(savedFile,true);
+   if(savedFile&&editor.classList.contains('open')&&(!rows().length||rows().some(r=>!r.querySelector('.fq-s-val')?.value)))readProposal(savedFile,true);
    return result;
   };
   if(typeof add==='function')window.addCentralFreightQuote=function(){cancelRead();savedFile=null;hint.textContent='Anexe PDF ou imagem para preencher automaticamente.';return add.apply(this,arguments);};
@@ -259,5 +322,5 @@
  if(typeof document!=='undefined'){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={identify,identifyFields,number,explicitBase,lineText};
+ if(typeof module!=='undefined'&&module.exports)module.exports={identify,identifyFields,number,explicitBase,lineText,scanHeader,scanRow};
 })();
