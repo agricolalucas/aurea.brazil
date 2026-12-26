@@ -6052,6 +6052,17 @@ function renderTruckControl(summary,contract,trucks){
   const table=document.createElement('table');
   table.className='truck-control-table';
   table.setAttribute('aria-label','Caminhões da ordem '+contract);
+  const columnWidths=[60,130,190,150,54,52,54,115,115,110,100];
+  const totalWidth=columnWidths.reduce((sum,width)=>sum+width,0)+'px';
+  for(const property of ['width','min-width','max-width'])table.style.setProperty(property,totalWidth,'important');
+  table.style.setProperty('table-layout','fixed','important');
+  const colgroup=document.createElement('colgroup');
+  for(const width of columnWidths){
+    const col=document.createElement('col');
+    col.style.setProperty('width',width+'px','important');
+    colgroup.append(col);
+  }
+  table.append(colgroup);
   const header=table.createTHead().insertRow();
   const columns=['Peso (kg)','Data / hora da descarga','Motorista','Placa','NF-e','Sacas','Kg/saco','Local de embarque','Local de descarga','Transportadora','Ação'];
   for(const label of columns){
@@ -17754,29 +17765,21 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
 #aesLoadingTrucks .aes-loading-filters > div { display:flex; align-items:center; gap:7px; }
 #aesLoadingTrucks .aes-loading-filters label { margin:0; white-space:nowrap; }
 #aesLoadingTrucks .truck-control-summary{margin-top:3px;font-size:10px;line-height:1.1}
-#aesLoadingTrucks .tablewrap .truck-control-table{
-  width:880px;min-width:880px;max-width:880px;table-layout:fixed;border-collapse:collapse;font-size:10px
+#aesLoadingTrucks .truck-control-table{
+  width:1130px!important;min-width:1130px!important;max-width:1130px!important;table-layout:fixed!important;border-collapse:collapse;box-sizing:border-box;font-size:10px;margin:0
 }
 #aesLoadingTrucks .truck-control-table :is(th,td){
-  padding:2px 3px;line-height:1.1;max-width:none;font-size:10px;border:1px solid #dce5ef
+  padding:2px 3px!important;line-height:1.1!important;width:auto!important;min-width:0!important;max-width:none!important;box-sizing:border-box;overflow:hidden;font-size:10px!important;border:1px solid #dce5ef
 }
-#aesLoadingTrucks .truck-control-table th{background:#edf3fa;color:#244463;text-transform:none;letter-spacing:0}
+#aesLoadingTrucks .truck-control-table th{background:#edf3fa;color:#244463;text-transform:none;letter-spacing:0;white-space:normal!important}
 #aesLoadingTrucks .truck-control-table td span{
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:normal
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:normal!important
 }
 #aesLoadingTrucks .truck-control-table :is(th,td):is(:nth-child(1),:nth-child(6),:nth-child(7)){
   text-align:right;font-variant-numeric:tabular-nums
 }
-#aesLoadingTrucks .truck-control-table th{white-space:normal}
-#aesLoadingTrucks .truck-control-table th:nth-child(1){width:60px}
-#aesLoadingTrucks .truck-control-table th:nth-child(2){width:96px}
-#aesLoadingTrucks .truck-control-table th:nth-child(3){width:132px}
-#aesLoadingTrucks .truck-control-table th:nth-child(4){width:120px}
-#aesLoadingTrucks .truck-control-table th:is(:nth-child(5),:nth-child(6),:nth-child(7)){width:48px}
-#aesLoadingTrucks .truck-control-table th:is(:nth-child(8),:nth-child(9),:nth-child(10)){width:80px}
-#aesLoadingTrucks .truck-control-table th:last-child{width:88px}
-#aesLoadingTrucks .truck-control-table td:last-child{white-space:nowrap}
-#aesLoadingTrucks .truck-control-table td .btn{font-size:9px;min-height:18px;padding:1px 3px;margin-right:2px}
+#aesLoadingTrucks .truck-control-table td:last-child{white-space:nowrap!important}
+#aesLoadingTrucks .truck-control-table td .btn{font-size:9px!important;min-height:18px!important;padding:1px 3px!important;margin:0 2px 0 0!important;white-space:nowrap!important}
 #aesLoadingTrucks .aes-loading-filters :is(select,input) { width:auto; min-height:28px; padding:3px 7px; }
 #aesLoadingSearch { max-width:52vw; }
 #aesLoadingTrucks tr[hidden] { display:none; }
