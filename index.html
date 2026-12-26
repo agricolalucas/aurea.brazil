@@ -14198,6 +14198,11 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   const time=truck=>Date.parse(truck.remessa?.ptaxRegisteredAt||truck.updatedAt||'')||Number.MAX_SAFE_INTEGER;
   return candidates.sort((a,b)=>time(a)-time(b))[0]?.remessa||null;
  }
+ function firstRemessaCFOP(order,excludeId){
+  const candidates=(window.truckRecordsByContract?.[order]||[]).filter(truck=>truck.id!==excludeId&&/^\d{4}$/.test(String(truck.remessa?.cfop||'')));
+  const time=truck=>Date.parse(truck.remessa?.cfopRegisteredAt||truck.remessa?.ptaxRegisteredAt||truck.updatedAt||'')||Number.MAX_SAFE_INTEGER;
+  return String(candidates.sort((a,b)=>time(a)-time(b))[0]?.remessa?.cfop||'');
+ }
  function open(order,id){
   if(isCancelledExportOrder(order))return;
   const truck=(window.truckRecordsByContract[order]||[]).find(t=>t.id===id);if(!truck)return msg('Caminhão não encontrado.');
@@ -14218,7 +14223,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   $('aesRemessaXMLNumber').value=r.xml?.number||'';$('aesRemessaXMLKey').value=r.xml?.key||'';$('aesRemessaXMLWeight').value=remessaInitialNetWeight(truck);
   syncRemessaXmlActions(r.xml);
   cfopResults.hidden = true;
-  setCFOP(r.cfop || '');
+  setCFOP(String(r.cfop||firstRemessaCFOP(order,id)||''));
   loadCFOP().catch(e=>msg('CFOP: '+e.message));
   window.aesRecalculateRemessa();
   $('aesRemessaModal').classList.add('open');
@@ -14349,7 +14354,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  }
  function formData(){const t=selectedTruck();if(!t)return null;const r=t.remessa||{},xml=remessaNfeFromFields(r.xml);return {...r,xml,number:xml?.number||'',series:xml?.series||'',invoiceNumber:xml?.number??(r.xml?.manual?'':r.invoiceNumber),accessKey:xml?.key??(r.xml?.manual?'':r.accessKey),xmlWeightKg:xml?.weightKg??(r.xml?.manual?null:r.xmlWeightKg),booking:$('aesRemessaBooking').value.trim(),contract:current.contractNumber||unit(current.order).contract||r.contract||'',date:$('aesRemessaDate').value,sender:$('aesRemessaSender').value.trim(),receiver:$('aesRemessaReceiver').value.trim(),senderUserId:findRemessaUser($('aesRemessaSender').value)?.id||null,receiverUserId:findRemessaUser($('aesRemessaReceiver').value)?.id||null,pickup:$('aesRemessaPickup').value.trim(),delivery:$('aesRemessaDelivery').value.trim(),pickupUserId:findRemessaUser($('aesRemessaPickup').value)?.id||null,deliveryUserId:findRemessaUser($('aesRemessaDelivery').value)?.id||null,notes:$('aesRemessaNotes').value.trim(),ptaxDate:$('aesRemessaPtaxDate').value,ptax:decimal($('aesRemessaPtax').value),cfop:$('aesRemessaCFOP').value}};
  function validate(r){const nfeProblem=validateManualRemessaNfe(r?.xml);if(nfeProblem)return nfeProblem;if(!r?.date||!r.sender||!r.receiver||!r.pickup||!r.delivery)return 'Preencha data, remetente, destinatário e locais de retirada e entrega.';if(!r.senderUserId||!r.receiverUserId||!r.pickupUserId||!r.deliveryUserId)return 'Selecione remetente, destinatário, retirada e entrega no USER.';if(!unit(current.order).price)return 'Cadastre o preço unitário no contrato.';if(unit(current.order).currency!=='BRL'&&(!r.ptaxDate||!Number.isFinite(r.ptax)||r.ptax<=0))return 'Preencha data e valor positivo da PTAX.';if(!r.cfop||!cfopCodes.some(c=>c.code===r.cfop))return 'Selecione um CFOP cadastrado.';return ''}
- window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const note=current;await checkManualRemessaAllocation(truck,r.xml);if(Number.isFinite(r.ptax)&&r.ptax>0&&!r.ptaxRegisteredAt)r.ptaxRegisteredAt=decimal(truck.remessa?.ptax)>0?(truck.updatedAt||new Date().toISOString()):new Date().toISOString();const updated={...truck,remessa:r};await persist(note.order,updated,note);Object.assign(truck,updated);if(current===note)note.updatedAt=updated.updatedAt;render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
+ window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const note=current;await checkManualRemessaAllocation(truck,r.xml);if(Number.isFinite(r.ptax)&&r.ptax>0&&!r.ptaxRegisteredAt)r.ptaxRegisteredAt=decimal(truck.remessa?.ptax)>0?(truck.updatedAt||new Date().toISOString()):new Date().toISOString();if(r.cfop&&!r.cfopRegisteredAt)r.cfopRegisteredAt=truck.remessa?.cfop?(truck.remessa?.ptaxRegisteredAt||truck.updatedAt||new Date().toISOString()):new Date().toISOString();const updated={...truck,remessa:r};await persist(note.order,updated,note);Object.assign(truck,updated);if(current===note)note.updatedAt=updated.updatedAt;render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
  let remessaPdfRequest;
  function loadRemessaPdfLibrary(){
   if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
