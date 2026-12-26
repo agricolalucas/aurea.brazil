@@ -37,6 +37,21 @@
     return Number.isFinite(amount) && amount > 0 ? withUnit(format(amount, digits), unit) : '';
   }
 
+  function customsReferences(details, savedBL, hsCode) {
+    const reference = (title, ...values) => {
+      const value = values.map(v => String(v ?? '').trim()).find(Boolean);
+      return title + ':' + (value ? ' ' + value : '');
+    };
+    const productCodes = Array.isArray(details._products) ? [...new Set(details._products.map(row => String(row?.[2] ?? '').trim()).filter(Boolean))].join(' / ') : '';
+    return lines(
+      reference('HS CODE', productCodes, hsCode, savedBL.blf_ncm),
+      'BRAZIL CUSTOMS REFERENCES:',
+      reference('DU-E', details.due_number, details.due, savedBL.blf_due),
+      reference('LPCO', details.lpco_number, details.lpco, savedBL.blf_lpco),
+      reference('RUC', details.ruc, savedBL.blf_ruc)
+    );
+  }
+
   async function houseData(order) {
     const [weights, shipment] = await Promise.all([
       aesLoadBrokerDocumentCargo(order), loadPackingShipment(order)
@@ -66,8 +81,19 @@
     const gross = withUnit(weights.gross == null ? '' : format(weights.gross, 3), 'KG');
     const net = withUnit(weights.net == null ? '' : format(weights.net, 3), 'KG');
     const volume = withUnit(total(containers, 'cbm', 4, savedBL.blf_cbm), 'CBM');
-    const savedCargo = details.siGoods || order.description || order.product || '';
-    const cargo = savedCargo
+    const removeIncoterms = value => String(value ?? '')
+      .replace(/\b(?:incoterm\s*[:=]?\s*)?(?:EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b/gi, '')
+      .trim();
+    const product = removeIncoterms(shipment.contractProduct || details.contractProduct || order.product);
+    // Keep additional shipping instructions, but not duplicate product lines or
+    // the separately generated customs reference block.
+    const supplemental = removeIncoterms(details.siGoods)
+      .split(/\r?\n/)
+      .filter(line => !/^\s*(?:BRAZIL CUSTOMS REFERENCES|(?:NCM\s*\/\s*)?H\.?S\.?\s*CODE|NCM|DU-E|LPCO|RUC)\s*:/i.test(line))
+      .map(line => line.trim())
+      .filter(line => line && line.toUpperCase() !== product.toUpperCase())
+      .join('\n');
+    const cargo = lines(product, supplemental)
       .replace(/\b(?:(?:gross|net) weight total|total (?:gross|net) weight)\s*:?\s*[\d.,]+(?:\s*kgs?\b)?/gi,'')
       .replace(/\b(?:total (?:number of )?(?:bags|packages)|(?:bags|packages) total)\s*:?\s*[\d.,]+/gi,'').trim();
     const permit = details.siImportPermit || details.phytosanitary_import_permit || details.import_permit;
@@ -79,13 +105,9 @@
         !/net weight total/i.test(cargo) && net ? lines('NET WEIGHT TOTAL:', net) : ''),
       lines(!/acid (?:number|no\.?)/i.test(cargo) && details.siAcid ? lines('ACID NUMBER:', details.siAcid) : '',
         !/import permit/i.test(cargo) && permit ? lines('IMPORT PERMIT:', permit) : ''),
-      lines(!/\b(?:po\s*\/\s*lot|lot no)\b/i.test(cargo) ? label('PO / LOT NO.', savedBL.blf_po || order.order) : '',
-        !/\b(?:ncm|h\.?s\.? code)\b/i.test(cargo) ? label('NCM / H.S. CODE', savedBL.blf_ncm || shipment.hsCode) : ''),
+      !/\b(?:po\s*\/\s*lot|lot no)\b/i.test(cargo) ? label('PO / LOT NO.', savedBL.blf_po || order.order) : '',
+      customsReferences(details, savedBL, shipment.hsCode),
       !/freight (?:prepaid|collect)/i.test(cargo) && /^(PREPAID|COLLECT)$/.test(trade) ? 'FREIGHT ' + trade : '',
-      !/\b(?:DU-E|LPCO|RUC)\s*:/i.test(cargo) ? lines(
-        label('DU-E', details.due_number || details.due || savedBL.blf_due),
-        label('LPCO', details.lpco_key || details.lpco_number || details.lpco || savedBL.blf_lpco),
-        label('RUC', details.ruc || savedBL.blf_ruc)) : '',
       savedBL.blf_notes
     ].filter(Boolean).join('\n\n');
     const movement = booked.movementType || savedBL.blf_movement_type;
