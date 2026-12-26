@@ -1,4 +1,4 @@
-/* Pré-preenchimento de cotações: leitura local de PDF/JPG e revisão antes de aplicar. */
+/* Pré-preenchimento automático de cotações: leitura local PDF/imagem, sem sobrescrever dados. */
 (function(){
  'use strict';
  const PDF_URL='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
@@ -77,6 +77,36 @@
   }
   return {records:[...found.values()].filter(Boolean),notes};
  }
+ function identifyFields(text,filename,road){
+  const fields={}, lines=String(text||'').split(/\r?\n/);
+  const specs=[
+   ['fqProposalV99',/(?:proposal\s*(?:no\.?|number|#)|quotation\s*(?:no\.?|number|#)|quote\s*(?:no\.?|number|#)|(?:n[úu]mero|n[º°o.]?)\s*(?:da\s*)?(?:proposta|cota[cç][aã]o|oferta)|oferta|offer\s*(?:no\.?|number|#))\s*[:#-]?\s*([A-Z0-9][A-Z0-9./-]{2,})/i],
+   ['fqCompanyV99',/^\s*(?:forwarder|agente de carga|agente|freight forwarder|transportadora)\s*[:\-]\s*(.+)$/i],
+   ['fqLineV99',/^\s*(?:shipping line|carrier|armador|companhia mar[ií]tima)\s*[:\-]\s*(.+)$/i],
+   ['fqPolV99',/^\s*(?:port of loading|porto de embarque|porto de origem|POL)\s*[:\-]\s*(.+)$/i],
+   ['fqPodV99',/^\s*(?:port of discharge|porto de descarga|porto de destino|POD)\s*[:\-]\s*(.+)$/i],
+   ['fqFreeV99',/^\s*(?:free time|prazo livre|free days)\s*[:\-]?\s*(\d+(?:\s*\/\s*\d+)?\s*(?:dias|days)?)/i],
+   ['fqTransitV99',/^\s*(?:transit(?: time)?|tr[aâ]nsito|tempo de tr[aâ]nsito)\s*[:\-]?\s*(\d+(?:\s*[-–]\s*\d+)?\s*(?:dias|days)?)/i],
+   ['fqValidityV99',/^\s*(?:validity|valid until|valid to|validade|v[aá]lid[oa] at[eé]|expiration date)\s*[:\-]?\s*(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})/i]
+  ];
+  for(const [id,pattern] of specs){
+   if(road&&['fqLineV99','fqPolV99','fqPodV99','fqFreeV99','fqTransitV99'].includes(id))continue;
+   const vals=[...new Set(lines.map(l=>l.match(pattern)?.[1]?.trim()).filter(Boolean))];
+   if(vals.length===1){
+    let val=vals[0];
+    if(id==='fqValidityV99'){
+     if(val.includes('/'))val=val.split('/').reverse().join('-');
+     const date=new Date(val+'T00:00:00Z');if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==val)continue;
+    }
+    if(val.length<=150)fields[id]=val;
+   }
+  }
+  if(!fields.fqProposalV99){
+   const n=String(filename||'').match(/\b(?:oferta|offer|proposal|proposta|quote|quotation)\s*[-_#:]?\s*(\d{3,}[A-Z0-9-]*)/i);
+   if(n)fields.fqProposalV99=n[1];
+  }
+  return fields;
+ }
  function isRoad(){return !$('fqRoadOrigin')?.closest('[data-fq-road]')?.hidden}
  function lineText(content){
   const rows=[];
@@ -126,8 +156,8 @@
      return result.join('\n');
     }finally{await doc.destroy()}
    }
-   if(/\.(jpe?g|png)$/i.test(file.name)||/^image\/(?:jpeg|png)$/.test(file.type))return await ocr(file);
-   throw Error('Formato não suportado. Escolha PDF ou JPG.');
+   if(/\.(jpe?g|png|webp|bmp|tiff?)$/i.test(file.name)||/^image\/(?:jpeg|png|webp|bmp|tiff)$/.test(file.type))return await ocr(file);
+   throw Error('Formato não suportado. Escolha PDF ou imagem JPG, PNG ou WEBP.');
   }finally{if(worker)await worker.terminate()}
  }
  function rows(){return Array.from($('fqServicesBodyV101').querySelectorAll('tr'))}
@@ -136,18 +166,22 @@
  }
  function mount(){
   const file=$('fqFileV99'),editor=$('freightQuoteEditorV99');if(!file||!editor||$('fqPrefillProposal'))return;
+  file.accept='.pdf,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,application/pdf,image/*';
   const toolbar=document.createElement('div');toolbar.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px';
   const button=document.createElement('button');button.type='button';button.className='btn';button.id='fqPrefillProposal';button.textContent='Pré-preencher valores';
-  const hint=document.createElement('span');hint.className='sub';hint.textContent='Ler PDF/JPG ou colar texto da proposta.';toolbar.append(button,hint);file.after(toolbar);
+  const hint=document.createElement('span');hint.className='sub';hint.textContent='Anexe PDF ou imagem para preencher automaticamente. Confira antes de salvar.';toolbar.append(button,hint);file.after(toolbar);
   const dialog=document.createElement('dialog');dialog.id='fqPrefillReview';dialog.className='card';dialog.style.cssText='width:min(900px,94vw);max-height:85vh;overflow:auto;padding:18px;border:1px solid #cbd5e1;border-radius:12px;color:inherit';
   dialog.innerHTML='<div class="pagehead"><h2 style="margin:0">Pré-preencher valores da cotação</h2><button type="button" class="btn" data-close>Fechar</button></div><p class="sub" role="status" data-status></p><label>Texto da proposta (editável)</label><textarea rows="6" style="width:100%;resize:vertical" placeholder="Cole aqui as linhas com serviço, moeda e valor."></textarea><div style="margin:8px 0"><button type="button" class="btn" data-find>Identificar valores</button></div><div data-review></div><div class="toolbar" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn primary" data-apply disabled>Aplicar selecionados</button></div>';
   // O documento anexado é processado no navegador, sem envio a serviço de OCR.
   document.body.append(dialog);
   const area=dialog.querySelector('textarea'),out=dialog.querySelector('[data-review]'),status=dialog.querySelector('[data-status]'),apply=dialog.querySelector('[data-apply]'),find=dialog.querySelector('[data-find]');
-  let serial=0,selected=[],busy=false;
+  let serial=0,selected=[],busy=false,savedFile=null,sourceName='',lastText='';
   const setStatus=s=>{status.textContent=s};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{serial++;busy=false;button.disabled=false;find.disabled=false;apply.disabled=true});
+  dialog.addEventListener('close',()=>{if(busy){serial++;busy=false;$('fqSaveV99').disabled=false;}button.disabled=false;find.disabled=false;apply.disabled=true});
+  function setField(field,value){if(!field||field.value===value)return;field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}
+  function applyRecord(rec,base,overwrite=false){let row=rowFor(rec.type);if(row&&!overwrite&&row.querySelector('.fq-s-val')?.value!=='')return false;if(!row){window.addFreightServiceV101();row=rows().at(-1);setField(row.querySelector('.fq-s-type'),rec.type)}const cur=row.querySelector('.fq-s-cur'),unit=row.querySelector('.fq-s-base');if(!cur||!unit||![...cur.options].some(o=>o.value===rec.currency)||![...unit.options].some(o=>o.value===base))return false;setField(cur,rec.currency);setField(row.querySelector('.fq-s-val'),rec.value);setField(unit,base);return true;}
+  function fillAutomatically(contents,name){const data=identify(contents,isRoad());let applied=0,fields=0;for(const [id,val] of Object.entries(identifyFields(contents,name,isRoad()))){const field=$(id);if(field&&!field.value){setField(field,val);fields++;}}for(const rec of data.records){const row=rowFor(rec.type),base=rec.base||row?.querySelector('.fq-s-base')?.value||rec.defaultBase;if(base&&applyRecord(rec,base))applied++;}return {applied,fields,notes:data.notes.length};}
   function review(){
    selected=[];out.replaceChildren();apply.disabled=true;
    const data=identify(area.value,isRoad());
@@ -173,26 +207,57 @@
    let applied=0;
    for(const {rec,base,check} of selected){
     if(!check.checked)continue;
-    let row=rowFor(rec.type);
-    if(!row){window.addFreightServiceV101();row=rows().at(-1);row.querySelector('.fq-s-type').value=rec.type}
-    const vals={'.fq-s-cur':rec.currency,'.fq-s-val':rec.value,'.fq-s-base':base};
-    for(const [selector,val] of Object.entries(vals)){const field=row.querySelector(selector);field.value=val;field.dispatchEvent(new Event('change',{bubbles:true}))}
-    applied++;
+    if(applyRecord(rec,base,true))applied++;
    }
    dialog.close();window.notify?.(applied+' serviço(s) preenchido(s). Revise e salve a cotação.');
   };
-  button.onclick=async()=>{
-   const token=++serial;selected=[];area.value='';out.replaceChildren();apply.disabled=true;dialog.showModal();
-   const doc=file.files[0];
-   if(!doc){setStatus('Selecione PDF/JPG no formulário ou cole o texto da proposta abaixo.');return}
-   busy=true;button.disabled=true;find.disabled=true;setStatus('Lendo o arquivo no navegador…');
-   try{const contents=await readFile(doc,s=>{if(token===serial)setStatus(s)});if(token!==serial)return;area.value=contents;review()}
-   catch(e){if(token===serial)setStatus('Não foi possível concluir a leitura. '+(e?.message||'')+' Cole o texto ou preencha manualmente.')}
-   finally{if(token===serial){busy=false;button.disabled=false;find.disabled=false}}
+  function cancelRead(){serial++;busy=false;button.disabled=false;find.disabled=false;if($('fqSaveV99'))$('fqSaveV99').disabled=false;lastText='';sourceName='';if(dialog.open)dialog.close();}
+  function restoreFile(q){
+   if(!q?.proposalData||!/^data:(?:application\/pdf|image\/[a-z0-9.+-]+|application\/octet-stream);base64,/i.test(q.proposalData))return null;
+   try{const [head,encoded]=q.proposalData.split(',',2),bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));return new File([bytes],q.proposalName||'proposta.pdf',{type:head.slice(5,head.indexOf(';'))});}catch{return null;}
+  }
+  async function readProposal(doc,automatic){
+   const token=++serial;
+   if(!doc)return;
+   sourceName=doc.name;busy=true;button.disabled=true;find.disabled=true;$('fqSaveV99').disabled=true;
+   const progress=s=>{if(token===serial){hint.textContent=s;if(dialog.open)setStatus(s)}};
+   progress('Lendo a proposta…');
+   try{
+    const contents=await readFile(doc,progress);
+    if(token!==serial||!editor.classList.contains('open'))return;
+    lastText=contents;area.value=contents;
+    if(automatic){
+     const result=fillAutomatically(contents,doc.name);
+     progress(result.applied+' serviço(s) e '+result.fields+' campo(s) preenchido(s). '+(result.notes?'Há linhas ambíguas: confira no arquivo. ':'')+'Revise antes de salvar.');
+     if(!result.applied&&!result.fields)progress('Não foram encontrados valores inequívocos. Clique em Pré-preencher valores para revisar o texto.');
+    }else review();
+   }catch(e){progress('Não foi possível ler a proposta: '+(e?.message||'erro de leitura')+'. Confira o arquivo ou cole o texto em Pré-preencher valores.')}
+   finally{if(token===serial){busy=false;button.disabled=false;find.disabled=false;$('fqSaveV99').disabled=false;}}
+  }
+  file.addEventListener('change',()=>{cancelRead();const doc=file.files[0];if(doc)readProposal(doc,true);});
+  button.onclick=()=>{
+   if(dialog.open||busy)return;
+   selected=[];out.replaceChildren();apply.disabled=true;area.value=lastText;dialog.showModal();
+   if(lastText){review();return}
+   const doc=file.files[0]||savedFile;
+   if(doc){readProposal(doc,false);return}
+   setStatus('Anexe um PDF ou imagem, ou cole o texto abaixo.');
   };
+  const edit=window.editCentralFreightQuoteV99,add=window.addCentralFreightQuote,close=window.closeFreightQuoteV99;
+  if(typeof edit==='function')window.editCentralFreightQuoteV99=function(i,road=false){
+   cancelRead();savedFile=null;
+   const result=edit.apply(this,arguments);
+   try{const q=JSON.parse(localStorage.getItem(bookingFreightCatalogKey(road))||'[]')[i];savedFile=restoreFile(q);}catch{}
+   hint.textContent=savedFile?'Arquivo salvo disponível para leitura.':'Anexe PDF ou imagem para preencher automaticamente.';
+   if(savedFile&&editor.classList.contains('open')&&rows().every(r=>!r.querySelector('.fq-s-val')?.value))readProposal(savedFile,true);
+   return result;
+  };
+  if(typeof add==='function')window.addCentralFreightQuote=function(){cancelRead();savedFile=null;hint.textContent='Anexe PDF ou imagem para preencher automaticamente.';return add.apply(this,arguments);};
+  if(typeof close==='function')window.closeFreightQuoteV99=function(){cancelRead();savedFile=null;return close.apply(this,arguments);};
+
  }
  if(typeof document!=='undefined'){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
  }
- if(typeof module!=='undefined'&&module.exports)module.exports={identify,number,explicitBase,lineText};
+ if(typeof module!=='undefined'&&module.exports)module.exports={identify,identifyFields,number,explicitBase,lineText};
 })();
