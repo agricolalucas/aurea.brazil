@@ -2064,7 +2064,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
 <section id="loading" class="view">
   <div class="pagehead">
-    <div><h1>In Processing Loading</h1><div class="sub">Controle de carregamento, peso embarcado e saldo por contrato.</div></div>
+    <div><h1>In Processing Loading</h1></div>
   </div>
   <div class="tabs"><button class="tab active" type="button" id="aesTruckTab" onclick="aesLoadingTab('trucks')">Caminhões</button><button class="tab" type="button" id="aesRemessaTab" onclick="aesLoadingTab('remessas')">Nota de remessa</button><button class="tab" type="button" id="aesExportTab" onclick="aesLoadingTab('export')">Nota de exportação</button></div>
   <div id="aesLoadingTrucks">
@@ -2120,7 +2120,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   </div>
   </div>
   <div id="aesLoadingRemessas" class="card" hidden>
-    <div class="pagehead"><div><h2>Nota de remessa</h2><div class="sub">Caminhões lançados, dados da remessa e XML da NF-e por Order.</div></div><button type="button" class="btn" onclick="aesLoadRemessas()">↻ Atualizar</button></div>
+    <div class="pagehead"><div><h2>Nota de remessa</h2></div><button type="button" class="btn" onclick="aesLoadRemessas()">↻ Atualizar</button></div>
     <div class="toolbar" style="gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0">
       <div class="aes-remessa-filters" data-aes-no-search>
       <input id="aesRemessaSearch" aria-label="Buscar Order, booking, placa ou produto" placeholder="Buscar Order, booking, placa ou produto" oninput="aesRenderRemessas()">
