@@ -2081,7 +2081,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div>
         <label for="aesLoadingShipmentFilter">Shipped total</label>
         <select id="aesLoadingShipmentFilter" data-aes-no-search onchange="applyLoadingFilters()">
-          <option value="active" selected>Active until stuffing</option>
+          <option value="pending-discharge" selected>Until discharge date/time / with balance</option>
           <option value="balance">With loading balance</option>
           <option value="not-shipped">Without shipment</option>
           <option value="shipped">With shipment</option>
@@ -5307,6 +5307,26 @@ function loadingStuffingDateKey(value){
 function loadingActiveUntilStuffing(hasBalance,hasShipment,stuffingDate,today){
   return hasBalance||(hasShipment&&(!stuffingDate||stuffingDate>=today));
 }
+function loadingDischargeDeadline(value,time='',dateOnlyEnd=true){
+  const raw=String(value||'').trim();
+  const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2})?)?$/);
+  const b=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[ T](\d{2}):(\d{2})(?::\d{2})?)?$/);
+  if(!m&&!b)return null;
+  const [year,month,day]=(m?m.slice(1,4):[b[3],b[2],b[1]]).map(Number);
+  if(year<1900)return null;
+  const t=String(time||'').trim().match(/^(\d{2}):(\d{2})(?::\d{2})?$/);
+  const embedded=m||b;
+  const hour=Number(t?t[1]:embedded[4]??(dateOnlyEnd?23:0));
+  const minute=Number(t?t[2]:embedded[5]??(dateOnlyEnd?59:0));
+  const date=new Date(year,month-1,day,hour,minute,59,999);
+  if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day||date.getHours()!==hour||date.getMinutes()!==minute)return null;
+  return date.getTime();
+}
+function loadingPendingDischarge(hasBalance,trucks,now){
+  if(!hasBalance)return false;
+  const deadlines=(Array.isArray(trucks)?trucks:[]).map(t=>loadingDischargeDeadline(t.date,t.time));
+  return deadlines.some(deadline=>deadline!==null&&deadline>=now.getTime());
+}
 function applyLoadingFilters(){
   const bookingFilter=document.getElementById('aesLoadingBookingFilter').value;
   const shipmentFilter=document.getElementById('aesLoadingShipmentFilter').value;
@@ -5314,16 +5334,15 @@ function applyLoadingFilters(){
   const empty=document.getElementById('aesLoadingFilterEmpty');
   const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const terms=normalize(search.trim()).split(/\s+/).filter(Boolean);
-  const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const now=new Date();
   let hasVisibleOrders=false;
   for(const row of document.querySelectorAll('#aesLoadingTrucks .tablewrap tbody tr[data-order]')){
     const {booking,order,product,shippedKg,balanceKg,totalKg}=row.dataset;
     const hasBooking=Boolean(booking)&&booking!=='—'&&booking!=='-';
     const hasShipment=Number(shippedKg)>0;
     const hasBalance=Number(balanceKg)>0;
-    const stuffingDate=loadingStuffingDateKey(document.getElementById('loadingStuffingDate-'+order)?.textContent);
     const shipmentMatches={
-      active:loadingActiveUntilStuffing(hasBalance,hasShipment,stuffingDate,today),
+      'pending-discharge':loadingPendingDischarge(hasBalance,window.truckRecordsByContract?.[order],now),
       balance:hasBalance,
       'not-shipped':!hasShipment,
       shipped:hasShipment,
@@ -5374,7 +5393,7 @@ function go(id){
 
   if(id==='loading'){
     document.getElementById('aesLoadingBookingFilter').value='booked';
-    document.getElementById('aesLoadingShipmentFilter').value='active';
+    document.getElementById('aesLoadingShipmentFilter').value='pending-discharge';
     document.getElementById('aesLoadingSearch').value='';
     window.aesLoadingTab?.('trucks');
     applyLoadingFilters();
@@ -10100,7 +10119,7 @@ function bookingFreightCatalogKey(road){
     </div>
    </div><div data-fq-maritime><label>Shipping Line</label><input id="fqLineV99"></div>
    <div data-fq-maritime><label>Port of Loading</label><input id="fqPolV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Port of Discharge</label><input id="fqPodV99" list="aesPortNames" autocomplete="off"></div><div data-fq-maritime><label>Free Time</label><input id="fqFreeV99"></div><div data-fq-maritime><label>Transit</label><input id="fqTransitV99"></div><div class="fq-location-search" data-fq-road hidden><label for="fqRoadOrigin">Local de origem</label><input id="fqRoadOrigin" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqRoadOriginResults" aria-expanded="false"><div id="fqRoadOriginResults" class="fq-location-results" hidden></div></div><div class="fq-location-search" data-fq-road hidden><label for="fqRoadDestination">Local de destino</label><input id="fqRoadDestination" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqRoadDestinationResults" aria-expanded="false"><div id="fqRoadDestinationResults" class="fq-location-results" hidden></div></div><div><label>Validity</label><input id="fqValidityV99" type="date"></div>
-   <div><label>Status</label><select id="fqStatusV99"><option>Received</option><option>Negotiating</option><option>Revised</option><option>Accepted</option><option>Rejected</option><option>Archived</option></select></div><div class="wide"><label>Proposal PDF / JPG</label><input id="fqFileV99" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg"><div class="sub" id="fqFileInfoV99"></div></div>
+   <div><label>Status</label><select id="fqStatusV99"><option>Received</option><option>Negotiating</option><option>Revised</option><option>Accepted</option><option>Rejected</option><option>Archived</option></select></div><div class="wide"><label>Proposal PDF / JPG</label><input id="fqFileV99" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,application/pdf,image/*"><div class="sub" id="fqFileInfoV99"></div></div>
   </div></div>
   <div class="card"><div class="pagehead" style="margin-bottom:10px"><div><h3 style="margin:0">Valores / Serviços da Cotação</h3><div class="sub" data-fq-maritime>Adicione Ocean Freight, THC, Seal, BL Fee, Documentation Fee ou qualquer serviço extra.</div></div><button class="btn" type="button" onclick="addFreightServiceV101()">+ Adicionar Serviço</button></div>
    <div class="tablewrap"><table style="min-width:900px"><thead><tr><th>Seq.</th><th>Tipo de Despesa / Serviço</th><th>Descrição</th><th>Moeda</th><th>Valor</th><th>Cálculo</th><th>Ação</th></tr></thead><tbody id="fqServicesBodyV101"></tbody></table></div>
@@ -10124,7 +10143,7 @@ function bookingFreightCatalogKey(road){
  </form>
 </dialog>
 <script src="js/road-quote-locations.js?v=20261205"></script>
-<script src="js/freight-quote-prefill.js?v=20261226-2" defer></script>
+<script src="js/freight-quote-prefill.js?v=20261226-automatic-3" defer></script>
 <div id="fqHistoryModalV99" class="modal"><div class="modalbox"><div class="pagehead"><div><h2 style="margin:0">Histórico da Cotação</h2><div id="fqHistSubV99" class="sub"></div></div><button class="btn" onclick="document.getElementById('fqHistoryModalV99').classList.remove('open')">✕ Fechar</button></div><div id="fqHistBodyV99"></div></div></div>
 <script>
 (function(){
@@ -11152,7 +11171,7 @@ Without booking|Sem booking
 Booking Status|Situação do booking
 All orders|Todas as ordens
 No orders match the filters.|Nenhuma ordem corresponde aos filtros.
-Active until stuffing|Até estufagem / com saldo
+Until discharge date/time / with balance|Até data / hora da descarga / com saldo
 With loading balance|Com saldo
 Without shipment|Sem embarque
 With shipment|Com embarque
@@ -15537,7 +15556,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    check.onchange=()=>{showRemessas();if(check.checked)autoDistributeExportWeights([check.value]);else summary()};
    row.insertCell().append(check);
    const number=row.insertCell();number.textContent=c.number;const completed=document.createElement('span');completed.className='aes-export-complete-check';completed.textContent='✓';completed.title='Peso completo';completed.hidden=true;number.append(completed);
-   if(check.disabled){const status=document.createElement('small');status.textContent='Já vinculado';number.append(status)}
+   if(check.disabled){const issued=invoices.some(i=>i.status==='issued'&&i.order_number===order()&&(i.container_numbers||[]).includes(c.number));const status=document.createElement('small');status.textContent=issued?'✓ NF-e emitida':'Já vinculado';if(issued)status.style.color='#187440';number.append(status)}
    row.insertCell().textContent=c.payload?.seal||'—';
    row.insertCell().append(createPlannedWeightInput(c));
   }
@@ -15821,7 +15840,19 @@ function showRemessas(){
   }
   updateExportClosedContainers(assigned,selected);
  }
- function summary(){const auto=$("aesExportAutoDistribute");if(auto)auto.disabled=!order()||roadWithoutContainers()||!selectedContainers().length;refreshPlannedWeightInputs();updateExportContainerTotals();window.aesFilterExportRemessas();const quantity=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((s,input)=>s+(Number(input.value)||0),0);$('aesExportSelectionSummary').textContent=(roadWithoutContainers()?'Rodoviário · ':selectedContainers().length+' contêiner(es) · ')+fmt(quantity)+' kg selecionados';window.aesExportRecalculate?.();}
+ function exportContainerCoverage(orderNumber){
+  const records=registered(orderNumber),expected=Number(contractByOrder.get(orderNumber)?.details?.contractQtyContainer);
+  const linked=new Set(),issued=new Set();
+  for(const invoice of invoices){if(invoice.id===editingDraft?.id||invoice.order_number!==orderNumber)continue;for(const number of invoice.container_numbers||[]){linked.add(number);if(invoice.status==='issued')issued.add(number)}}
+  const allLinked=records.length>0&&records.every(c=>linked.has(c.number));
+  const allIssued=allLinked&&Number.isSafeInteger(expected)&&expected>0&&records.length>=expected&&records.every(c=>issued.has(c.number));
+  return {records,expected,linked,issued,allLinked,allIssued};
+ }
+ function summary(){const auto=$("aesExportAutoDistribute");if(auto)auto.disabled=!order()||roadWithoutContainers()||!selectedContainers().length;refreshPlannedWeightInputs();updateExportContainerTotals();const quantity=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((s,input)=>s+(Number(input.value)||0),0);const info=$('aesExportSelectionSummary'),create=$('aesExportCreate'),coverage=exportContainerCoverage(order()),locked=!!order()&&!editingDraft&&!roadWithoutContainers()&&coverage.allLinked;
+  info.textContent=locked?(coverage.allIssued?coverage.records.length+' contêiner(es) com NF-e de exportação emitida. Não há contêiner disponível para nova minuta.':coverage.records.length+' contêiner(es) já vinculados. Edite uma minuta pendente ou cadastre contêineres adicionais.'):
+   (roadWithoutContainers()?'Rodoviário · ':selectedContainers().length+' contêiner(es) · ')+fmt(quantity)+' kg selecionados';
+  if(create){create.textContent=editingDraft?'Salvar minuta':locked?'Contêineres já vinculados':'Criar Minuta de exportação';create.title=locked?info.textContent:'';}
+  window.aesExportRecalculate?.();}
  function hasExportBooking(contract){
   if(!contract||isCancelledExportContract(contract))return false;
   // The booking module persists the actual maritime booking or road CRT in booking_number.
@@ -15854,7 +15885,7 @@ function showRemessas(){
  function exportOrderOptions(orders){
   const issuedInvoices=invoices.filter(invoice=>invoice.status==='issued');
   const issuedOrders=new Set(issuedInvoices.map(invoice=>invoice.order_number)),issuedIds=new Set(issuedInvoices.map(invoice=>invoice.id));
-  const remessaOrders=new Map(),pendingOrders=new Set(),issuedWeight=new Map(),truckKeys=new Map();
+  const remessaOrders=new Map(),pendingOrders=new Set(),issuedWeight=new Map(),truckKeys=new Map(),residuals=new Map(),seenNotes=new Set();
   const noteKey=truck=>{const r=truck.payload?.remessa||{},key=String(r.xml?.key||r.accessKey||'').trim();return key?'nfe:'+key:'truck:'+truck.id};
   const gramsOf=value=>{const number=Number(value);return Number.isFinite(number)&&number>0?Math.round(number*1000):0};
   for(const truck of trucks){if(!truck.removed_at)truckKeys.set(truck.id,noteKey(truck))}
@@ -15868,16 +15899,19 @@ function showRemessas(){
    const r=truck.payload?.remessa||{},xml=r.xml;
    const remessaNumber=String(xml?.number||r.invoiceNumber||'').trim(),key=String(xml?.key||r.accessKey||'').trim();
    if(!/^\d{1,9}$/.test(remessaNumber)||!/^\d{44}$/.test(key))continue;
-   const rank=xml?.path&&xml.authorized===true?3:xml?.manual?2:1;
+   const rank=(xml?.path||xml?.inlineBase64)&&xml.authorized===true?3:xml?.manual?2:1;
    if(rank>(remessaOrders.get(truck.order_number)||0))remessaOrders.set(truck.order_number,rank);
    const required=gramsOf(xml?.weightKg)||gramsOf(truck.payload?.weight);
    if(!required||(issuedWeight.get(noteKey(truck))||0)<required)pendingOrders.add(truck.order_number);
+   const note=truck.order_number+'|'+noteKey(truck);if(!seenNotes.has(note)){seenNotes.add(note);residuals.set(truck.order_number,(residuals.get(truck.order_number)||0)+Math.max(0,required-(issuedWeight.get(noteKey(truck))||0)));}
   }
-  const prioritized=[...orders].sort((a,b)=>Number(pendingOrders.has(b))-Number(pendingOrders.has(a)));
+  const completed=new Set(orders.filter(number=>exportContainerCoverage(number).allIssued));
+  const needsDraft=number=>pendingOrders.has(number)&&!completed.has(number);
+  const prioritized=[...orders].sort((a,b)=>Number(needsDraft(b))-Number(needsDraft(a)));
   return prioritized.map(number=>{
-   const issued=issuedOrders.has(number),pending=pendingOrders.has(number),remessa=remessaOrders.get(number)||0;
+   const issued=issuedOrders.has(number),pending=needsDraft(number),remessa=remessaOrders.get(number)||0,residual=residuals.get(number)||0;
    const remessaLabel=remessa===3?'Nota remessa emitida':remessa===2?'Nota remessa informada manualmente':remessa===1?'Nota remessa cadastrada':'';
-   const exportLabel=pending?(issued?'NF-e exportação parcial · Pendente':'NF-e exportação pendente'):issued?'NF-e exportação emitida':'';
+   const exportLabel=completed.has(number)?'NF-e exportação emitida'+(residual?' · Saldo de remessa '+(residual/1000).toLocaleString('pt-BR',{maximumFractionDigits:3})+' kg':''):pending?(issued?'NF-e exportação parcial · Pendente':'NF-e exportação pendente'):issued?'NF-e exportação emitida':'';
    const option=new Option([number,remessaLabel,exportLabel].filter(Boolean).join(' · '),number);
    option.toggleAttribute('data-aes-export-issued',issued&&!pending);
    option.toggleAttribute('data-aes-remessa-registered',remessa>0);
@@ -16057,7 +16091,7 @@ function showRemessas(){
   const inputs=exportWeightInputs(),button=$('aesExportCreate');
   if(!orderNumber)return notice('Selecione uma ordem de exportação.');
   if(!editingDraft&&!hasExportBooking(contractByOrder.get(orderNumber)))return notice('Cadastre o booking ou CRT antes de criar uma minuta de exportação.');
-  if(!road&&!selected.length)return notice('Selecione ao menos um contêiner cadastrado.');
+  if(!road&&!selected.length){const coverage=exportContainerCoverage(orderNumber);return notice(coverage.allLinked?(coverage.allIssued?'Todos os contêineres desta ordem já possuem NF-e de exportação emitida. Selecione outra ordem para criar uma minuta.':'Todos os contêineres cadastrados já estão vinculados. Edite uma minuta pendente ou cadastre contêineres adicionais.'):'Selecione ao menos um contêiner cadastrado.');}
   if(!road&&selected.some(target=>!(exportAssignedByTarget(inputs).get(target)>0)))return notice('Informe peso para cada contêiner selecionado.');
   if(!road){for(const [target,used] of exportAssignedByTarget(inputs)){const planned=exportTargetForColumn(target,selected);if(planned&&used>planned.grams)return notice('Peso acima do previsto para '+(target==='total'?'os contêineres selecionados':target)+'. Reduza o peso ou corrija o previsto.')}}
   const ptaxDate=$('aesExportPtaxDate').value,ptax=contractByOrder.get(orderNumber)?.currency==='BRL'?1:rate();
