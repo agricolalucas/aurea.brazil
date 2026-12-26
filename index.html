@@ -14195,7 +14195,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   $('aesRemessaPtaxDate').value=r.ptaxDate||$('aesRemessaDate').value;
   $('aesRemessaPtax').value=r.ptax||'';
   $('aesRemessaXML').value='';
-  $('aesRemessaXMLNumber').value=r.xml?.number||'';$('aesRemessaXMLKey').value=r.xml?.key||'';$('aesRemessaXMLWeight').value=r.xml?.weightKg||'';
+  $('aesRemessaXMLNumber').value=r.xml?.number||'';$('aesRemessaXMLKey').value=r.xml?.key||'';$('aesRemessaXMLWeight').value=remessaInitialNetWeight(truck);
   syncRemessaXmlActions(r.xml);
   cfopResults.hidden = true;
   setCFOP(r.cfop || '');
@@ -14299,10 +14299,15 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   keyField.value=keyField.value.replace(/\D/g,'').slice(0,44);
   numberField.value=remessaNumberFromAccessKey(keyField.value);
  };
+ function remessaInitialNetWeight(truck){
+  const xml=truck.remessa?.xml;
+  if(xml?.path)return xml.weightKg??'';
+  return xml?.weightKg||truck.remessa?.xmlWeightKg||truck.weight||'';
+ }
  function remessaNfeFromFields(previous){
   if(previous?.path)return previous;
   const key=$('aesRemessaXMLKey').value.trim(),number=remessaNumberFromAccessKey(key)||$('aesRemessaXMLNumber').value.trim(),weight=$('aesRemessaXMLWeight').value.trim();
-  if(!number&&!key&&!weight)return null;
+  if(!number&&!key)return null;
   return {number,key,weightKg:weight?decimal(weight):null,series:'',manual:true,authorized:false};
  }
  function validateManualRemessaNfe(xml){
