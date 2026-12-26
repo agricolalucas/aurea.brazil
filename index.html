@@ -847,6 +847,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label for="contractProductFilter">Produto</label><select id="contractProductFilter"><option value="">Todos</option><option>Sesame Seeds</option><option>Kidney Beans</option><option>Green Mung Beans</option><option>Popcorn</option></select></div>
       <div><label for="contractLoadingPlaceFilter">Local de carregamento</label><input id="contractLoadingPlaceFilter" type="search" oninput="filterContracts()"></div>
       <div><label for="contractUnloadingPlaceFilter">Local de descarga</label><input id="contractUnloadingPlaceFilter" type="search" oninput="filterContracts()"></div>
+      <div><label for="contractBookingFilter">Booking / CRT</label><select id="contractBookingFilter" onchange="filterContracts()"><option value="all">Todos</option><option value="confirmed">Com booking / CRT</option><option value="pending">Sem booking / CRT</option><option value="overdue">Embarque vencido</option></select></div>
       <div><label for="contractCancelledFilter">Cancelados</label><select id="contractCancelledFilter" onchange="filterContracts()"><option value="no">Não</option><option value="yes">Sim — somente cancelados</option><option value="all">Todos</option></select></div>
       <div class="toolbar"><button class="btn primary" onclick="filterContracts()">Filtrar</button><button class="btn" onclick="clearContractFilters()">Limpar</button></div>
     </div>
@@ -5631,6 +5632,13 @@ function aesShippingForecastSortKey(value){
 function contractPlaceSearchKey(value){
   return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 }
+function aesContractHasBooking(row){
+  const order=exportOrderKey(row.dataset.order||row.cells[0]?.textContent||'');
+  const map=window.aesContractBookingNumbers;
+  const number=String(map?.has(order)?map.get(order):row.dataset.bookingNumber||'').trim();
+  return Boolean(number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|pendente|pending|booking pending|booking pendente|aguardando booking|sem booking|sem crt|não cadastrado|a definir|tbd|null|undefined|rodoviário)$/i.test(number));
+}
+window.aesContractHasBooking=aesContractHasBooking;
 function filterContracts(){
   const loading=contractPlaceSearchKey(document.getElementById('contractLoadingPlaceFilter').value);
   const unloading=contractPlaceSearchKey(document.getElementById('contractUnloadingPlaceFilter').value);
@@ -5641,6 +5649,7 @@ function filterContracts(){
   const imp=document.getElementById('contractImporterFilter').value;
   const prod=document.getElementById('contractProductFilter').value;
   const cancelled=document.getElementById('contractCancelledFilter')?.value||'no';
+  const bookingFilter=document.getElementById('contractBookingFilter')?.value||'all';
   let count=0;
   const body=document.getElementById('contractsTable').tBodies[0];
   const rows=Array.from(body.rows);
@@ -5656,7 +5665,11 @@ function filterContracts(){
     const orderMatches=!orderQuery||exportOrderKey(tr.cells[0]?.textContent).includes(orderQuery);
     const loadingMatches=!loading||contractPlaceSearchKey(tr.dataset.loadingPlace).includes(loading);
     const unloadingMatches=!unloading||contractPlaceSearchKey(tr.dataset.unloadingPlace).includes(unloading);
-    const visible=cancellationVisible&&orderMatches&&loadingMatches&&unloadingMatches&&(!from||d>=from)&&(!to||d<=to)&&(!exp||(tr.dataset.exporter||'').toLowerCase().includes(exp.toLowerCase()))&&(!imp||(tr.dataset.importer||'').toLowerCase().includes(imp.toLowerCase()))&&(!prod||tr.dataset.product===prod);
+    const booked=aesContractHasBooking(tr);
+    const end=bookingFilter==='overdue'?parseShippingForecast(tr.dataset.forecastEnd||tr.cells[14]?.textContent):null;
+    const overdue=!isCancelled&&!booked&&Boolean(end&&contractIssueDateInCuiaba()>end.deadline);
+    const bookingMatches=bookingFilter==='all'||(bookingFilter==='confirmed'&&booked)||(bookingFilter==='pending'&&!booked)||(bookingFilter==='overdue'&&overdue);
+    const visible=bookingMatches&&cancellationVisible&&orderMatches&&loadingMatches&&unloadingMatches&&(!from||d>=from)&&(!to||d<=to)&&(!exp||(tr.dataset.exporter||'').toLowerCase().includes(exp.toLowerCase()))&&(!imp||(tr.dataset.importer||'').toLowerCase().includes(imp.toLowerCase()))&&(!prod||tr.dataset.product===prod);
     tr.style.display=visible?'':'none';
     if(visible) count++;
   }
@@ -5674,6 +5687,7 @@ function clearContractFilters(){
   document.getElementById('contractLoadingPlaceFilter').value='';
   document.getElementById('contractUnloadingPlaceFilter').value='';
   document.getElementById('contractCancelledFilter').value='no';
+  document.getElementById('contractBookingFilter').value='all';
   filterContracts();
 }
 function openCancelContract(order){
@@ -9704,8 +9718,8 @@ function bookingFreightCatalogKey(road){
  window.aesRefreshBookingAlerts=function(){
    document.querySelectorAll('#contractsTable > tbody > tr, #bookingPendencyTable > tbody > tr, #releasedContractsTable > tbody > tr, #orderContainersTable > tbody > tr, #loading tbody > tr[data-order], #releasing tbody > tr[data-order]').forEach(row=>{
      const order=row.dataset.order||clean(row.cells[0]?.textContent);
-     row.classList.toggle('aes-booking-pending',pendingBookingOrders.has(order));
-     const pending=pendingBookingOrders.get(order);
+     const pending=row.closest('#contractsTable')&&window.aesContractHasBooking?.(row)?null:pendingBookingOrders.get(order);
+     row.classList.toggle('aes-booking-pending',Boolean(pending));
      row.classList.toggle('aes-booking-overdue',Boolean(pending?.overdue));
      if(row.closest('#contractsTable')&&row.cells[0]){
        const cell=row.cells[0];
@@ -9732,10 +9746,12 @@ function bookingFreightCatalogKey(road){
    }
    const today=forecastToday.format(new Date());
    pendingBookingOrders=new Map();
+   window.aesContractBookingNumbers=new Map();
    tb.innerHTML=contractRows().map(c=>{
      const d=all[c.order]||{},savedStatus=d.status||d.brStatus||c.bookingStatus;
      const proposals=bookingProposalsForOrder(c,d,c.road?roadProposals:maritimeProposals);
      const bookingNumber=bookingDocumentNumber(c,d);
+     window.aesContractBookingNumbers.set(exportOrderKey(c.order),bookingNumber);
      const st=d.status||'Pending Quotation';
      const pol=firstBookingPort(c.pol,d.brPOL),pod=firstBookingPort(c.pod,d.brPOD);
      const pending=Boolean(c.order&&(!bookingNumber||pendingStatuses.has(savedStatus)));
@@ -9750,6 +9766,7 @@ function bookingFreightCatalogKey(road){
    }).join('')+'<tr data-booking-empty hidden><td colspan="12" class="sub"></td></tr>';
    filterBookingRequestOrders();renderAcceptedQuotes();
    window.aesRefreshBookingAlerts();
+   window.filterContracts?.();
    renderBookingForecastPanel(pendingBookingOrders);
    const count=document.getElementById('aesBookingPendingCount');
    count.textContent=String(pendingBookingOrders.size);
@@ -18727,7 +18744,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   </form>
 </dialog>
 <script src="js/broker-vgm.js?v=fiscal-cargo-20261226"></script>
-<script src="js/contract-list-presentation.js?v=20261211-locais"></script>
+<script src="js/contract-list-presentation.js?v=20261226-booking"></script>
 <style id="aesScheduleUniformLayout">
 /* Layout compacto e uniforme, exclusivo da Programação de Exportação. */
 #schedule {
