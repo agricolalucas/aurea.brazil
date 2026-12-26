@@ -15377,7 +15377,17 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   summary();
  }
  function exportOrderOptions(orders){
-  const issuedOrders=new Set(invoices.filter(invoice=>invoice.status==='issued').map(invoice=>invoice.order_number)),remessaOrders=new Map();
+  const issuedInvoices=invoices.filter(invoice=>invoice.status==='issued');
+  const issuedOrders=new Set(issuedInvoices.map(invoice=>invoice.order_number)),issuedIds=new Set(issuedInvoices.map(invoice=>invoice.id));
+  const remessaOrders=new Map(),pendingOrders=new Set(),issuedWeight=new Map(),truckKeys=new Map();
+  const noteKey=truck=>{const r=truck.payload?.remessa||{},key=String(r.xml?.key||r.accessKey||'').trim();return key?'nfe:'+key:'truck:'+truck.id};
+  const gramsOf=value=>{const number=Number(value);return Number.isFinite(number)&&number>0?Math.round(number*1000):0};
+  for(const truck of trucks){if(!truck.removed_at)truckKeys.set(truck.id,noteKey(truck))}
+  for(const allocation of allocations){
+   if(!issuedIds.has(allocation.invoice_id))continue;
+   const key=truckKeys.get(allocation.truck_id)||'truck:'+allocation.truck_id;
+   issuedWeight.set(key,(issuedWeight.get(key)||0)+gramsOf(allocation.quantity_kg));
+  }
   for(const truck of trucks){
    if(truck.removed_at||!truck.order_number)continue;
    const r=truck.payload?.remessa||{},xml=r.xml;
@@ -15385,12 +15395,16 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    if(!/^\d{1,9}$/.test(remessaNumber)||!/^\d{44}$/.test(key))continue;
    const rank=xml?.path&&xml.authorized===true?3:xml?.manual?2:1;
    if(rank>(remessaOrders.get(truck.order_number)||0))remessaOrders.set(truck.order_number,rank);
+   const required=gramsOf(xml?.weightKg)||gramsOf(truck.payload?.weight);
+   if(!required||(issuedWeight.get(noteKey(truck))||0)<required)pendingOrders.add(truck.order_number);
   }
-  return orders.map(number=>{
-   const issued=issuedOrders.has(number),remessa=remessaOrders.get(number)||0;
-   const remessaLabel=remessa===3?'Nota remessa emitida':remessa===2?'Nota remessa informada manualmente':remessa===1?'Nota remessa cadastrada':''; 
-   const option=new Option([number,remessaLabel,issued?'NF-e exportação emitida':''].filter(Boolean).join(' · '),number);
-   option.toggleAttribute('data-aes-export-issued',issued);
+  const prioritized=[...orders].sort((a,b)=>Number(pendingOrders.has(b))-Number(pendingOrders.has(a)));
+  return prioritized.map(number=>{
+   const issued=issuedOrders.has(number),pending=pendingOrders.has(number),remessa=remessaOrders.get(number)||0;
+   const remessaLabel=remessa===3?'Nota remessa emitida':remessa===2?'Nota remessa informada manualmente':remessa===1?'Nota remessa cadastrada':'';
+   const exportLabel=pending?(issued?'NF-e exportação parcial · Pendente':'NF-e exportação pendente'):issued?'NF-e exportação emitida':'';
+   const option=new Option([number,remessaLabel,exportLabel].filter(Boolean).join(' · '),number);
+   option.toggleAttribute('data-aes-export-issued',issued&&!pending);
    option.toggleAttribute('data-aes-remessa-registered',remessa>0);
    return option;
   });
