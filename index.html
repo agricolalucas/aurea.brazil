@@ -2164,7 +2164,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     </div>
   </div>
 
-  <div class="card"><div class="tablewrap"><table>
+  <div class="card"><div id="aesReleaseFilters" class="aes-release-filters" data-no-translate>
+    <input id="aesReleaseSearch" type="search" placeholder="Buscar ordem, booking ou produto" aria-label="Buscar ordem, booking ou produto" oninput="applyReleaseFilters()">
+    <label for="aesReleaseBookingFilter">Booking</label>
+    <select id="aesReleaseBookingFilter" data-aes-no-search onchange="applyReleaseFilters()"><option value="booked" selected>Com booking</option><option value="pending">Aguardando booking</option><option value="all">Todos</option></select>
+    <label for="aesReleaseEtdFilter">ETD</label>
+    <select id="aesReleaseEtdFilter" data-aes-no-search onchange="applyReleaseFilters()"><option value="active" selected>Não vencida / sem data</option><option value="past">ETD vencida</option><option value="missing">Sem ETD</option><option value="all">Todas as ETDs</option></select>
+    <button type="button" class="btn" onclick="resetReleaseFilters()">Limpar filtros</button>
+    <span id="aesReleaseFilterCount" class="sub" aria-live="polite"></span>
+  </div><div class="tablewrap"><table id="aesReleasingTable">
     <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Dispatch Place</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th data-no-translate>RUC</th><th>Note</th></tr></thead>
     <tbody><tr>
       <td>EX-1026</td><td>BK001</td><td>40'HC</td><td>10</td><td>14 days</td><td>Paranaguá</td>
@@ -5363,6 +5371,8 @@ function go(id){
     document.getElementById('brFilterStatus').value='released';
     window.filterBookingRequestOrders?.();
   }
+
+  if(id==='releasing')window.resetReleaseFilters?.();
 
   if(id==='loading'){
     document.getElementById('aesLoadingBookingFilter').value='booked';
@@ -13415,6 +13425,15 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
 </script>
 
 <style>
+  #aesReleaseFilters{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;margin:0 0 5px;overflow-x:auto;min-width:0}
+  #aesReleaseFilters label{margin:0;white-space:nowrap;font-size:10px;font-weight:700;color:#395976;flex:none}
+  #aesReleaseFilters :is(input,select){box-sizing:border-box;min-height:27px!important;height:27px!important;padding:3px 6px!important;font-size:11px!important;margin:0!important}
+  #aesReleaseSearch{width:clamp(180px,23vw,330px)!important;min-width:180px!important;flex:0 0 auto}
+  #aesReleaseBookingFilter{width:158px!important;min-width:158px!important;flex:none}
+  #aesReleaseEtdFilter{width:190px!important;min-width:190px!important;flex:none}
+  #aesReleaseFilters .btn{flex:none;min-height:24px!important;padding:2px 6px!important;font-size:10px!important}
+  #aesReleaseFilterCount{white-space:nowrap;flex:none}
+  #aesReleasingTable tr[hidden]{display:none!important}
   #releasing .aes-release-value{display:flex;align-items:center;justify-content:space-between;gap:4px}
   #releasing .aes-release-access-key{min-width:0;overflow-wrap:anywhere}
   #releasing .aes-release-value .aes-release-pencil{
@@ -13597,21 +13616,61 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      releaseDocumentSave.disabled=releaseDocumentCancel.disabled=releaseDocumentInput.disabled=false;
    }
  });
+ function releaseDateKey(value){
+   const raw=String(value||'').trim();
+   const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/),br=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s.*)?$/);
+   const parts=iso?iso.slice(1,4):br?[br[3],br[2],br[1]]:null;
+   if(!parts||Number(parts[0])<1900)return '';
+   const [year,month,day]=parts.map(Number),d=new Date(Date.UTC(year,month-1,day));
+   return d.getUTCFullYear()===year&&d.getUTCMonth()===month-1&&d.getUTCDate()===day?parts.join('-'):'';
+ }
+ function releaseHasBooking(value){
+   const number=String(value??'').trim();
+   return Boolean(number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|não informado ainda|pendente|pending|booking pending|booking pendente|aguardando booking|sem booking|sem crt|não cadastrado|a definir|tbd|null|undefined)$/i.test(number));
+ }
+ function releaseToday(){
+   const date=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+   return date.year+'-'+date.month+'-'+date.day;
+ }
+ function releaseMatchesFilters(data,bookingFilter,etdFilter,today,terms){
+   const booked=releaseHasBooking(data.booking),etd=releaseDateKey(data.etd),past=Boolean(etd&&etd<today);
+   const bookingMatches=bookingFilter==='all'||(bookingFilter==='booked'?booked:!booked);
+   const etdMatches=etdFilter==='all'||(etdFilter==='active'?!past:etdFilter==='past'?past:!etd);
+   const text=[data.order,data.booking,data.product].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+   return bookingMatches&&etdMatches&&terms.every(term=>text.includes(term));
+ }
+ window.applyReleaseFilters=()=>{
+   const body=$('aesReleasingTable')?.tBodies[0];if(!body)return;
+   const bookingFilter=$('aesReleaseBookingFilter')?.value||'booked',etdFilter=$('aesReleaseEtdFilter')?.value||'active';
+   const terms=String($('aesReleaseSearch')?.value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+   const today=releaseToday(),rows=[...body.querySelectorAll('tr[data-order]')];let visible=0;
+   for(const row of rows){row.hidden=!releaseMatchesFilters(row.dataset,bookingFilter,etdFilter,today,terms);if(!row.hidden)visible++}
+   const empty=$('aesReleaseFilterEmpty');if(empty)empty.hidden=visible>0;
+   const count=$('aesReleaseFilterCount');if(count)count.textContent=visible+' de '+rows.length+' ordens';
+ };
+ window.resetReleaseFilters=()=>{
+   if($('aesReleaseSearch'))$('aesReleaseSearch').value='';
+   if($('aesReleaseBookingFilter'))$('aesReleaseBookingFilter').value='booked';
+   if($('aesReleaseEtdFilter'))$('aesReleaseEtdFilter').value='active';
+   window.applyReleaseFilters();
+ };
  function renderReleasing(){
-   const body=$('releasing')?.querySelector('.card .tablewrap table tbody');if(!body)return;body.replaceChildren();
+   const body=$('aesReleasingTable')?.tBodies[0];if(!body)return;body.replaceChildren();
    for(const c of active()){
      const order=c.order_number,b=booking(order,c),d=c.details||{},p=schedule(order),tr=body.insertRow();
-     tr.dataset.order=order;
-     cell(tr,order);cell(tr,b.number||'Aguardando booking');cell(tr,b.brCntrType||d.contractContainerType||'—');
+     const etd=b.brETD||p.etd||'';
+     Object.assign(tr.dataset,{order,booking:b.number||'',etd,product:c.product||''});
+     cell(tr,order);cell(tr,releaseHasBooking(b.number)?b.number:'Aguardando booking');cell(tr,b.brCntrType||d.contractContainerType||'—');
      cell(tr,b.brCntrAmount||d.contractQtyContainer||'—');
      cell(tr,b.brConfirmedFreeTime?b.brConfirmedFreeTime+' days':'—');cell(tr,p.pickupDepot||p.containerPickupDepot||c.port_of_loading||'—');
      for(const value of [b.brEmptyRelease,p.date,p.stuffingDate||p.containerStuffingDate,p.mapaPositionDate,
        p.fumigationDate,p.conclusionDate||p.fumigationConclusionDate,b.brDraftDeadline,b.brDocsCutoff,
-       b.brConfirmedFreeTime?fmtDate(b.brETA):'',b.brETD])cell(tr,fmtDate(value));
+       b.brConfirmedFreeTime?fmtDate(b.brETA):'',etd])cell(tr,fmtDate(value));
      for(const field of releaseDocuments)releaseDocumentCell(tr,c,field,b);
-     cell(tr,b.number?'Operational':'Booking pending');
+     cell(tr,releaseHasBooking(b.number)?'Operational':'Booking pending');
    }
-   empty(body,body.closest('table').tHead.rows[0].cells.length,'Nenhum contrato cadastrado em Contracts.');
+   const emptyRow=body.insertRow();emptyRow.id='aesReleaseFilterEmpty';const message=emptyRow.insertCell();message.colSpan=body.closest('table').tHead.rows[0].cells.length;message.className='sub';message.textContent='Nenhuma ordem corresponde aos filtros.';
+   window.applyReleaseFilters();
  }
  function renderAfter(){
    const body=$('afterShippingTable')?.tBodies[0];if(!body)return;body.replaceChildren();
