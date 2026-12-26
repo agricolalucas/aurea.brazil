@@ -2131,7 +2131,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <button type="button" class="btn" onclick="aesSelectVisibleRemessaOrders()">Selecionar ordens visíveis</button>
       <button type="button" class="btn primary" onclick="aesReportRemessaOrders()" title="Gerar relatório das ordens selecionadas">Gerar relatório</button>
     </div>
-    <div class="tablewrap"><table class="aes-remessa-table"><thead><tr><th>Selecionar</th><th>Order / Booking</th><th>Caminhão / Data</th><th>Local de retirada / Local de entrega</th><th>Carga</th><th>Preço unitário</th><th>CFOP / PTAX</th><th>Nº NF-e</th><th>Chave de acesso</th><th>Ação</th><th>NF-e EXPO.</th></tr></thead><tbody id="aesRemessasBody"><tr><td colspan="11">Carregando caminhões…</td></tr></tbody></table></div>
+    <div class="tablewrap"><table class="aes-remessa-table"><colgroup><col class="aes-remessa-select-col"><col span="10"></colgroup><thead><tr><th data-no-translate>SELECT</th><th>Order / Booking</th><th>Caminhão / Data</th><th>Local de retirada / Local de entrega</th><th>Carga</th><th>Preço unitário</th><th>CFOP / PTAX</th><th>Nº NF-e</th><th>Chave de acesso</th><th>Ação</th><th>NF-e EXPO.</th></tr></thead><tbody id="aesRemessasBody"><tr><td colspan="11">Carregando caminhões…</td></tr></tbody></table></div>
   </div>
   <div id="aesLoadingExport" class="card" hidden>
     <div class="pagehead"><div><h2>Nota de exportação</h2><div class="sub">Draft para emissão: vincule as NF-e de remessa com XML e informe o peso em kg. No transporte rodoviário, a nota é única e dispensa contêiner.</div></div><button type="button" class="btn" onclick="aesLoadExportInvoices()">↻ Atualizar</button></div>
@@ -15185,6 +15185,8 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesLoadingRemessas .aes-remessa-table th{white-space:normal;font-size:10px;letter-spacing:0;vertical-align:middle}
 #aesLoadingRemessas .aes-remessa-table :is(strong,small){margin:0;font-size:11px;line-height:1.16}
 #aesLoadingRemessas .aes-remessa-table td:first-child input[type=checkbox]{width:13px;height:13px;min-height:0;margin:1px 0 0;padding:0}
+#aesLoadingRemessas .aes-remessa-table col.aes-remessa-select-col{width:44px!important}
+#aesLoadingRemessas .aes-remessa-table :is(th,td):first-child:not([colspan]){box-sizing:border-box;width:44px!important;min-width:44px!important;max-width:44px!important;padding:2px 2px!important;text-align:center;vertical-align:middle;white-space:nowrap}
 #aesLoadingRemessas .aes-remessa-table .aes-status{font-size:10px;margin:0;padding:1px 4px;border-radius:3px}
 #aesLoadingRemessas .aes-remessa-table .aes-remessa-note{min-width:116px;max-width:20ch}
 #aesLoadingRemessas .aes-remessa-table .aes-remessa-access-key{min-width:175px;max-width:205px;overflow-wrap:anywhere;word-break:break-all;user-select:text;font-variant-numeric:tabular-nums}
