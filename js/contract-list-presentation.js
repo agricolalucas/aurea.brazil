@@ -116,8 +116,9 @@
       const start = parseShippingForecast(row.dataset.forecastStart || startCell.textContent);
       const end = parseShippingForecast(row.dataset.forecastEnd || endCell.textContent);
       const cancelled = row.dataset.cancelled === 'yes';
-      const started = !cancelled && Boolean(start && today > start.start);
-      const overdue = !cancelled && Boolean(end && today > end.deadline);
+      const booked = window.aesContractHasBooking?.(row) || false;
+      const started = !cancelled && !booked && Boolean(start && today > start.start);
+      const overdue = !cancelled && !booked && Boolean(end && today > end.deadline);
       startCell.classList.toggle('contract-forecast-started', started);
       endCell.classList.toggle('contract-forecast-overdue', overdue);
       showForecastAlert(startCell, started && !overdue, 'Início já passou',
