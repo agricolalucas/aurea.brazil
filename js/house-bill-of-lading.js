@@ -61,19 +61,20 @@
     const type = order.containerType || containers[0]?.type;
     const count = containers.length || order.containerQty || savedBL.blf_container_quantity;
     const packageType = savedBL.blf_package_type || 'BAGS';
-    const packageCount = weights.bags == null ? total(containers, 'bags', 0, savedBL.blf_package_quantity || order.totalBags) : format(weights.bags);
+    const packageCount = weights.bags == null ? '' : format(weights.bags);
     const packages = withUnit(packageCount, packageType);
-    const gross = withUnit(weights.gross == null ? total(containers, 'gross', 3, savedBL.blf_gross) : format(weights.gross, 3), 'KG');
-    const net = withUnit(weights.net == null ? total(containers, 'net', 3, savedBL.blf_net || order.totalKg) : format(weights.net, 3), 'KG');
+    const gross = withUnit(weights.gross == null ? '' : format(weights.gross, 3), 'KG');
+    const net = withUnit(weights.net == null ? '' : format(weights.net, 3), 'KG');
     const volume = withUnit(total(containers, 'cbm', 4, savedBL.blf_cbm), 'CBM');
     const savedCargo = details.siGoods || order.description || order.product || '';
-    const cargo = gross ? savedCargo.replace(/\b(?:gross weight total|total gross weight)\s*:?\s*[\d.,]+(?:\s*kgs?\b)?/gi,
-      'GROSS WEIGHT TOTAL: ' + gross) : savedCargo;
+    const cargo = savedCargo
+      .replace(/\b(?:(?:gross|net) weight total|total (?:gross|net) weight)\s*:?\s*[\d.,]+(?:\s*kgs?\b)?/gi,'')
+      .replace(/\b(?:total (?:number of )?(?:bags|packages)|(?:bags|packages) total)\s*:?\s*[\d.,]+/gi,'').trim();
     const permit = details.siImportPermit || details.phytosanitary_import_permit || details.import_permit;
     const trade = String(savedBL.blf_freight_status || booked.freightStatus || '').trim().toUpperCase();
     const description = [
       lines(count && type ? String(count).padStart(2, '0') + 'x' + type : '', cargo),
-      !details.siGoods ? lines(packages, order.packing) : '',
+      lines(packages, !details.siGoods ? order.packing : ''),
       lines(!/gross weight total/i.test(cargo) && gross ? lines('GROSS WEIGHT TOTAL:', gross) : '',
         !/net weight total/i.test(cargo) && net ? lines('NET WEIGHT TOTAL:', net) : ''),
       lines(!/acid (?:number|no\.?)/i.test(cargo) && details.siAcid ? lines('ACID NUMBER:', details.siAcid) : '',

@@ -20,16 +20,13 @@ function aesRemittanceCargo(load, allocatedKg) {
   const bagTare = aesCargoAmount(load.bagTare);
   const fullNet = aesCargoAmount(load.remessa?.xml?.weightKg ?? load.weight ?? load.totalKg);
   const net = allocatedKg ?? fullNet;
-  const wholeLoad = allocatedKg == null || (fullNet != null && Math.abs(fullNet - allocatedKg) < 0.0005);
   const fullBags = aesCargoAmount(load.bagTotal ?? load.bags);
-  const impliedBags = net > 0 && bagWeight > 0 ? net / bagWeight : 0;
-  const rounded = Math.round(impliedBags);
-  const bags = wholeLoad && fullBags > 0 ? fullBags
-    : rounded > 0 && Math.abs(impliedBags - rounded) < 0.00001 ? rounded : null;
-  const savedGross = aesCargoAmount(load.grossWeight);
-  const gross = aesGrossFromSacks(bagWeight, bagTare, bags)
-    ?? (wholeLoad && savedGross > 0 && savedGross >= net ? savedGross : null);
-  return { net, bags, gross, bagWeight, bagTare };
+  const fullGross = aesCargoAmount(load.grossWeight);
+  const ratio = fullNet > 0 && net >= 0 ? net / fullNet : null;
+  const bags = ratio != null && fullBags > 0 ? fullBags * ratio : net > 0 && bagWeight > 0 ? net / bagWeight : null;
+  const gross = ratio != null && fullGross >= fullNet && fullGross > 0 ? fullGross * ratio
+    : net > 0 && bags != null && bagTare != null ? net + bags * bagTare : null;
+  return {net, bags, gross, bagWeight, bagTare};
 }
 
 function aesSumCargo(rows, key) {
@@ -38,68 +35,122 @@ function aesSumCargo(rows, key) {
     ? amounts.reduce((total, amount) => total + amount, 0) : null;
 }
 
-function aesUniformPacking(rows) {
-  const first = rows[0];
-  return first?.bagWeight > 0 && first.bagTare != null &&
-    rows.every(row => row.bagWeight === first.bagWeight && row.bagTare === first.bagTare) ? first : null;
+// Largest remainder preserves the NF-e totals, including whole sacks and kg to 3 decimals.
+function aesProportionalCargo(total, shares, digits) {
+  if (total == null || !shares.length || shares.some(value => !Number.isFinite(value) || value <= 0)) return shares.map(() => null);
+  const factor = 10 ** digits, units = Math.round(total * factor), sum = shares.reduce((a,b) => a+b,0);
+  const exact = shares.map(value => units * value / sum), result = exact.map(Math.floor);
+  let remaining = units - result.reduce((a,b) => a+b,0);
+  const rank = exact.map((value,index) => ({index,remainder:value-result[index]})).sort((a,b) => b.remainder-a.remainder || a.index-b.index);
+  for (let i=0; i<remaining; i++) result[rank[i % rank.length].index]++;
+  return result.map(value => value/factor);
+}
+
+async function aesReadExportFiscalVolumes(invoice) {
+  if (!invoice.xml_path) return {};
+  const {data,error} = await window.aesSharedClient.storage.from('aes-nfe-xml').download(invoice.xml_path);
+  if (error || !data) throw Error('Não foi possível ler o XML da NF-e de exportação '+(invoice.invoice_number||'')+'.');
+  const xml = new DOMParser().parseFromString(await data.text(),'application/xml');
+  const inf = [...xml.getElementsByTagNameNS('*','infNFe')].find(node => node.getAttribute('Id')==='NFe'+invoice.invoice_key);
+  if (!inf) throw Error('Chave do XML não corresponde à NF-e de exportação '+(invoice.invoice_number||'')+'.');
+  const transport = [...inf.children].find(node => node.localName==='transp');
+  const volumes = [...(transport?.children||[])].filter(node => node.localName==='vol');
+  const sum = name => {
+    const amounts = volumes.map(volume => aesCargoAmount([...volume.children].find(node => node.localName===name)?.textContent));
+    return amounts.length && amounts.every(value => value != null && value > 0) ? amounts.reduce((a,b)=>a+b,0) : null;
+  };
+  return {net:sum('pesoL'),gross:sum('pesoB'),bags:sum('qVol')};
+}
+
+function aesInvoiceDocumentCargo(invoice, items, fiscal={}) {
+  const rows = items.map(item => aesRemittanceCargo(item.truck?.payload||{},aesCargoAmount(item.quantity_kg)));
+  const allocationNet = aesSumCargo(rows,'net');
+  const rawNet = fiscal.net ?? allocationNet;
+  const net = rawNet == null ? null : Math.round(rawNet*1000)/1000;
+  const rawBags = fiscal.bags ?? aesSumCargo(rows,'bags');
+  const rawGross = fiscal.gross ?? aesSumCargo(rows,'gross');
+  const gross = rawGross != null && net != null && rawGross >= net ? Math.round(rawGross*1000)/1000 : null;
+  const bags = rawBags == null ? null : Math.round(rawBags);
+  const numbers = [...new Set(invoice.container_numbers||[])];
+  const amounts = new Map(), sourceAmounts = new Map(), splitSource = new Map();
+  for(const item of items) sourceAmounts.set(item.truck_id,(sourceAmounts.get(item.truck_id)||0)+Math.round(Number(item.quantity_kg)*1000));
+  const distribution = Array.isArray(invoice.container_allocations) ? invoice.container_allocations : [];
+  let valid = distribution.length>0;
+  for(const item of distribution){
+    const weight=Math.round(Number(item.quantity_kg)*1000);
+    if(!numbers.includes(item.container_number)||!sourceAmounts.has(item.truck_id)||!Number.isSafeInteger(weight)||weight<=0){valid=false;break}
+    amounts.set(item.container_number,(amounts.get(item.container_number)||0)+weight);
+    splitSource.set(item.truck_id,(splitSource.get(item.truck_id)||0)+weight);
+  }
+  valid=valid && numbers.every(number=>amounts.get(number)>0) && sourceAmounts.size===splitSource.size && [...sourceAmounts].every(([id,weight])=>splitSource.get(id)===weight);
+  let containers=[];
+  if(numbers.length===1) containers=[{number:numbers[0],net,bags,gross}];
+  else if(valid && net!=null){
+    const shares=numbers.map(number=>amounts.get(number));
+    const nets=aesProportionalCargo(net,shares,3), sacks=aesProportionalCargo(bags,shares,0);
+    const packaging=aesProportionalCargo(gross==null?null:gross-net,shares,3);
+    containers=numbers.map((number,index)=>({number,net:nets[index],bags:sacks[index],gross:packaging[index]==null?null:Math.round((nets[index]+packaging[index])*1000)/1000}));
+  } else containers=numbers.map(number=>({number,net:null,bags:null,gross:null}));
+  return {net,bags,gross,containers,missingSplit:numbers.length>1&&!valid};
 }
 
 async function aesReadDocumentAllocations(order) {
   const client = window.aesSharedClient;
-  if (!client) return [];
-  const rows = [];
-  const pageSize = 500;
-  for (let offset = 0; ; offset += pageSize) {
-    const {data, error} = await client.from('aes_export_invoice_allocations')
-      .select('invoice_id,truck_id,quantity_kg,invoice:aes_export_invoices!inner(order_number,container_numbers),truck:aes_loading_trucks(payload)')
-      .eq('invoice.order_number', order).order('invoice_id').order('truck_id')
-      .range(offset, offset + pageSize - 1);
-    if (error) throw Error('Não foi possível consultar os pesos da Nota de exportação.');
-    rows.push(...data.map(item => ({
-      ...aesRemittanceCargo(item.truck?.payload || {}, aesCargoAmount(item.quantity_kg)),
-      containerNumbers: item.invoice?.container_numbers || []
-    })));
-    if (data.length < pageSize) return rows;
+  if (!client) throw Error('Conexão indisponível para consultar as NF-e de exportação.');
+  async function all(query) {
+    const rows=[], size=500;
+    for(let offset=0;;offset+=size){
+      const {data,error}=await query.range(offset,offset+size-1);
+      if(error)throw Error('Não foi possível consultar as NF-e de exportação da ordem.');
+      rows.push(...(data||[]));
+      if(!data||data.length<size)return rows;
+    }
   }
+  const [invoices,allocations]=await Promise.all([
+    all(client.from('aes_export_invoices').select('id,order_number,container_numbers,container_allocations,status,invoice_number,invoice_key,xml_path').eq('order_number',order).in('status',['draft','issued']).order('id')),
+    all(client.from('aes_export_invoice_allocations').select('invoice_id,truck_id,quantity_kg,invoice:aes_export_invoices!inner(order_number),truck:aes_loading_trucks(payload)').eq('invoice.order_number',order).order('invoice_id').order('truck_id'))
+  ]);
+  const byInvoice=new Map(),trucks=new Map();
+  for(const item of allocations){
+    if(!byInvoice.has(item.invoice_id))byInvoice.set(item.invoice_id,[]);
+    byInvoice.get(item.invoice_id).push(item);
+    if(item.truck?.payload)trucks.set(item.truck_id,item.truck.payload);
+  }
+  const cargo=[];
+  // Read in small batches instead of downloading every XML at once.
+  for(let offset=0;offset<invoices.length;offset+=4){
+    cargo.push(...await Promise.all(invoices.slice(offset,offset+4).map(async invoice=>{
+      const fiscal=await aesReadExportFiscalVolumes(invoice);
+      return aesInvoiceDocumentCargo(invoice,byInvoice.get(invoice.id)||[],fiscal);
+    })));
+  }
+  return {cargo,trucks:[...trucks.values()]};
 }
 
-async function aesLoadBrokerDocumentCargo(order) {
-  const client = window.aesSharedClient;
-  const [registered, allocations, truckResult] = await Promise.all([
+async function aesLoadBrokerDocumentCargo(order,{silent=false}={}) {
+  const [registered,result] = await Promise.all([
     loadBrokerRegisteredContainers(order.order),
-    aesReadDocumentAllocations(order.order),
-    client?.from('aes_loading_trucks').select('payload').eq('order_number',order.order).is('removed_at',null)
+    aesReadDocumentAllocations(order.order)
   ]);
-  const trucks = truckResult?.data ? truckResult.data.map(row => row.payload || {}) : order.trucks || [];
-  const truckCargo = trucks.map(truck => aesRemittanceCargo(truck));
-  const packing = aesUniformPacking(allocations.length ? allocations : truckCargo);
-  const containers = (registered.length ? registered : order.containers || [])
-    .filter(container => container.number || container.container)
-    .map(container => {
-      const number = container.number || container.container;
-      const exact = allocations.filter(row => row.containerNumbers.length === 1 && row.containerNumbers[0] === number);
-      const relevant = allocations.filter(row => row.containerNumbers.includes(number));
-      const profile = relevant.length ? aesUniformPacking(relevant) : packing;
-      const net = container.netWeightKg ?? container.netWeight ?? container.net;
-      const bags = aesSumCargo(exact, 'bags') ?? container.bagCount ?? container.items ?? container.bags;
-      const gross = aesSumCargo(exact, 'gross')
-        ?? aesGrossFromSacks(container.bagWeight ?? profile?.bagWeight ?? (net > 0 && bags > 0 ? net / bags : null),
-          container.bagTare ?? profile?.bagTare, bags)
-        ?? container.grossWeightKg ?? container.grossWeight ?? container.gross;
-      const grossKg = aesCargoAmount(gross);
-      return {...container, number, netWeightKg:net, bagCount:bags,
-        grossWeightKg:grossKg == null ? null : Number(grossKg.toFixed(3))};
+  const {cargo,trucks}=result, byContainer=new Map();
+  for(const invoice of cargo)for(const entry of invoice.containers){
+    if(!byContainer.has(entry.number))byContainer.set(entry.number,[]);
+    byContainer.get(entry.number).push(entry);
+  }
+  const containers=(registered.length?registered:order.containers||[])
+    .filter(container=>container.number||container.container)
+    .map(container=>{
+      const number=container.number||container.container,rows=byContainer.get(number)||[];
+      const netWeightKg=aesSumCargo(rows,'net'),grossWeightKg=aesSumCargo(rows,'gross'),bagCount=aesSumCargo(rows,'bags');
+      return {...container,number,netWeightKg,grossWeightKg,bagCount,netWeight:netWeightKg,net:netWeightKg,grossWeight:grossWeightKg,gross:grossWeightKg,items:bagCount,bags:bagCount};
     });
-  const allocatedNumbers = new Set(allocations.flatMap(row => row.containerNumbers));
-  const assignedContainers = containers.filter(container => allocatedNumbers.has(container.number));
-  const registeredGross = allocations.every(row => row.containerNumbers.length) && assignedContainers.length === allocatedNumbers.size
-    ? aesSumCargo(assignedContainers, 'grossWeightKg') : null;
-  const gross = allocations.length ? (aesSumCargo(allocations, 'gross') ?? registeredGross)
-    : containers.length ? aesSumCargo(containers, 'grossWeightKg') : aesSumCargo(truckCargo, 'gross');
-  return {
-    trucks, containers, gross,
-    net: aesSumCargo(allocations, 'net'),
-    bags: aesSumCargo(allocations, 'bags') ?? (containers.length
-      ? aesSumCargo(containers, 'bagCount') : aesSumCargo(truckCargo, 'bags'))
-  };
+  // Documents show only containers covered by an export invoice, never contract weights.
+  const billed=containers.filter(container=>byContainer.has(container.number));
+  const warnings=[];
+  if(!cargo.length)warnings.push('Nenhuma minuta/NF-e de exportação registrada para a ordem.');
+  if(cargo.some(invoice=>invoice.missingSplit))warnings.push('Nota única antiga sem divisão por contêiner. Abra a minuta e registre os pesos para preencher os documentos.');
+  if(cargo.some(invoice=>invoice.net==null||invoice.gross==null||invoice.bags==null))warnings.push('Há pesos ou sacas não informados na NF-e/minuta. Confira os dados antes de emitir os documentos.');
+  if(!silent&&warnings.length)window.notify?.(warnings.join(' '));
+  const rounded=field=>{const value=aesSumCargo(cargo,field);return value==null?null:Math.round(value*1000)/1000};
+  return {trucks,containers:billed,allContainers:containers,net:rounded('net'),gross:rounded('gross'),bags:rounded('bags')};
 }

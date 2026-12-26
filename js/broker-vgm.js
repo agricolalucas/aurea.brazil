@@ -54,7 +54,8 @@
       field.max = '999999.999';
     }
     tare.value = savedWeight(container.tareKg ?? container.tare);
-    cargo.value = savedWeight(container.grossWeightKg ?? container.grossWeight ?? container.gross);
+    cargo.value = savedWeight(container.grossWeightKg);
+    cargo.readOnly = true;
     const date = input('date', 'Data de verificação');
     const total = row.insertCell();
     const update = () => {
@@ -186,7 +187,7 @@
       const stored = saved.containers || {};
       containerRows = containers.map(container => {
         const previous = stored[container.number];
-        const row = containerRow(previous ? {...container, tareKg: previous.tare, grossWeightKg: previous.cargo} : container);
+        const row = containerRow(previous ? {...container, tareKg: previous.tare} : container);
         row.date.value = previous?.date || '';
         return row;
       });

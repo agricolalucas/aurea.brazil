@@ -4670,9 +4670,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div><label>Número do Container</label><input id="containerNumberInput" placeholder="Ex.: MSCU1234567"></div>
       <div><label>Seal Number</label><input id="containerSealInput" placeholder="Lacre / Seal"></div>
       <div><label for="containerTareInput">Tara do contêiner (kg)</label><input id="containerTareInput" type="number" min="0.001" step="0.001"></div>
-      <div><label for="containerNetWeightInput">Peso líquido (kg)</label><input id="containerNetWeightInput" type="number" min="0.001" step="0.001"></div>
-      <div><label for="containerGrossWeightInput">Peso bruto (kg)</label><input id="containerGrossWeightInput" type="number" min="0.001" step="0.001"></div>
-      <div><label for="containerBagCountInput">Quantidade de sacos</label><input id="containerBagCountInput" type="number" min="1" step="1"></div>
       <div>
         <label>Shipping Line</label>
         <select id="containerShippingLineInput">
@@ -5038,15 +5035,15 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div><label>Container Type</label><input id="blf_container_type"></div>
         <div><label>Product</label><input id="blf_product"></div>
         <div><label>Crop</label><input id="blf_crop"></div>
-        <div><label>Package Quantity</label><input id="blf_package_quantity"></div>
+        <div><label>Package Quantity</label><input id="blf_package_quantity" readonly></div>
         <div><label>Package Type</label><input id="blf_package_type" value="BAGS"></div>
         <div><label>Weight per Package (KG)</label><input id="blf_weight_package"></div>
         <div><label>DU-E No.</label><input id="blf_due"></div>
         <div><label>LPCO</label><input id="blf_lpco"></div>
         <div><label>RUC</label><input id="blf_ruc"></div>
         <div><label>NCM / HS Code</label><input id="blf_ncm"></div>
-        <div><label>Gross Weight Total (KGS)</label><input id="blf_gross"></div>
-        <div><label>Net Weight Total (KGS)</label><input id="blf_net"></div>
+        <div><label>Gross Weight Total (KGS)</label><input id="blf_gross" readonly></div>
+        <div><label>Net Weight Total (KGS)</label><input id="blf_net" readonly></div>
         <div><label>Measurement CBM</label><input id="blf_cbm"></div>
         <div><label>PO Reference</label><input id="blf_po"></div>
         <div><label>Free Demurrage Days</label><input id="blf_demurrage"></div>
@@ -6750,7 +6747,6 @@ function readContainerCargo(inputs){
 let containerEdit=null,containerEditRequest=0;
 const containerRecordFields=[
   ['number','containerNumberInput'],['seal','containerSealInput'],['tareKg','containerTareInput'],
-  ...containerCargoFields.map(({key,id})=>[key,id]),
   ['shippingLine','containerShippingLineInput'],['pickupDate','containerPickupDateInput'],
   ['freeTime','containerFreeTimeInput'],['returnDate','containerReturnDateInput'],
   ['tariffRate','containerTariffInput'],['tariffCurrency','containerTariffCurrency']
@@ -6880,27 +6876,8 @@ function renderContainerRecords(order){
     saveTare.setAttribute('aria-label','Salvar tara de '+r.number);
     saveTare.onclick=()=>saveContainerDetail(order,r.number,tare,saveTare,'tareKg',tare.value===''?null:tare.valueAsNumber,'Tara do contêiner');
     tr.querySelector('.oc-container-tare').append(tare,saveTare);
-    const cargoCells=['.oc-container-net','.oc-container-gross','.oc-container-bags'];
-    const cargoInputs=containerCargoFields.map(({key,label,step},index)=>{
-      const input=document.createElement('input');
-      input.type='number';
-      input.min=step;
-      input.step=step;
-      input.value=r[key]??'';
-      input.setAttribute('aria-label',label+' de '+r.number);
-      tr.querySelector(cargoCells[index]).append(input);
-      return {key,input};
-    });
-    const saveCargo=document.createElement('button');
-    saveCargo.type='button';
-    saveCargo.className='btn';
-    saveCargo.textContent='Salvar';
-    saveCargo.setAttribute('aria-label','Salvar pesos e sacos de '+r.number);
-    saveCargo.onclick=()=>{
-      const cargo=readContainerCargo(cargoInputs);
-      if(cargo)saveContainerDetails(order,r.number,saveCargo,cargo,'Pesos e sacos');
-    };
-    tr.querySelector('.oc-container-bags').append(saveCargo);
+    tr.dataset.fiscalContainer=r.number;
+    for(const selector of ['.oc-container-net','.oc-container-gross','.oc-container-bags'])tr.querySelector(selector).textContent='—';
     const actions=tr.querySelector('.oc-container-actions');
     for(const [label,action] of [['Editar',editContainerRecord],['Excluir',deleteContainerRecord]]){
       const button=document.createElement('button');
@@ -6914,6 +6891,17 @@ function renderContainerRecords(order){
     tbody.appendChild(tr);
   });
   updateOrderDetentionRisk(order);
+  const displayed=[...tbody.querySelectorAll('tr[data-fiscal-container]')];
+  if(displayed.length&&typeof aesLoadBrokerDocumentCargo==='function')aesLoadBrokerDocumentCargo({order},{silent:true}).then(weights=>{
+    const records=new Map(weights.allContainers.map(container=>[container.number,container]));
+    for(const row of displayed){
+      if(!row.isConnected||window.currentContainerOrder!==order)continue;
+      const cargo=records.get(row.dataset.fiscalContainer);
+      for(const [selector,key] of [['.oc-container-net','netWeightKg'],['.oc-container-gross','grossWeightKg'],['.oc-container-bags','bagCount']]){
+       const value=cargo?.[key];row.querySelector(selector).textContent=value==null?'—':Number(value).toLocaleString('pt-BR',{maximumFractionDigits:3});
+      }
+    }
+  }).catch(()=>{});
 }
 
 function saveContainerDetail(order,number,input,button,key,value,label){
@@ -6980,8 +6968,6 @@ async function saveContainerRecord(){
   const number=fields.number.value.trim();
   if(!number){notify('Informe o número do contêiner.');return;}
   if(!fields.tareKg.reportValidity())return;
-  const cargo=readContainerCargo(containerCargoFields.map(({key})=>({key,input:fields[key]})));
-  if(!cargo)return;
   const pickupDate=fields.pickupDate.value;
   const freeTime=fields.freeTime.value===''?null:fields.freeTime.valueAsNumber;
   const previous=editing?.payload||{};
@@ -6996,7 +6982,7 @@ async function saveContainerRecord(){
 
   const payload={
     ...previous,number,seal:fields.seal.value.trim(),
-    tareKg:fields.tareKg.value===''?null:fields.tareKg.valueAsNumber,...cargo,
+    tareKg:fields.tareKg.value===''?null:fields.tareKg.valueAsNumber,
     shippingLine:fields.shippingLine.value,returnDate:fields.returnDate.value,
     tariffRate:Number(fields.tariffRate.value||0),tariffCurrency:fields.tariffCurrency.value||'USD'
   };
@@ -8932,7 +8918,7 @@ function closeBLReview(){document.getElementById('blReviewModal').classList.remo
 function blConsigneeTypeChanged(){}
 function addBLContainerRow(c={}){
  const tr=document.createElement('tr'); const vals=[c.container||c.number||'',c.carrierSeal||c.seal||'',c.otherSeal||'',c.packing||'',c.bagCount??c.items??'',c.grossWeightKg??c.grossWeight??'',c.cbm||'',c.netWeightKg??c.netWeight??'',c.tareKg??c.tare??'',c.comments||''];
- tr.innerHTML=vals.map(v=>'<td><input value="'+escContract(v)+'" style="min-width:90px"></td>').join(''); document.querySelector('#blContainerReviewTable tbody').appendChild(tr);
+ tr.innerHTML=vals.map((v,i)=>'<td><input value="'+escContract(v)+'" style="min-width:90px"'+([4,5,7].includes(i)?' readonly':'')+'></td>').join(''); document.querySelector('#blContainerReviewTable tbody').appendChild(tr);
 }
 function blContainerRows(){
  return [...document.querySelectorAll('#blContainerReviewTable tbody tr')].map(tr=>[...tr.querySelectorAll('input')].map(x=>x.value));
@@ -9016,9 +9002,9 @@ function fillBLDocumentWeights(d,weights){
   blset('blf_booking',weights.booking||d.booking||'');
   blset('blf_vessel',weights.vessel||'');
   blset('blf_voyage',weights.voyage||'');
-  blset('blf_package_quantity',weights.bags??d.totalBags??'');
-  blset('blf_net',weights.net??d.totalKg??'');
-  blset('blf_gross',weights.gross==null?saved.blf_gross||'':Number(weights.gross.toFixed(3)));
+  blset('blf_package_quantity',weights.bags??'');
+  blset('blf_net',weights.net??'');
+  blset('blf_gross',weights.gross==null?'':Number(weights.gross.toFixed(3)));
   const tbody=document.querySelector('#blContainerReviewTable tbody');
   tbody.replaceChildren();
   weights.containers.forEach(container=>addBLContainerRow(container));
@@ -9188,7 +9174,7 @@ async function generateModernPackingDraft(openEditor=false){
   };
   const formatTotal=amount=>Number(amount).toLocaleString('en-US',{maximumFractionDigits:3});
   const value=entry=>esc(entry==null||entry===''?'—':entry);
-  const totalBags=weights.bags??(cargo.length?total('bags'):d.totalBags||null);
+  const totalBags=weights.bags;
   const netKg=weights.net;
   const grossKg=weights.gross;
   const rows=cargo.length?cargo.map((c,i)=>`<tr data-broker-row="${esc(c.number||'')}"><td>${i+1}</td><td>${value(c.number)}</td><td>${value(c.seal)}</td><td>${value(c.type)}</td><td>${value(d.product)}</td><td>${value(c.bags)}</td><td>${value(d.packing||'BAGS')}</td><td>${value(c.net)}</td><td>${c.gross==null?'—':formatTotal(c.gross)}</td></tr>`).join('')
@@ -9337,7 +9323,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  const number=(n,digits=6)=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:digits});
  const money=(n,digits=2)=>n==null?'—':[esc(currency),n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:digits})].filter(Boolean).join(' ');
  const weight=n=>n==null?'—':number(n,3)+' kg';
- const totalBags=brokerInvoiceTotalBags(registeredContainers,trucks,weights.bags);
+ const totalBags=weights.bags;
  const containerRows=registeredContainers.map(container=>{
    const savedTare=container.tareKg??container.tare;
    const tareKg=Number(String(savedTare??'').trim().replace(',','.'));
@@ -16080,25 +16066,7 @@ function showRemessas(){
   return {net:sum('net'),bags:sum('bags'),gross:sum('gross')};
  }
 
- async function readExportVolumes(invoice){
-  if(!invoice.xml_path)return {};
-  try{
-   const {data,error}=await db().storage.from('aes-nfe-xml').download(invoice.xml_path);
-   if(error||!data)return {};
-   const xml=new DOMParser().parseFromString(await data.text(),'application/xml');
-   const inf=[...xml.getElementsByTagNameNS('*','infNFe')].find(node=>node.getAttribute('Id')==='NFe'+invoice.invoice_key);
-   const transport=[...(inf?.children||[])].find(node=>node.localName==='transp');
-   const volumes=[...(transport?.children||[])].filter(node=>node.localName==='vol');
-   const sum=name=>{
-    const values=volumes.map(volume=>positive([...volume.children].find(node=>node.localName===name)?.textContent));
-    return values.length&&values.every(value=>value!=null)?values.reduce((total,value)=>total+value,0):null;
-   };
-   return {bags:sum('qVol'),gross:sum('pesoB')};
-  }catch{
-   return {};
-  }
- }
-
+ async function readExportVolumes(invoice){return aesReadExportFiscalVolumes(invoice)}
 
  function printInvoice(invoice){
   const orderNumber=invoice.order_number;
@@ -16124,7 +16092,7 @@ function showRemessas(){
      price:Number(invoice.unit_price_contract_mt??c.unit_price),priceBrlKg:positive(invoice.unit_price_brl_kg)
     },
     prepared:{
-     ...totals,bags:totals.bags??volume.bags,gross:totals.gross??volume.gross,
+     ...totals,net:volume.net??totals.net,bags:volume.bags??(totals.bags==null?null:Math.round(totals.bags)),gross:volume.gross??totals.gross,
      packageUnit:totals.bags==null&&volume.bags!=null?'volumes':'sacos',
      invoiceNumber:invoice.invoice_number,invoiceKey:invoice.invoice_key,
      status:invoice.status==='issued'?'XML autorizado vinculado':invoice.invoice_number?'XML sem protocolo':'Draft para emissão',
@@ -18718,11 +18686,11 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 }
 
 </style>
-<script src="js/cargo-document-weights.js?v=20261214-1"></script>
-<script src="js/broker-pdf-editor.js?v=20261215-voyage"></script>
-<script src="js/broker-certificates.js?v=20261221-fumigation-declaration"></script>
-<script src="js/house-bill-of-lading.js?v=20261221-shipping-fields"></script>
-<script src="js/broker-unitization.js?v=20261214-last-version"></script>
+<script src="js/cargo-document-weights.js?v=fiscal-cargo-20261226"></script>
+<script src="js/broker-pdf-editor.js?v=fiscal-cargo-20261226"></script>
+<script src="js/broker-certificates.js?v=fiscal-cargo-20261226"></script>
+<script src="js/house-bill-of-lading.js?v=fiscal-cargo-20261226"></script>
+<script src="js/broker-unitization.js?v=fiscal-cargo-20261226"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>
   <form id="brokerVgmForm">
     <h2 id="brokerVgmTitle">Declaração VGM</h2>
@@ -18756,7 +18724,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
     </div>
   </form>
 </dialog>
-<script src="js/broker-vgm.js?v=20261214-voyage"></script>
+<script src="js/broker-vgm.js?v=fiscal-cargo-20261226"></script>
 <script src="js/contract-list-presentation.js?v=20261211-locais"></script>
 <style id="aesScheduleUniformLayout">
 /* Layout compacto e uniforme, exclusivo da Programação de Exportação. */

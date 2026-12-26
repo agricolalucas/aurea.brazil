@@ -188,6 +188,9 @@
     const fields = [];
     const links = new Map();
     const add = (node, label, group, identity) => {
+      // Keep automatically calculated fiscal amounts from the current note, not old PDF edits.
+      const cargoLabel=String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      if(/(?:\b(?:net|gross)\s*(?:weight|kg)|\b(?:weight|bags|sacas|sacos|peso|packages?|quantity|quantidade)\b)/.test(cargoLabel)||(kind==='invoice'&&/^(?:total amount|total|balance)$/.test(cargoLabel))||(kind==='bl'&&cargoLabel==='description of goods')||(/origin/.test(kind)&&/remarks/.test(cargoLabel)))return;
       const key = node.dataset.brokerLink;
       if (key && links.has(key)) {
         links.get(key).push(node);

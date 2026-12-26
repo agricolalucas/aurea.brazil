@@ -27,8 +27,8 @@
   }
 
   async function unitizationData(order) {
-    const [shipment, containers, invoices] = await Promise.all([
-      loadPackingShipment(order), loadBrokerRegisteredContainers(order.order), issuedInvoices(order.order)
+    const [shipment, {containers}, invoices] = await Promise.all([
+      loadPackingShipment(order), aesLoadBrokerDocumentCargo(order), issuedInvoices(order.order)
     ]);
     if (!containers.length) throw Error('Cadastre os contêineres da ordem para emitir a minuta de unitização.');
 
@@ -56,7 +56,8 @@
         tare: amount(container.tareKg ?? container.tare, tareFormat),
         seal: container.seal || container.carrierSeal,
         invoice: [...(invoiceByContainer.get(container.number) || [])].join(' / '),
-        weight: amount(container.netWeightKg ?? container.netWeight ?? container.net, weightFormat),
+        weight: amount(container.netWeightKg, weightFormat),
+        gross: amount(container.grossWeightKg, weightFormat),
         bags: amount(container.bagCount ?? container.items ?? container.bags, bagsFormat)
       }))
     };
@@ -69,9 +70,9 @@
     const right = 198;
     const bottom = 285;
     const lineHeight = 3.1;
-    const widths = [30, 30, 30, 32, 33, 31];
+    const widths = [29, 23, 26, 25, 29, 29, 25];
     const referenceWidths = [34, 152];
-    const columns = ['CONTÊINER', 'TARA', 'LACRE', 'NF-e', 'PESO', 'SACAS'];
+    const columns = ['CONTÊINER', 'TARA', 'LACRE', 'NF-e', 'P. LÍQUIDO', 'P. BRUTO', 'SACAS'];
     let y = 12;
 
     function font(bold = false) {
@@ -115,7 +116,7 @@
 
     row(columns, widths, { bold: true });
     for (const container of containers) {
-      const values = [container.number, container.tare, container.seal, container.invoice, container.weight, container.bags];
+      const values = [container.number, container.tare, container.seal, container.invoice, container.weight, container.gross, container.bags];
       font();
       const lines = Math.max(1, ...values.map((value, index) => wrap(value, widths[index]).length));
       if (y + (lines + 1) * lineHeight + 2 > bottom) {
@@ -127,7 +128,7 @@
         row(columns, widths, { bold: true });
       }
       row(values, widths, { rightFrom: 4 });
-      row(['TOTAL', container.weight, container.bags], [122, 33, 31], { bold: true, rightFrom: 0 });
+      row(['TOTAL', container.weight, container.gross, container.bags], [103, 29, 29, 25], { bold: true, rightFrom: 0 });
     }
     return doc.output('blob');
   }
@@ -143,8 +144,7 @@
       ...references.map(reference =>
         field(reference[0], reference[1], value => { reference[1] = value; }, 'Referências')),
       ...containers.flatMap((container, index) =>
-        [['Número', 'number'], ['Tara', 'tare'], ['Lacre', 'seal'], ['NF-e', 'invoice'],
-          ['Peso', 'weight'], ['Sacas', 'bags']].map(([label, key]) =>
+        [['Número', 'number'], ['Tara', 'tare'], ['Lacre', 'seal'], ['NF-e', 'invoice']].map(([label, key]) =>
             field(label, container[key], value => { container[key] = value; },
               'Contêiner ' + (index + 1), container.sourceNumber)))
     ];
