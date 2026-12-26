@@ -15341,6 +15341,13 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesLoadingExport .aes-export-balance-cell.is-over{color:#b91c1c;background:#fee2e2}
 #aesLoadingExport .aes-export-actions{gap:5px;margin:6px 0}
 @media(max-width:850px){#aesLoadingExport .aes-export-panels{grid-template-columns:1fr}}
+
+#aesLoadingExport .aes-export-container-totals{position:sticky;bottom:0;z-index:2;background:#eaf2fb}
+#aesLoadingExport .aes-export-container-totals td{background:#eaf2fb;font-weight:700!important;text-align:right;white-space:nowrap}
+#aesLoadingExport .aes-export-container-totals td:first-child{text-align:right}
+#aesLoadingExport .aes-export-container-totals td.is-complete{background:#dcfce7;color:#166534}
+#aesLoadingExport .aes-export-container-totals td.is-pending{background:#fff3cf;color:#885500}
+#aesLoadingExport .aes-export-container-totals td.is-over{background:#fee2e2;color:#991b1b}
 </style>
 <script>
 /* Export invoice drafts: registered containers and transactional remittance allocations. */
@@ -15437,7 +15444,55 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   empty.textContent=query?'Nenhuma remessa encontrada com esse filtro.'
    :includeOtherOrders?'Nenhuma remessa disponível.':'Nenhuma remessa cadastrada para a ordem selecionada.';
  };
- function showRemessas(){
+  function exportContainerTarget(record,contract,booking){
+  const actual=Number(record?.payload?.netWeightKg);
+  if(Number.isFinite(actual)&&actual>0)return {grams:Math.round(actual*1000),estimated:false};
+  const mt=Number(contract?.quantity_mt),details=contract?.details||{};
+  const count=[booking?.payload?.brCntrAmount,details.booking_request?.brCntrAmount,details.contractQtyContainer].map(Number).find(n=>Number.isSafeInteger(n)&&n>0);
+  if(Number.isFinite(mt)&&mt>0&&count)return {grams:Math.round(mt*1000000/count),estimated:true};
+  return null;
+ }
+ function exportTargetForColumn(target,selected){
+  const numbers=target==='total'?selected:[target];
+  if(!numbers.length)return null;
+  const records=registered(order()),contract=contractByOrder.get(order()),booking=bookingByOrder.get(order());
+  const weights=numbers.map(number=>exportContainerTarget(records.find(record=>record.number===number),contract,booking));
+  if(weights.some(weight=>!weight))return null;
+  return {grams:weights.reduce((sum,weight)=>sum+weight.grams,0),estimated:weights.some(weight=>weight.estimated)};
+ }
+ function addExportContainerTotals(table,targets){
+  if(!targets.length||roadWithoutContainers()||!selectedContainers().length)return;
+  const foot=table.createTFoot();foot.className='aes-export-container-totals';
+  for(const [metric,label] of [['target','Peso previsto (kg)'],['used','Total selecionado (kg)'],['balance','Saldo do contêiner (kg)']]){
+   const tr=foot.insertRow(),caption=tr.insertCell();caption.colSpan=6;caption.textContent=label;
+   for(const target of targets){
+    const cell=tr.insertCell();cell.dataset.containerTotal=target;cell.dataset.metric=metric;cell.textContent='—';
+   }
+  }
+ }
+ function updateExportContainerTotals(){
+  const holder=$('aesExportRemessas'),selected=selectedContainers();
+  const assigned=new Map();
+  for(const input of holder.querySelectorAll('input[data-truck]')){
+   const value=Number(input.value);
+   const amount=Number.isFinite(value)&&value>0?Math.round(value*1000):0;
+   const target=input.dataset.container;
+   assigned.set(target,(assigned.get(target)||0)+amount);
+  }
+  const targets=new Map();
+  for(const cell of holder.querySelectorAll('[data-container-total]')){
+   const target=cell.dataset.containerTotal,metric=cell.dataset.metric;
+   if(!targets.has(target))targets.set(target,exportTargetForColumn(target,selected));
+   const planned=targets.get(target),used=assigned.get(target)||0,balance=planned?planned.grams-used:null;
+   const value=metric==='used'?used:metric==='target'?planned?.grams:balance;
+   cell.textContent=value==null?'—':fmt(value/1000)+(metric==='target'&&planned?.estimated?' (est.)':'');
+   cell.title=metric==='used'?'Total de todas as remessas selecionadas neste contêiner':planned?(planned.estimated?'Estimativa: quantidade do contrato dividida pela quantidade de contêineres do booking ou contrato':'Peso líquido cadastrado no contêiner'):'Peso previsto não informado';
+   cell.classList.toggle('is-over',metric==='balance'&&balance!=null&&balance<0);
+   cell.classList.toggle('is-complete',metric==='balance'&&balance===0);
+   cell.classList.toggle('is-pending',metric==='balance'&&balance!=null&&balance>0);
+  }
+ }
+function showRemessas(){
   const holder=$('aesExportRemessas'),current=order(),mode=draftMode(),selected=selectedContainers();
   const previous=holder.dataset.order===current?new Map([...holder.querySelectorAll('input[data-truck]')].map(input=>[input.dataset.truck+'|'+input.dataset.container,input.value])):new Map();
   const previousMode=holder.dataset.mode;
@@ -15473,6 +15528,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
     input.value=value;input.disabled=!remaining;input.oninput=summary;row.insertCell().append(input);
    }
   }
+  addExportContainerTotals(table,targets);
   holder.append(table);
  }
  function recalculateRemessaBalances(){
@@ -15495,7 +15551,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    }
   }
  }
- function summary(){recalculateRemessaBalances();window.aesFilterExportRemessas();const quantity=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((s,input)=>s+(Number(input.value)||0),0);$('aesExportSelectionSummary').textContent=(roadWithoutContainers()?'Rodoviário · ':selectedContainers().length+' contêiner(es) · ')+fmt(quantity)+' kg selecionados';window.aesExportRecalculate?.();}
+ function summary(){recalculateRemessaBalances();updateExportContainerTotals();window.aesFilterExportRemessas();const quantity=[...$('aesExportRemessas').querySelectorAll('input[data-truck]')].reduce((s,input)=>s+(Number(input.value)||0),0);$('aesExportSelectionSummary').textContent=(roadWithoutContainers()?'Rodoviário · ':selectedContainers().length+' contêiner(es) · ')+fmt(quantity)+' kg selecionados';window.aesExportRecalculate?.();}
  function hasExportBooking(contract){
   if(!contract||isCancelledExportContract(contract))return false;
   // The booking module persists the actual maritime booking or road CRT in booking_number.
@@ -15592,7 +15648,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
     readExportRows(client.from('aes_export_containers').select('order_number,number,payload').order('order_number').order('number')),
     readExportRows(client.from('aes_export_invoices').select('id,order_number,mode,container_numbers,status,created_at,invoice_number,invoice_series,invoice_key,xml_path,xml_file_name,ptax_date,ptax,unit_price_contract_mt,currency,unit_price_brl_kg').order('created_at',{ascending:false}).order('id')),
     readExportRows(client.from('aes_export_invoice_allocations').select('invoice_id,truck_id,quantity_kg').order('invoice_id').order('truck_id')),
-    readExportRows(client.from('contracts').select('order_number,importer_id,exporter_id,product,unit_price,currency,port_of_loading,port_of_discharge,status,details').order('order_number').order('id')),
+    readExportRows(client.from('contracts').select('order_number,importer_id,exporter_id,product,quantity_mt,unit_price,currency,port_of_loading,port_of_discharge,status,details').order('order_number').order('id')),
     readExportRows(client.from('aes_booking_requests').select('order_number,booking_number,payload,updated_at').order('order_number').order('updated_at',{ascending:false}))
    ]);
    if(token!==loading)return;
