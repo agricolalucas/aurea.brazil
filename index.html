@@ -9106,7 +9106,7 @@ async function loadPackingShipment(d){
  const savedContract=(window.aesPdfContracts||[]).find(item=>item.order_number===d.order);
  const localProgram=(getShippingPrograms()||[]).find(item=>item.order===d.order);
  const [contract,booking,program]=client?await Promise.all([
-  client.from('contracts').select('details,exporter_id').eq('order_number',d.order).maybeSingle(),
+  client.from('contracts').select('details,exporter_id,product').eq('order_number',d.order).maybeSingle(),
   client.from('aes_booking_requests').select('booking_number,shipping_line,payload').eq('order_number',d.order).order('updated_at',{ascending:false}).limit(1).maybeSingle(),
   readBrokerDocumentSchedule(client,d.order)
  ]):[];
@@ -9118,6 +9118,7 @@ async function loadPackingShipment(d){
  const issueDate=String(savedBL.blf_place_date_issue||'').match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/)?.[0];
  return {
   details,booked,savedBL,
+  contractProduct:contract?.data?.product||savedContract?.product||details.contractProduct,
   exporterId:contract?.data?.exporter_id||savedContract?.exporter_id,
   program:{...localProgram,...schedule?.payload},
   ...brokerShipmentParties(details,d.importer),
@@ -9315,7 +9316,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  const qty=netKg==null?null:netKg/1000;
  const savedPrice=Number(contract.unit_price);
  const unit=contract.unit_price!=null&&Number.isFinite(savedPrice)&&savedPrice>0?savedPrice:null;
- const total=qty!=null&&unit!=null?qty*unit:null;
+ const total=qty!=null&&unit!=null?Math.round((qty*unit+Number.EPSILON)*100)/100:null;
  const currency=contract.currency||details.contractCurrency||'USD';
  const advanceCents=await commercialInvoiceAdvanceCents(d.order,currency);
  if(w.closed)return;
@@ -9401,7 +9402,7 @@ async function generateModernCommercialInvoiceDraft(openEditor=false){
  <div class="invoice-seller-signature line"><b>EXPORTER / SELLER</b><br>${esc(exp.company||'')}</div>
  </div><div class="noprint"><button onclick="window.print()">Salvar PDF</button></div></body></html>`);
  w.document.close();
- await window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint',order:d.order,kind:'invoice',openEditor});
+ await window.aesBrokerPdfEditor.attach(w,{toolbar:'.noprint',order:d.order,kind:'invoice',openEditor,calculation:{netWeightKg:netKg,quantityMt:qty,unitPrice:unit,currency,totalAmount:total,advanceAmount:advanceCents/100,balance}});
  }catch(error){
   if(!w.closed)w.document.body.textContent='Não foi possível abrir a Commercial Invoice. '+error.message;
  }
@@ -18687,8 +18688,8 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 
 </style>
 <script src="js/cargo-document-weights.js?v=fiscal-cargo-20261226"></script>
-<script src="js/broker-pdf-editor.js?v=fiscal-cargo-20261226"></script>
-<script src="js/broker-certificates.js?v=fiscal-cargo-20261226"></script>
+<script src="js/broker-pdf-editor.js?v=invoice-recalc-20261226"></script>
+<script src="js/broker-certificates.js?v=origin-crop-20261226"></script>
 <script src="js/house-bill-of-lading.js?v=fiscal-cargo-20261226"></script>
 <script src="js/broker-unitization.js?v=fiscal-cargo-20261226"></script>
 <dialog id="brokerVgmDialog" class="aes-export-dialog" aria-labelledby="brokerVgmTitle" style="width:min(860px,94vw)" data-no-translate>

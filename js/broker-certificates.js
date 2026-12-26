@@ -13,6 +13,18 @@
     return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
   };
 
+  function contractCrop(details) {
+    const clean=value=>{const text=String(value??'').trim().replace(/^(?:crop|safra)\s*:?\s*/i,'');return /^(?:19|20)\d{2}(?:[ /-](?:(?:19|20)?\d{2}))?$/.test(text)?text:''};
+    for(const key of ['contractCropYear','contractCrop','contractYear','crop','cropYear','safra','year']){
+      const value=clean(details[key]);if(value)return value;
+    }
+    // Older contract snapshots stored the Year input at one of these field positions.
+    const legacy=[...new Set(['field_29','field_33','field_34'].map(key=>clean(details[key])).filter(Boolean))];
+    if(legacy.length===1)return legacy[0];
+    const text=String(details.contractDescription||'').match(/\b(?:crop|safra)\s*:?\s*((?:19|20)\d{2}(?:[ /-](?:(?:19|20)?\d{2}))?)/i)?.[1];
+    return clean(text);
+  }
+
   async function certificateData(order) {
     const [shipment, weights] = await Promise.all([
       loadPackingShipment(order), aesLoadBrokerDocumentCargo(order)
@@ -50,6 +62,9 @@
       vessel: shipment.vessel, voyage: shipment.voyage,
       bill: shipment.blNumber,
       product: order.description || order.product || details.siGoods,
+      originProduct: shipment.contractProduct || details.contractProduct || order.product || '',
+      originHsCode: details.contractHsCode || '',
+      crop: contractCrop(details),
       hsCode: shipment.hsCode || savedBL.blf_ncm,
       packages: [bags && bags + ' BAGS', order.packing].filter(Boolean).join(' · '),
       containerCount: containers.length || order.containerQty,
@@ -111,7 +126,7 @@
         <table class="origin-goods" data-broker-table="Mercadoria">
           <colgroup><col style="width:10%"><col style="width:62%"><col style="width:11%"><col style="width:17%"></colgroup>
           <thead><tr><th>7. Tariff item number</th><th>8. Goods Description</th><th>9. Origin Criteria</th><th>10. Gross Mass (Kg) or other Measure (litres, m³, etc)</th></tr></thead>
-          <tbody><tr><td>${esc(String(d.hsCode || '').replace(/\D/g, '').slice(0, 6))}</td><td>${esc(lines(d.product, labeled('NCM / H.S. CODE', d.hsCode)))}</td><td>${esc(details.origin_criterion)}</td><td>${esc(kg(d.gross))}</td></tr></tbody>
+          <tbody><tr><td>${esc(String(d.originHsCode || '').replace(/\D/g, '').slice(0, 6))}</td><td>${esc(lines(d.originProduct, 'HS Code : '+(d.originHsCode||'—')+'  CROP : '+(d.crop||'—')))}</td><td>${esc(details.origin_criterion)}</td><td>${esc(kg(d.gross))}</td></tr></tbody>
         </table>
         ${field('11. Remarks:', remarks, 'origin-remarks')}
         ${band('CERTIFICATE OF ORIGIN')}

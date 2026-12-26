@@ -11,7 +11,7 @@
     return data.drafts?.[kind] || null;
   }
 
-  async function saveDraft(order, kind, fields) {
+  async function saveDraft(order, kind, fields, calculation) {
     const client = window.aesSharedClient;
     if (!client || !order) throw Error('Conexão com a ordem indisponível.');
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -21,8 +21,10 @@
       if (isCancelledExportContract(contract)) throw Error('Esta ordem foi cancelada.');
       const drafts = contract.details?.[draftKey] || {};
       const version = {
+        ...drafts[kind],
         savedAt: new Date().toISOString(),
-        fields: {...drafts[kind]?.fields, ...fields}
+        fields: {...drafts[kind]?.fields, ...fields},
+        ...(kind==='invoice'&&calculation?{calculation}: {})
       };
       const details = {...contract.details, [draftKey]: {...drafts, [kind]: version}};
       const update = client.from('contracts').update({details}).eq('id', contract.id);
@@ -163,7 +165,7 @@
     return node.innerText.trim();
   }
 
-  async function attach(preview, {toolbar, order, kind, onApply, openEditor = false}) {
+  async function attach(preview, {toolbar, order, kind, onApply, openEditor = false, calculation}) {
     const doc = preview.document;
     const printBar = doc.querySelector(toolbar);
     if (!printBar) return;
@@ -190,7 +192,7 @@
     const add = (node, label, group, identity) => {
       // Keep automatically calculated fiscal amounts from the current note, not old PDF edits.
       const cargoLabel=String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-      if(/(?:\b(?:net|gross)\s*(?:weight|kg)|\b(?:weight|bags|sacas|sacos|peso|packages?|quantity|quantidade)\b)/.test(cargoLabel)||(kind==='invoice'&&/^(?:total amount|total|balance)$/.test(cargoLabel))||(kind==='bl'&&cargoLabel==='description of goods')||(/origin/.test(kind)&&/remarks/.test(cargoLabel)))return;
+      if(/(?:\b(?:net|gross)\s*(?:weight|kg)|\b(?:weight|bags|sacas|sacos|peso|packages?|quantity|quantidade)\b)/.test(cargoLabel)||(kind==='invoice'&&/^(?:total amount|total|balance|unit price|unit|currency|advance)$/.test(cargoLabel))||(kind==='bl'&&cargoLabel==='description of goods')||(kind==='origin'&&/remarks|goods description|tariff item number/.test(cargoLabel)))return;
       const key = node.dataset.brokerLink;
       if (key && links.has(key)) {
         links.get(key).push(node);
@@ -240,16 +242,39 @@
       }
       showVersion(version);
     };
-    const version = await loadDraft(order, kind);
+    let version = await loadDraft(order, kind);
     if (preview.closed) return;
     paint(version);
     if (version) onApply?.();
+    // Recalculate existing saved versions from the live export NF-e data, never from the old PDF amount.
+    const fiscalInvoice=kind==='invoice'&&calculation;
+    const calculationChanged=()=>!version?.calculation||Object.keys(calculation||{}).some(key=>version.calculation[key]!==calculation[key]);
+    const persistCalculation=async()=>{
+      if(!fiscalInvoice||!calculationChanged())return;
+      version=await saveDraft(order,kind,{},calculation);
+      paint(version);
+    };
+    if(fiscalInvoice&&version&&calculationChanged()){
+      try{await persistCalculation()}catch(error){saved.textContent='Valores recalculados na tela, mas não foi possível atualizar a versão salva: '+error.message}
+      if(preview.closed)return;
+    }
     edit.disabled = false;
     if (print) print.disabled = false;
+    const saveAndPrint=async()=>{
+      if(!fiscalInvoice){preview.print();return}
+      if(print)print.disabled=true;
+      edit.disabled=true;
+      try{
+        await persistCalculation();
+        if(!preview.closed)preview.print();
+      }catch(error){saved.textContent='Não foi possível salvar os valores atualizados: '+error.message}
+      finally{if(!preview.closed){edit.disabled=false;if(print)print.disabled=false}}
+    };
+    if(fiscalInvoice&&print)print.onclick=saveAndPrint;
     edit.addEventListener('click', () => editFields(doc, fields, {
-      persist: patch => saveDraft(order, kind, patch),
-      onApply: latest => { paint(latest); onApply?.(); },
-      onSave: () => preview.print()
+      persist: patch => saveDraft(order, kind, patch, calculation),
+      onApply: latest => { version=latest;paint(latest); onApply?.(); },
+      onSave: saveAndPrint
     }));
     if (openEditor) edit.click();
   }
