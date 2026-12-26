@@ -138,48 +138,66 @@
     </main>`;
   }
 
-  function phyto(d) {
+  function phyto(d, language='bilingual') {
     const {details, program} = d;
+    const pt = language === 'pt';
+    const label = text => pt ? text.split(' / ')[0] : text;
+    const phytoField = (name,value,cls='') => field(label(name),value,cls);
+    const phytoBand = name => band(label(name));
+    const portugueseCountry = value => {
+      const names={BRAZIL:'BRASIL',EGYPT:'EGITO',TURKEY:'TURQUIA','UNITED ARAB EMIRATES':'EMIRADOS ÁRABES UNIDOS',INDIA:'ÍNDIA',CHINA:'CHINA',VIETNAM:'VIETNÃ','VIET NAM':'VIETNÃ',SPAIN:'ESPANHA',GERMANY:'ALEMANHA',FRANCE:'FRANÇA','UNITED STATES':'ESTADOS UNIDOS',PORTUGAL:'PORTUGAL',KUWAIT:'KUWAIT'};
+      return pt ? names[String(value||'').trim().toUpperCase()]||value : value;
+    };
+    const localizedParty = (company={}, ...extra) => pt ? lines(company.company,company.address,portugueseCountry(company.country),labeled('IDENTIFICAÇÃO FISCAL',company.tax),labeled('TEL.',company.phone),labeled('E-MAIL',company.email),labeled('CONTATO',company.contact),...extra) : party(company,...extra);
+    const transport = details.transport_mode || (d.containerCount || d.vessel ? 'MARITIME' : '');
+    const localTransport = pt ? ({MARITIME:'MARÍTIMO',SEA:'MARÍTIMO',ROAD:'RODOVIÁRIO',AIR:'AÉREO',RAIL:'FERROVIÁRIO'}[String(transport).trim().toUpperCase()]||transport) : transport;
+    const localNumber = value => {
+      if(!pt||!value)return value;
+      const amount=Number(String(value).replace(/,/g,''));
+      return Number.isFinite(amount)?amount.toLocaleString('pt-BR',{maximumFractionDigits:3}):value;
+    };
+    const packages=pt?String(d.packages||'').replace(/^([\d,.]+)\s+BAGS\b/i,(_,amount)=>localNumber(amount)+' SACAS').replace(/\bBAGS\b/gi,'SACAS'):d.packages;
+    const net=kg(localNumber(d.net));
+
     const emblem = new URL('assets/certificates/phyto-emblem.png', document.baseURI).href;
     const showTreatment=program.fumigationDocumentType==='certificate';
     const fumigationDuration = showTreatment?[program.fumigationExposureTime, program.fumigationTemperature].filter(Boolean).join(' / '):'';
     // Treatment fields are sourced only from the saved fumigation task.
     // Do not expose them to saved PDF overrides, especially for declarations.
-    const treatmentField=(label,value)=>`<div class="field"><b>${label}</b><div>${esc(showTreatment?value:'')}</div></div>`;
+    const treatmentField=(label,value)=>`<div class="field"><b>${pt?label.split(' / ')[0]:label}</b><div>${esc(showTreatment?value:'')}</div></div>`;
     return `<main class="phyto">
       <div class="form government">
         <img class="phyto-logo" alt="Brasão do Brasil" src="${esc(emblem)}">
-        <h1>CERTIFICADO FITOSSANITÁRIO<br><strong>PHYTOSANITARY CERTIFICATE</strong></h1>
+        <h1>CERTIFICADO FITOSSANITÁRIO${pt?'':'<br><strong>PHYTOSANITARY CERTIFICATE</strong>'}</h1>
         <div class="serial">Nº <span data-broker-field="LPCO / Número do certificado">${esc(d.lpco)}</span></div>
         <p>MINISTÉRIO DA AGRICULTURA, PECUÁRIA E ABASTECIMENTO<br>DEPARTAMENTO DE SANIDADE VEGETAL<br>
-          ORGANIZAÇÃO NACIONAL DE PROTEÇÃO FITOSSANITÁRIA DO BRASIL<br><b>PLANT PROTECTION ORGANIZATION OF BRAZIL</b></p>
+          ORGANIZAÇÃO NACIONAL DE PROTEÇÃO FITOSSANITÁRIA DO BRASIL${pt?'':'<br><b>PLANT PROTECTION ORGANIZATION OF BRAZIL</b>'}</p>
       </div>
-      <div class="form">${field('1. Para: Organização Nacional de Proteção Fitossanitária de: / To: Plant Protection Organization(s) of', d.destinationCountry)}</div>
-      ${band('DESCRIÇÃO DO ENVIO / DESCRIPTION OF CONSIGNMENT')}
+      <div class="form">${phytoField('1. Para: Organização Nacional de Proteção Fitossanitária de: / To: Plant Protection Organization(s) of', portugueseCountry(d.destinationCountry))}</div>
+      ${phytoBand('DESCRIÇÃO DO ENVIO / DESCRIPTION OF CONSIGNMENT')}
       <div class="form">
         <div class="grid two phyto-parties">
-          ${field('2. Nome e endereço do exportador / Name and address of exporter', party(d.exporter))}
-          ${field('3. Nome e endereço do destinatário declarado / Declared name and address of consignee', party(d.importer, labeled('ACID NO.', d.acid)))}
+          ${phytoField('2. Nome e endereço do exportador / Name and address of exporter', localizedParty(d.exporter))}
+          ${phytoField('3. Nome e endereço do destinatário declarado / Declared name and address of consignee', localizedParty(d.importer, labeled(pt?'Nº ACID':'ACID NO.', d.acid)))}
         </div>
         <div class="grid three">
-          ${field('4. Lugar de Origem / Place of Origin', details.place_of_origin || d.originCountry)}
-          ${field('5. Meios de transporte declarados / Declared means of conveyance', details.transport_mode || (d.containerCount || d.vessel ? 'MARITIME' : ''))}
-          ${field('6. Ponto de ingresso declarado / Declared point of entry', d.discharge)}
+          ${phytoField('4. Lugar de Origem / Place of Origin', portugueseCountry(details.place_of_origin || d.originCountry))}
+          ${phytoField('5. Meios de transporte declarados / Declared means of conveyance', localTransport)}
+          ${phytoField('6. Ponto de ingresso declarado / Declared point of entry', d.discharge)}
         </div>
         <div class="grid two consignments">
-          ${field('7. Número e descrição dos volumes / Number and description of packages', d.packages)}
-          ${field('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.product, labeled('PESO LÍQUIDO / NET WEIGHT', kg(d.net))))}
-          ${field('9. Marcas distintivas / Distinguishing marks', lines([labeled('NAVIO / VESSEL', d.vessel), labeled('VIAGEM / VOYAGE', d.voyage), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled('CONTAINERS', d.containerList)))}
-          ${field('10. Nome científico dos vegetais / Botanical name of plants', details.botanical_name)}
+          ${phytoField('7. Número e descrição dos volumes / Number and description of packages', packages)}
+          ${phytoField('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.originProduct, labeled(label('PESO LÍQUIDO / NET WEIGHT'), net)))}
+          ${phytoField('9. Marcas distintivas / Distinguishing marks', lines([labeled(label('NAVIO / VESSEL'), d.vessel), labeled(label('VIAGEM / VOYAGE'), d.voyage), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled(pt?'CONTÊINERES':'CONTAINERS', d.containerList)))}
+          ${phytoField('10. Nome científico dos vegetais / Botanical name of plants', details.botanical_name)}
         </div>
-        <div class="field phyto-statement"><b>11. Declaração / Statement</b>
-          Pelo presente certifica-se que os vegetais, seus produtos ou outros artigos regulamentados aqui descritos foram inspecionados e/ou analisados de acordo com os procedimentos oficiais adequados e cumprem os requisitos fitossanitários da parte contratante importadora.<br>
-          This is to certify that the plants, plant products or other regulated articles described herein have been inspected and/or tested according to appropriate official procedures and conform with the current phytosanitary requirements of the importing contracting party.
+        <div class="field phyto-statement"><b>${label('11. Declaração / Statement')}</b>
+          Pelo presente certifica-se que os vegetais, seus produtos ou outros artigos regulamentados aqui descritos foram inspecionados e/ou analisados de acordo com os procedimentos oficiais adequados e cumprem os requisitos fitossanitários da parte contratante importadora.${pt?'':'<br>This is to certify that the plants, plant products or other regulated articles described herein have been inspected and/or tested according to appropriate official procedures and conform with the current phytosanitary requirements of the importing contracting party.'}
         </div>
       </div>
-      ${band('DECLARAÇÃO ADICIONAL / ADDITIONAL DECLARATION')}
-      <div class="form phyto-declaration">${field('', lines(details.siAdditionalDeclaration, labeled('Licença de Importação / Import Permit', d.permit)))}</div>
-      ${band('TRATAMENTO DE DESINFESTAÇÃO E/OU DESINFECÇÃO / DISINFESTATION AND/OR DISINFECTION TREATMENT')}
+      ${phytoBand('DECLARAÇÃO ADICIONAL / ADDITIONAL DECLARATION')}
+      <div class="form phyto-declaration">${phytoField('', lines(details.siAdditionalDeclaration, labeled(label('Licença de Importação / Import Permit'), d.permit)))}</div>
+      ${phytoBand('TRATAMENTO DE DESINFESTAÇÃO E/OU DESINFECÇÃO / DISINFESTATION AND/OR DISINFECTION TREATMENT')}
       <div class="form">
         <div class="grid treatment">
           ${treatmentField('12. Data do tratamento / Date of treatment', date(program.fumigationDate))}
@@ -188,18 +206,18 @@
           ${treatmentField('15. Duração e Temperatura / Duration and Temperature', fumigationDuration)}
         </div>
         <div class="grid two">
-          ${treatmentField('16. Tratamento / Treatment', program.fumigationTreatment ? 'FUMIGAÇÃO / FUMIGATION' : '')}
+          ${treatmentField('16. Tratamento / Treatment', program.fumigationTreatment ? label('FUMIGAÇÃO / FUMIGATION') : '')}
           ${treatmentField('17. Informação Adicional / Additional Information', details.fumigation_additional_information)}
         </div>
       </div>
       <div class="form phyto-issue">
-        ${field('18. Carimbo da Organização / Stamp of Organization', '', 'stamp')}
-        ${field('19. Lugar de Expedição / Place of Issue', '')}
-        ${field('20. Data de Emissão / Date of Issue', '')}
-        ${field('21. Nome do Fiscal Federal Agropecuário Autorizado / Name of Authorized Officer', '', 'officer')}
-        ${field('22. Assinatura do Fiscal Federal Agropecuário Autorizado / Signature of Authorized Officer', '')}
-        ${field('23. Nº de Registro COSAVE / COSAVE Registration Number', '')}
-        <div class="field phyto-legal">O Departamento de Sanidade Vegetal, seus funcionários e representantes isentam-se de responsabilidade econômica e/ou comercial resultante deste certificado.<br><b>No financial liability with respect to this certificate shall attach to Departamento de Sanidade Vegetal or to any of its officers or representatives.</b></div>
+        ${phytoField('18. Carimbo da Organização / Stamp of Organization', '', 'stamp')}
+        ${phytoField('19. Lugar de Expedição / Place of Issue', '')}
+        ${phytoField('20. Data de Emissão / Date of Issue', '')}
+        ${phytoField('21. Nome do Fiscal Federal Agropecuário Autorizado / Name of Authorized Officer', '', 'officer')}
+        ${phytoField('22. Assinatura do Fiscal Federal Agropecuário Autorizado / Signature of Authorized Officer', '')}
+        ${phytoField('23. Nº de Registro COSAVE / COSAVE Registration Number', '')}
+        <div class="field phyto-legal">O Departamento de Sanidade Vegetal, seus funcionários e representantes isentam-se de responsabilidade econômica e/ou comercial resultante deste certificado.${pt?'':'<br><b>No financial liability with respect to this certificate shall attach to Departamento de Sanidade Vegetal or to any of its officers or representatives.</b>'}</div>
       </div>
     </main>`;
   }
@@ -243,8 +261,8 @@
     </main>`;
   }
 
-  function certificateHtml(title, markup, paper) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+  function certificateHtml(title, markup, paper, language='en') {
+    return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
       @page{size:${paper};margin:8mm 10mm}
       *{box-sizing:border-box}
       body{margin:12px auto;width:min(190mm,calc(100% - 24px));font:9px/1.22 Arial,Helvetica,sans-serif;color:#111}
@@ -324,7 +342,7 @@
       const data = await certificateData(order);
       if (preview.closed) return;
       preview.document.open();
-      preview.document.write(certificateHtml(title + ' ' + order.order, render(data), paper));
+      preview.document.write(certificateHtml(title + ' ' + order.order, render(data), paper, kind==='phyto_pt'?'pt-BR':'en'));
       preview.document.close();
       await window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print', order: order.order, kind, openEditor});
     } catch (error) {
@@ -333,7 +351,7 @@
   }
 
   window.generateFiepOriginDraft = openEditor => showCertificate('origin', 'Certificate of Origin', origin, openEditor);
-  window.generateMapaPhytoDraft = openEditor => showCertificate('phyto', 'Phytosanitary Certificate', phyto, openEditor);
+  window.generateMapaPhytoDraft = (openEditor, language='bilingual') => showCertificate(language==='pt'?'phyto_pt':'phyto', language==='pt'?'Certificado Fitossanitário':'Phytosanitary Certificate', data=>phyto(data,language), openEditor);
   function refreshFumigationDocuments() {
     const row=document.getElementById('brokerFumigationDeclarationRow');
     if(!row)return;
