@@ -5651,11 +5651,16 @@ function aesShippingForecastSortKey(value){
 function contractPlaceSearchKey(value){
   return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 }
+function aesValidContractBooking(value){
+  const number=String(value??'').trim();
+  return Boolean(number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|pendente|pending|booking pending|booking pendente|aguardando booking|sem booking|sem crt|não cadastrado|a definir|tbd|null|undefined|rodoviário|inland|to be confirmed)$/i.test(number));
+}
+function aesBookingNumberFromCloud(row){
+  return [row?.booking_number,row?.payload?.brBookingNo,row?.payload?.brCrtNumber,row?.payload?.booking_number].find(aesValidContractBooking)||'';
+}
 function aesContractHasBooking(row){
   const order=exportOrderKey(row.dataset.order||row.cells[0]?.textContent||'');
-  const map=window.aesContractBookingNumbers;
-  const number=String(map?.has(order)?map.get(order):row.dataset.bookingNumber||'').trim();
-  return Boolean(number&&!/^(?:[-–—]+|n\/?a|not available|not informed|não informado|pendente|pending|booking pending|booking pendente|aguardando booking|sem booking|sem crt|não cadastrado|a definir|tbd|null|undefined|rodoviário)$/i.test(number));
+  return [window.aesCloudContractBookingNumbers?.get(order),row.dataset.bookingNumber,window.aesContractBookingNumbers?.get(order)].some(aesValidContractBooking);
 }
 window.aesContractHasBooking=aesContractHasBooking;
 function filterContracts(){
@@ -11912,7 +11917,11 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     names.clear();for(const c of companies) names.set(Number(c.id),c.name);
     for(const [id,searchId,hiddenId] of companyFields){const company=companies.find(c=>String(c.id)===$(id).value);if(company)chooseCompany(id,searchId,hiddenId,company)}
     status(companyResponse.data.length?'Empresas USER carregadas. Carregando contratos…':'Nenhuma empresa encontrada em USER. Cadastre importador e exportador primeiro.');
-    const contractResponse=await client.from('contracts').select('id,order_number,contract_number,importer_id,exporter_id,product,quantity_mt,unit_price,currency,port_of_loading,port_of_discharge,status,created_at,details').order('id',{ascending:false});
+    const [contractResponse,bookingResponse]=await Promise.all([
+      client.from('contracts').select('id,order_number,contract_number,importer_id,exporter_id,product,quantity_mt,unit_price,currency,port_of_loading,port_of_discharge,status,created_at,details').order('id',{ascending:false}),
+      client.from('aes_booking_requests').select('order_number,booking_number,payload')
+    ]);
+    if(!bookingResponse.error)window.aesCloudContractBookingNumbers=new Map((bookingResponse.data||[]).map(b=>[exportOrderKey(b.order_number),aesBookingNumberFromCloud(b)]));
     if(contractResponse.error){status('USER carregado. Erro ao carregar contratos: '+contractResponse.error.message);throw contractResponse.error}
     window.aesPdfContracts=contractResponse.data||[];
     cancelledExportOrders=new Set(window.aesPdfContracts.filter(isCancelledExportContract).map(c=>exportOrderKey(c.order_number)));
@@ -11948,7 +11957,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       row.dataset.registeredDate=c.created_at?contractIssueDateInCuiaba(c.created_at):'';
       row.dataset.cancelled=isCancelledExportContract(c)?'yes':'no';
       const booking=d.booking_request||{};
-      row.dataset.bookingNumber=booking.brBookingNo||booking.booking_number||d.booking_number||'';
+      row.dataset.bookingNumber=[booking.brBookingNo,booking.booking_number,booking.brCrtNumber,d.booking_number].find(aesValidContractBooking)||'';
       row.dataset.bookingStatus=booking.status||booking.brStatus||'';
       row.dataset.forecastStart=d.shippingForecastStart||'';
       row.dataset.forecastEnd=d.shippingForecastEnd||'';
@@ -13865,6 +13874,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    const client=window.aesSharedClient;if(!client||!cloudSupported)return;
    const {data,error}=await client.from('aes_booking_requests').select('order_number,booking_number,shipping_line,status,payload,updated_at');
    if(error){if(['42P01','PGRST205'].includes(error.code))cloudSupported=false;return}
+   window.aesCloudContractBookingNumbers=new Map((data||[]).map(b=>[exportOrderKey(b.order_number),aesBookingNumberFromCloud(b)]));
    const local=localBookings();let changed=false;
    for(const row of data||[]){
      const incoming=row.payload&&typeof row.payload==='object'?row.payload:{};
@@ -13874,7 +13884,8 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
        brLine:row.shipping_line||aesSailingFields(incoming).shippingLine,brVessel:aesSailingFields(incoming).vessel,brVoyage:aesSailingFields(incoming).voyage,status:row.status||incoming.status||'',savedAt:row.updated_at};
      changed=true;
    }
-   if(changed){localStorage.setItem(bookingKey,JSON.stringify(local));window.refreshBookingRequestOrders?.();renderAll()}
+   if(changed)localStorage.setItem(bookingKey,JSON.stringify(local));
+   window.refreshBookingRequestOrders?.();window.filterContracts?.();renderAll();
  }
  const priorSave=window.saveBookingRequest;
  window.saveBookingRequest=function(...args){
@@ -18824,7 +18835,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   </form>
 </dialog>
 <script src="js/broker-vgm.js?v=fiscal-cargo-20261226"></script>
-<script src="js/contract-list-presentation.js?v=20261226-booking"></script>
+<script src="js/contract-list-presentation.js?v=20261226-booking-cloud-v2"></script>
 <style id="aesScheduleUniformLayout">
 /* Layout compacto e uniforme, exclusivo da Programação de Exportação. */
 #schedule {
