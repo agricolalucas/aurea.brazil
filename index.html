@@ -2080,7 +2080,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div>
         <label for="aesLoadingShipmentFilter">Shipped total</label>
         <select id="aesLoadingShipmentFilter" data-aes-no-search onchange="applyLoadingFilters()">
-          <option value="balance" selected>With loading balance</option>
+          <option value="active" selected>Active until stuffing</option>
+          <option value="balance">With loading balance</option>
           <option value="not-shipped">Without shipment</option>
           <option value="shipped">With shipment</option>
           <option value="partial">Partially shipped</option>
@@ -5289,6 +5290,17 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </script>
 <script>
 let lookupTarget=null;
+function loadingStuffingDateKey(value){
+  const raw=String(value||'').trim();
+  const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/),br=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const parts=iso?iso.slice(1):br?[br[3],br[2],br[1]]:null;
+  if(!parts||Number(parts[0])<1900)return '';
+  const [year,month,day]=parts.map(Number),date=new Date(Date.UTC(year,month-1,day));
+  return date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day?parts.join('-'):'';
+}
+function loadingActiveUntilStuffing(hasBalance,hasShipment,stuffingDate,today){
+  return hasBalance||(hasShipment&&(!stuffingDate||stuffingDate>=today));
+}
 function applyLoadingFilters(){
   const bookingFilter=document.getElementById('aesLoadingBookingFilter').value;
   const shipmentFilter=document.getElementById('aesLoadingShipmentFilter').value;
@@ -5296,13 +5308,16 @@ function applyLoadingFilters(){
   const empty=document.getElementById('aesLoadingFilterEmpty');
   const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const terms=normalize(search.trim()).split(/\s+/).filter(Boolean);
+  const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
   let hasVisibleOrders=false;
   for(const row of document.querySelectorAll('#aesLoadingTrucks .tablewrap tbody tr[data-order]')){
     const {booking,order,product,shippedKg,balanceKg,totalKg}=row.dataset;
     const hasBooking=Boolean(booking)&&booking!=='—'&&booking!=='-';
     const hasShipment=Number(shippedKg)>0;
     const hasBalance=Number(balanceKg)>0;
+    const stuffingDate=loadingStuffingDateKey(document.getElementById('loadingStuffingDate-'+order)?.textContent);
     const shipmentMatches={
+      active:loadingActiveUntilStuffing(hasBalance,hasShipment,stuffingDate,today),
       balance:hasBalance,
       'not-shipped':!hasShipment,
       shipped:hasShipment,
@@ -5351,7 +5366,7 @@ function go(id){
 
   if(id==='loading'){
     document.getElementById('aesLoadingBookingFilter').value='booked';
-    document.getElementById('aesLoadingShipmentFilter').value='balance';
+    document.getElementById('aesLoadingShipmentFilter').value='active';
     document.getElementById('aesLoadingSearch').value='';
     window.aesLoadingTab?.('trucks');
     applyLoadingFilters();
@@ -10573,7 +10588,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
       fumigationTime:g('fumigationTime'),conclusionTime:g('fumigationConclusionTime'),lpcoResponsible:g('lpcoResponsible'),updatedAt:new Date().toISOString()
     }); savePrograms(a);
   }
-  function syncLoading(){programs().forEach(r=>{const d=document.getElementById('loadingStuffingDate-'+r.order),p=document.getElementById('loadingPlace-'+r.order);if(d)d.textContent=r.stuffingDate?br(r.stuffingDate):'—';if(p)p.textContent=r.loadingPlace||r.stuffingPlace||'—';});}
+  function syncLoading(){programs().forEach(r=>{const d=document.getElementById('loadingStuffingDate-'+r.order),p=document.getElementById('loadingPlace-'+r.order);if(d)d.textContent=r.stuffingDate?br(r.stuffingDate):'—';if(p)p.textContent=r.loadingPlace||r.stuffingPlace||'—';});window.applyLoadingFilters?.();}
   function mount(){
     if(document.getElementById('scheduledOrdersListCard'))return;const section=document.getElementById('schedule');if(!section)return;const cards=section.querySelectorAll('.card');if(!cards.length)return;
     const card=document.createElement('div');card.className='card';card.id='scheduledOrdersListCard';
@@ -11122,6 +11137,7 @@ Without booking|Sem booking
 Booking Status|Situação do booking
 All orders|Todas as ordens
 No orders match the filters.|Nenhuma ordem corresponde aos filtros.
+Active until stuffing|Até estufagem / com saldo
 With loading balance|Com saldo
 Without shipment|Sem embarque
 With shipment|Com embarque
