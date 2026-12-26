@@ -4847,9 +4847,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       </section>
       <section class="aes-remessa-section">
         <div class="aes-remessa-section-title"><div><h3>Dados da NF-e de remessa</h3><p>Preencha manualmente ou anexe o XML para leitura automática. Os dados manuais não comprovam autorização fiscal.</p></div></div>
-        <div class="aes-remessa-grid aes-cols-2">
+        <div class="aes-remessa-grid aes-remessa-nfe-grid">
+          <div class="aes-remessa-field"><label for="aesRemessaXMLKey">Chave de acesso (44 dígitos)</label><input id="aesRemessaXMLKey" inputmode="numeric" placeholder="Digite a chave de 44 dígitos" oninput="aesFillRemessaNumberFromKey()"></div>
+          <div class="aes-remessa-field"><label for="aesRemessaXMLNumber">NFE Nº</label><input id="aesRemessaXMLNumber" inputmode="numeric" maxlength="9" placeholder="Automático pela chave"></div>
+          <div class="aes-remessa-field"><label for="aesRemessaXMLWeight">Peso líquido (kg)</label><input id="aesRemessaXMLWeight" inputmode="decimal" placeholder="Ex.: 34000,000"></div>
           <div class="aes-remessa-field"><label for="aesRemessaXML">Selecionar XML da NF-e (opcional)</label><input id="aesRemessaXML" type="file" accept=".xml,application/xml,text/xml"><small>Se preferir, escolha o XML emitido para preencher os dados automaticamente.</small></div>
-          <div class="aes-remessa-field"><label for="aesRemessaXMLNumber">Número da NF-e de remessa</label><input id="aesRemessaXMLNumber" inputmode="numeric" maxlength="9" placeholder="Digite o número da NF-e"></div><div class="aes-remessa-field"><label for="aesRemessaXMLKey">Chave de acesso (44 dígitos)</label><input id="aesRemessaXMLKey" inputmode="numeric" maxlength="44" placeholder="Digite a chave de 44 dígitos"></div><div class="aes-remessa-field"><label for="aesRemessaXMLWeight">Peso líquido (kg)</label><input id="aesRemessaXMLWeight" inputmode="decimal" placeholder="Ex.: 34000,000"></div>
           <div class="aes-remessa-xml-actions"><button class="btn primary" type="button" id="aesRemessaUpload" onclick="aesUploadRemessaXML()">Anexar e salvar XML</button><button class="btn" type="button" id="aesRemessaEditXML" onclick="document.getElementById('aesRemessaXML').click()" hidden>Editar XML</button><button class="btn" type="button" id="aesRemessaDownload" onclick="aesDownloadRemessaXML()" hidden>📄 Baixar XML anexado</button></div>
         </div>
       </section>
@@ -14288,9 +14290,18 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   const locked=Boolean(xml?.path);
   for(const id of ['aesRemessaXMLNumber','aesRemessaXMLKey','aesRemessaXMLWeight'])$(id).readOnly=locked;
  }
+ function remessaNumberFromAccessKey(key){
+  return /^\d{44}$/.test(key)?key.slice(25,34).replace(/^0+(?=\d)/,''):'';
+ }
+ window.aesFillRemessaNumberFromKey=()=>{
+  const keyField=$('aesRemessaXMLKey'),numberField=$('aesRemessaXMLNumber');
+  if(keyField.readOnly)return;
+  keyField.value=keyField.value.replace(/\D/g,'').slice(0,44);
+  numberField.value=remessaNumberFromAccessKey(keyField.value);
+ };
  function remessaNfeFromFields(previous){
   if(previous?.path)return previous;
-  const number=$('aesRemessaXMLNumber').value.trim(),key=$('aesRemessaXMLKey').value.trim(),weight=$('aesRemessaXMLWeight').value.trim();
+  const key=$('aesRemessaXMLKey').value.trim(),number=remessaNumberFromAccessKey(key)||$('aesRemessaXMLNumber').value.trim(),weight=$('aesRemessaXMLWeight').value.trim();
   if(!number&&!key&&!weight)return null;
   return {number,key,weightKg:weight?decimal(weight):null,series:'',manual:true,authorized:false};
  }
@@ -15126,7 +15137,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesRemessaPreviewTitle{margin-right:auto}
 #aesRemessaPreview [hidden]{display:none}
 #aesRemessaPreviewFrame:not([hidden]){display:block;width:100%;height:76vh;border:1px solid #dce5ef}
-#aesRemessaModal .aes-remessa-dialog{width:min(1080px,98vw);height:min(94vh,980px);max-height:94vh;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:16px;box-shadow:0 24px 80px #091e3c45}
+#aesRemessaModal .aes-remessa-dialog{width:min(1440px,96vw);max-width:96vw;box-sizing:border-box;height:min(94vh,980px);max-height:94vh;padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:16px;box-shadow:0 24px 80px #091e3c45}
 .aes-remessa-header{padding:22px 28px 18px;display:flex;align-items:start;justify-content:space-between;gap:18px;background:#f8fbff;border-bottom:1px solid #dce6f1;flex:none}
 .aes-remessa-eyebrow{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#557495;margin-bottom:6px}
 .aes-remessa-header h2{margin:0;color:#143c65;font-size:23px;line-height:1.24;overflow-wrap:anywhere}
@@ -15203,6 +15214,9 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesRemessaModal .aes-remessa-section-title h3{font-size:12px}
 #aesRemessaModal .aes-remessa-section-title p{margin:1px 0;font-size:10px}
 #aesRemessaModal .aes-remessa-grid{gap:4px 6px}
+#aesRemessaModal .aes-remessa-nfe-grid{grid-template-columns:minmax(0,2.8fr) minmax(0,0.7fr) minmax(0,0.9fr)}
+#aesRemessaModal .aes-remessa-nfe-grid .aes-remessa-xml-actions{grid-column:2/-1;align-self:center}
+@media(max-width:620px){#aesRemessaModal .aes-remessa-nfe-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#aesRemessaModal .aes-remessa-nfe-grid>.aes-remessa-field:first-child,#aesRemessaModal .aes-remessa-nfe-grid>.aes-remessa-field:nth-child(4),#aesRemessaModal .aes-remessa-nfe-grid .aes-remessa-xml-actions{grid-column:1/-1}}
 #aesRemessaModal :is(.aes-remessa-field,.aes-remessa-party) label{margin:0 0 2px;line-height:1.15;font-size:10px}
 #aesRemessaModal .aes-remessa-party{padding:4px 5px;min-height:0;border-radius:3px}
 #aesRemessaModal .aes-remessa-party-info{margin-top:3px;line-height:1.2;font-size:10px}
