@@ -2132,6 +2132,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <button type="button" class="btn primary" onclick="aesReportRemessaOrders()" title="Gerar relatório das ordens selecionadas">Gerar relatório</button>
     </div>
     <div class="tablewrap"><table class="aes-remessa-table"><colgroup><col class="aes-remessa-select-col"><col span="10"></colgroup><thead><tr><th data-no-translate>SELECT</th><th>Order / Booking</th><th>Caminhão / Data</th><th>Local de retirada / Local de entrega</th><th>Carga</th><th>Preço unitário</th><th>CFOP / PTAX</th><th>Nº NF-e</th><th>Chave de acesso</th><th>Ação</th><th>NF-e EXPO.</th></tr></thead><tbody id="aesRemessasBody"><tr><td colspan="11">Carregando caminhões…</td></tr></tbody></table></div>
+    <div id="aesRemessaSelectedTotal" role="status" aria-live="polite" hidden></div>
   </div>
   <div id="aesLoadingExport" class="card" hidden>
     <div class="pagehead"><div><h2>Nota de exportação</h2><div class="sub">Draft para emissão: vincule as NF-e de remessa com XML e informe o peso em kg. No transporte rodoviário, a nota é única e dispensa contêiner.</div></div><button type="button" class="btn" onclick="aesLoadExportInvoices()">↻ Atualizar</button></div>
@@ -14107,6 +14108,18 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
    delivery:r.delivery||truck.unloadingPlace||schedule?.containerStuffingPlace||schedule?.stuffingPlace||''
   };
  }
+ function selectedRemessaRows(){
+  return [...selectedOrders].sort((a,b)=>a.localeCompare(b,'pt-BR')).flatMap(order=>(window.truckRecordsByContract?.[order]||[]).map((truck,index)=>({order,truck,index})));
+ }
+ function totalRemessaWeight(rows){
+  return rows.reduce((total,{truck})=>total+remessaGrams(truck.weight),0)/1000;
+ }
+ function formatRemessaWeight(kg){return kg.toLocaleString('pt-BR',{maximumFractionDigits:3})+' kg'}
+ function updateSelectedRemessaTotal(){
+  const total=$('aesRemessaSelectedTotal');if(!total)return;
+  const rows=selectedRemessaRows();total.hidden=!rows.length;
+  total.textContent=rows.length?'TOTAL SELECIONADO: '+selectedOrders.size+' ordens · '+rows.length+' caminhões · '+formatRemessaWeight(totalRemessaWeight(rows)):'';
+ }
  function render(){
   const body=$('aesRemessasBody');if(!body)return;
   const schedules=new Map(remessaSchedules().filter(item=>item?.order).map(item=>[item.order,item]));
@@ -14122,6 +14135,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   visibleOrders=[...new Set(entries.map(e=>e.order))];
   for(const order of selectedOrders)if(isCancelledExportOrder(order)||!window.truckRecordsByContract?.[order])selectedOrders.delete(order);
   body.replaceChildren();
+  updateSelectedRemessaTotal();
   if($('aesRemessaCounter'))$('aesRemessaCounter').textContent=entries.length+' de '+all.length+' caminhões · '+selectedOrders.size+' ordens selecionadas'+(remessaIssuedGrams===null?' · NF-e de exportação não confirmadas; filtro suspenso.':'');
   if(!entries.length){const tr=body.insertRow();const td=tr.insertCell();td.colSpan=11;td.textContent=all.length?'Nenhum caminhão corresponde à busca.':'Nenhum caminhão lançado.';return}
   const cell=(row)=>row.insertCell(),main=(node,value)=>{const el=document.createElement('strong');el.textContent=value||'—';node.append(el)},small=(node,value)=>{const el=document.createElement('small');el.textContent=value||'—';node.append(el)};
@@ -14171,14 +14185,19 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  window.aesSelectVisibleRemessaOrders=()=>{for(const order of visibleOrders)selectedOrders.add(order);render()};
  window.aesReportRemessaOrders=()=>{
   if(!selectedOrders.size)return msg('Selecione ao menos uma Order na primeira coluna.');
-  const rows=[...selectedOrders].sort((a,b)=>a.localeCompare(b,'pt-BR')).flatMap(order=>(window.truckRecordsByContract[order]||[]).map((truck,index)=>({order,truck,index})));
+  const rows=selectedRemessaRows();
   if(!rows.length)return msg('Nenhum caminhão encontrado para as ordens selecionadas.');
   const popup=window.open('','_blank');if(!popup)return msg('Permita abrir a janela do relatório.');
   const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'}).format(new Date());
   const table=rows.map(({order,truck,index})=>{const r=truck.remessa||{},xml=r.xml||{};return '<tr><td><strong>'+escapeHtml(order)+'</strong><small>'+escapeHtml(r.booking||bookingByOrder.get(order)||'—')+'</small></td><td>'+escapeHtml(truck.plate||'—')+'<small>Caminhão '+(index+1)+' · '+escapeHtml(truck.date||'—')+'</small></td><td>'+escapeHtml(unit(order).product||'—')+'</td><td>'+escapeHtml((Number(truck.weight)||0).toLocaleString('pt-BR'))+' kg</td><td>'+escapeHtml(r.cfop||'—')+'</td><td><strong>'+escapeHtml(xml.number||'Pendente')+'</strong><small>'+escapeHtml(xml.series?'Série '+xml.series:'')+'</small></td><td>'+escapeHtml(xml.key||'—')+'</td><td>'+escapeHtml(xml.path?(xml.authorized?'XML autorizado':'XML anexado'):xml.manual?'Manual (sem XML)':'Sem XML')+'</td></tr>'}).join('');
-  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de notas de remessa</title><style>@page{size:A4 landscape;margin:13mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#18324d;margin:24px}header{display:flex;justify-content:space-between;align-items:end;border-bottom:3px solid #244d72;padding-bottom:14px;margin-bottom:20px}h1{font-size:20px;margin:0 0 5px}p{margin:0;color:#5d7083}.summary{background:#eef4f9;padding:10px 14px;margin-bottom:16px;font-weight:bold}table{width:100%;border-collapse:collapse}th{text-align:left;background:#234766;color:white;padding:9px 7px;font-size:10px}td{padding:10px 7px;border-bottom:1px solid #dbe4ed;vertical-align:top;overflow-wrap:anywhere}td small{display:block;color:#697c8d;margin-top:4px}tr{break-inside:avoid}footer{margin-top:20px;color:#607385;font-size:10px}@media print{body{margin:0}}</style></head><body><header><div><h1>Relatório de notas de remessa</h1><p>Orders selecionadas · números da NF-e cadastrados</p></div><p>Emitido em '+escapeHtml(date)+'</p></header><div class="summary">'+selectedOrders.size+' ordens · '+rows.length+' caminhões · '+rows.filter(x=>x.truck.remessa?.xml?.number).length+' notas fiscais identificadas</div><table><thead><tr><th>Order / Booking</th><th>Caminhão / Data</th><th>Produto</th><th>Peso</th><th>CFOP</th><th>Número da NF-e</th><th>Chave de acesso</th><th>Status</th></tr></thead><tbody>'+table+'</tbody></table><footer>Os dados da NF-e são cadastrados manualmente ou lidos dos XMLs anexados aos respectivos caminhões.</footer></body></html>';
+  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de notas de remessa</title><style>@page{size:A4 landscape;margin:13mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#18324d;margin:24px}header{display:flex;justify-content:space-between;align-items:end;border-bottom:3px solid #244d72;padding-bottom:14px;margin-bottom:20px}h1{font-size:20px;margin:0 0 5px}p{margin:0;color:#5d7083}.summary{background:#eef4f9;padding:10px 14px;margin-bottom:16px;font-weight:bold}table{width:100%;border-collapse:collapse}th{text-align:left;background:#234766;color:white;padding:9px 7px;font-size:10px}td{padding:10px 7px;border-bottom:1px solid #dbe4ed;vertical-align:top;overflow-wrap:anywhere}td small{display:block;color:#697c8d;margin-top:4px}tr{break-inside:avoid}footer{margin-top:20px;color:#607385;font-size:10px}@media print{body{margin:0}}</style></head><body><header><div><h1>Relatório de notas de remessa</h1><p>Orders selecionadas · números da NF-e cadastrados</p></div><p>Emitido em '+escapeHtml(date)+'</p></header><div class="summary">'+selectedOrders.size+' ordens · '+rows.length+' caminhões · '+rows.filter(x=>x.truck.remessa?.xml?.number).length+' notas fiscais identificadas · Peso total: '+escapeHtml(formatRemessaWeight(totalRemessaWeight(rows)))+'</div><table><thead><tr><th>Order / Booking</th><th>Caminhão / Data</th><th>Produto</th><th>Peso</th><th>CFOP</th><th>Número da NF-e</th><th>Chave de acesso</th><th>Status</th></tr></thead><tbody>'+table+'</tbody></table><div class="summary" style="margin:8px 0 0;display:flex;justify-content:space-between;break-inside:avoid"><span>TOTAL · '+rows.length+' caminhões</span><strong>'+escapeHtml(formatRemessaWeight(totalRemessaWeight(rows)))+'</strong></div><footer>Os dados da NF-e são cadastrados manualmente ou lidos dos XMLs anexados aos respectivos caminhões.</footer></body></html>';
   popup.document.open();aesWriteOrderPdf(popup.document,html);popup.document.close();popup.focus();
  };
+ function firstRemessaPtax(order,excludeId){
+  const candidates=(window.truckRecordsByContract?.[order]||[]).filter(truck=>truck.id!==excludeId&&decimal(truck.remessa?.ptax)>0&&/^\d{4}-\d{2}-\d{2}$/.test(truck.remessa?.ptaxDate||''));
+  const time=truck=>Date.parse(truck.remessa?.ptaxRegisteredAt||truck.updatedAt||'')||Number.MAX_SAFE_INTEGER;
+  return candidates.sort((a,b)=>time(a)-time(b))[0]?.remessa||null;
+ }
  function open(order,id){
   if(isCancelledExportOrder(order))return;
   const truck=(window.truckRecordsByContract[order]||[]).find(t=>t.id===id);if(!truck)return msg('Caminhão não encontrado.');
@@ -14192,8 +14211,9 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   showUserLocations();
   loadRemessaUsers().catch(e=>msg('USER: '+e.message));
   loadRemessaPdfLibrary().catch(()=>{});
-  $('aesRemessaPtaxDate').value=r.ptaxDate||$('aesRemessaDate').value;
-  $('aesRemessaPtax').value=r.ptax||'';
+  const ptaxRef=decimal(r.ptax)>0?r:firstRemessaPtax(order,id);
+  $('aesRemessaPtaxDate').value=ptaxRef?.ptaxDate||r.ptaxDate||$('aesRemessaDate').value;
+  $('aesRemessaPtax').value=ptaxRef?.ptax||'';
   $('aesRemessaXML').value='';
   $('aesRemessaXMLNumber').value=r.xml?.number||'';$('aesRemessaXMLKey').value=r.xml?.key||'';$('aesRemessaXMLWeight').value=remessaInitialNetWeight(truck);
   syncRemessaXmlActions(r.xml);
@@ -14329,7 +14349,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
  }
  function formData(){const t=selectedTruck();if(!t)return null;const r=t.remessa||{},xml=remessaNfeFromFields(r.xml);return {...r,xml,number:xml?.number||'',series:xml?.series||'',invoiceNumber:xml?.number??(r.xml?.manual?'':r.invoiceNumber),accessKey:xml?.key??(r.xml?.manual?'':r.accessKey),xmlWeightKg:xml?.weightKg??(r.xml?.manual?null:r.xmlWeightKg),booking:$('aesRemessaBooking').value.trim(),contract:current.contractNumber||unit(current.order).contract||r.contract||'',date:$('aesRemessaDate').value,sender:$('aesRemessaSender').value.trim(),receiver:$('aesRemessaReceiver').value.trim(),senderUserId:findRemessaUser($('aesRemessaSender').value)?.id||null,receiverUserId:findRemessaUser($('aesRemessaReceiver').value)?.id||null,pickup:$('aesRemessaPickup').value.trim(),delivery:$('aesRemessaDelivery').value.trim(),pickupUserId:findRemessaUser($('aesRemessaPickup').value)?.id||null,deliveryUserId:findRemessaUser($('aesRemessaDelivery').value)?.id||null,notes:$('aesRemessaNotes').value.trim(),ptaxDate:$('aesRemessaPtaxDate').value,ptax:decimal($('aesRemessaPtax').value),cfop:$('aesRemessaCFOP').value}};
  function validate(r){const nfeProblem=validateManualRemessaNfe(r?.xml);if(nfeProblem)return nfeProblem;if(!r?.date||!r.sender||!r.receiver||!r.pickup||!r.delivery)return 'Preencha data, remetente, destinatário e locais de retirada e entrega.';if(!r.senderUserId||!r.receiverUserId||!r.pickupUserId||!r.deliveryUserId)return 'Selecione remetente, destinatário, retirada e entrega no USER.';if(!unit(current.order).price)return 'Cadastre o preço unitário no contrato.';if(unit(current.order).currency!=='BRL'&&(!r.ptaxDate||!Number.isFinite(r.ptax)||r.ptax<=0))return 'Preencha data e valor positivo da PTAX.';if(!r.cfop||!cfopCodes.some(c=>c.code===r.cfop))return 'Selecione um CFOP cadastrado.';return ''}
- window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const note=current;await checkManualRemessaAllocation(truck,r.xml);const updated={...truck,remessa:r};await persist(note.order,updated,note);Object.assign(truck,updated);if(current===note)note.updatedAt=updated.updatedAt;render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
+ window.aesSaveRemessa=async()=>{const truck=selectedTruck(),r=formData();if(!truck)return msg('Caminhão não encontrado.');if(current.lookupPending)return msg('Aguarde carregar booking e contrato.');const problem=validate(r);if(problem)return msg(problem);const button=$('aesRemessaSave');button.disabled=true;try{const note=current;await checkManualRemessaAllocation(truck,r.xml);if(Number.isFinite(r.ptax)&&r.ptax>0&&!r.ptaxRegisteredAt)r.ptaxRegisteredAt=decimal(truck.remessa?.ptax)>0?(truck.updatedAt||new Date().toISOString()):new Date().toISOString();const updated={...truck,remessa:r};await persist(note.order,updated,note);Object.assign(truck,updated);if(current===note)note.updatedAt=updated.updatedAt;render();msg('Draft da remessa salvo.')}catch(e){msg('Draft não salvo: '+e.message)}finally{button.disabled=false}};
  let remessaPdfRequest;
  function loadRemessaPdfLibrary(){
   if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
@@ -15178,6 +15198,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 @media(max-width:700px){#aesLoadingRemessas>.toolbar .aes-remessa-filters{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);flex-basis:100%}#aesLoadingRemessas #aesRemessaSearch{grid-column:1/-1}}
 @media(max-width:440px){#aesLoadingRemessas>.toolbar .aes-remessa-filters{grid-template-columns:minmax(0,1fr)}}
 #aesLoadingRemessas>.tablewrap{margin:0}
+#aesRemessaSelectedTotal:not([hidden]){display:block;padding:6px 8px;margin-top:5px;border:1px solid #c7dbed;background:#eef5fc;color:#17466b;border-radius:4px;font-weight:700;font-size:12px;text-align:right}
 #aesLoadingRemessas .aes-remessa-table{width:100%;min-width:850px;border-collapse:collapse}
 #aesLoadingRemessas .aes-remessa-table :is(th,td){padding:2px 4px!important;border:1px solid #dfe6ed;vertical-align:top;font-size:11px;line-height:1.12}
 #aesLoadingRemessas .aes-remessa-table td{height:auto}
