@@ -2122,9 +2122,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div id="aesLoadingRemessas" class="card" hidden>
     <div class="pagehead"><div><h2>Nota de remessa</h2><div class="sub">Caminhões lançados, dados da remessa e XML da NF-e por Order.</div></div><button type="button" class="btn" onclick="aesLoadRemessas()">↻ Atualizar</button></div>
     <div class="toolbar" style="gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0">
-      <input id="aesRemessaSearch" aria-label="Buscar Order, booking, placa ou produto" placeholder="Buscar Order, booking, placa ou produto" oninput="aesRenderRemessas()" style="flex:1;min-width:250px;max-width:400px">
-      <select id="aesRemessaFilter" aria-label="Filtrar status da nota" onchange="aesRenderRemessas()" style="min-width:180px"><option value="all">Todos os status</option><option value="pending">Sem minuta</option><option value="draft">Minuta salva</option><option value="xml">XML anexado</option></select>
-      <select id="aesRemessaExportFilter" aria-label="Filtrar NF-e de exportação" onchange="aesRenderRemessas()" style="min-width:200px"><option value="pending" selected>NF-e exportação: somente pendentes</option><option value="all">NF-e exportação: todas</option><option value="issued">NF-e exportação: emitidas</option></select>
+      <div class="aes-remessa-filters" data-aes-no-search>
+      <input id="aesRemessaSearch" aria-label="Buscar Order, booking, placa ou produto" placeholder="Buscar Order, booking, placa ou produto" oninput="aesRenderRemessas()">
+      <select id="aesRemessaFilter" aria-label="Filtrar status da nota" onchange="aesRenderRemessas()"><option value="all">Todos os status</option><option value="pending">Sem minuta</option><option value="draft">Minuta salva</option><option value="xml">XML anexado</option></select>
+      <select id="aesRemessaExportFilter" aria-label="Filtrar NF-e de exportação" onchange="aesRenderRemessas()"><option value="pending" selected>NF-e exportação: somente pendentes</option><option value="all">NF-e exportação: todas</option><option value="issued">NF-e exportação: emitidas</option></select>
+      </div>
       <span id="aesRemessaCounter" class="sub" aria-live="polite"></span>
       <button type="button" class="btn" onclick="aesSelectVisibleRemessaOrders()">Selecionar ordens visíveis</button>
       <button type="button" class="btn primary" onclick="aesReportRemessaOrders()" title="Gerar relatório das ordens selecionadas">Gerar relatório</button>
@@ -15144,8 +15146,10 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesLoadingRemessas>.pagehead{margin:0 0 5px;gap:6px}
 #aesLoadingRemessas>.pagehead h2{margin:0;font-size:16px}
 #aesLoadingRemessas>.toolbar{margin:4px 0!important;gap:4px 6px!important}
-#aesLoadingRemessas #aesRemessaSearch{min-width:min(100%,200px)!important;max-width:340px!important}
-#aesLoadingRemessas #aesRemessaFilter{min-width:130px!important}
+#aesLoadingRemessas>.toolbar .aes-remessa-filters{display:grid;grid-template-columns:minmax(0,340px) minmax(0,175px) minmax(0,270px);gap:6px;align-items:center;min-width:0;width:min(100%,797px);max-width:100%;flex:0 1 797px}
+#aesLoadingRemessas>.toolbar .aes-remessa-filters>:is(input,select){box-sizing:border-box;display:block;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important}
+@media(max-width:700px){#aesLoadingRemessas>.toolbar .aes-remessa-filters{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);flex-basis:100%}#aesLoadingRemessas #aesRemessaSearch{grid-column:1/-1}}
+@media(max-width:440px){#aesLoadingRemessas>.toolbar .aes-remessa-filters{grid-template-columns:minmax(0,1fr)}}
 #aesLoadingRemessas>.tablewrap{margin:0}
 #aesLoadingRemessas .aes-remessa-table{width:100%;min-width:850px;border-collapse:collapse}
 #aesLoadingRemessas .aes-remessa-table :is(th,td){padding:2px 4px!important;border:1px solid #dfe6ed;vertical-align:top;font-size:11px;line-height:1.12}
@@ -15170,7 +15174,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesLoadingRemessas .aes-remessa-table :is(.btn,.aes-xml-list-upload){box-sizing:border-box;height:15px!important;min-height:15px!important;min-width:0!important;width:auto!important;padding:0 3px!important;font-size:9px!important;line-height:1!important;margin:0!important;border-radius:3px;gap:0;vertical-align:middle;justify-content:center;align-items:center}
 #aesLoadingRemessas .aes-remessa-table .aes-remessa-xml-actions{display:flex;flex-direction:column;align-items:flex-start;gap:1px;margin-top:1px}
 #aesLoadingRemessas .aes-remessa-table .aes-remessa-note{min-width:80px;max-width:16ch}
-#aesLoadingRemessas #aesRemessaExportFilter{width:auto;max-width:100%;flex:0 1 260px}
+
 #aesLoadingRemessas .aes-remessa-export-status{min-width:70px;text-align:center;white-space:nowrap}
 #aesLoadingRemessas .aes-nfe-expo{display:inline-block;font-size:10px;font-weight:750;padding:1px 3px;border-radius:3px}
 #aesLoadingRemessas .aes-nfe-expo.pending{color:#a21e2b;background:#fee2e2}
