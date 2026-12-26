@@ -2128,7 +2128,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <button type="button" class="btn" onclick="aesSelectVisibleRemessaOrders()">Selecionar ordens visíveis</button>
       <button type="button" class="btn primary" onclick="aesReportRemessaOrders()" title="Gerar relatório das ordens selecionadas">Gerar relatório</button>
     </div>
-    <div class="tablewrap"><table class="aes-remessa-table"><thead><tr><th>Selecionar</th><th>Order / Booking</th><th>Caminhão / Data</th><th>Local de retirada / Local de entrega</th><th>Carga</th><th>Preço unitário</th><th>CFOP / PTAX</th><th>Nota / Status</th><th>Chave de acesso</th><th>Ação</th></tr></thead><tbody id="aesRemessasBody"><tr><td colspan="10">Carregando caminhões…</td></tr></tbody></table></div>
+    <div class="tablewrap"><table class="aes-remessa-table"><thead><tr><th>Selecionar</th><th>Order / Booking</th><th>Caminhão / Data</th><th>Local de retirada / Local de entrega</th><th>Carga</th><th>Preço unitário</th><th>CFOP / PTAX</th><th>Nº NF-e</th><th>Chave de acesso</th><th>Ação</th></tr></thead><tbody id="aesRemessasBody"><tr><td colspan="10">Carregando caminhões…</td></tr></tbody></table></div>
   </div>
   <div id="aesLoadingExport" class="card" hidden>
     <div class="pagehead"><div><h2>Nota de exportação</h2><div class="sub">Draft para emissão: vincule as NF-e de remessa com XML e informe o peso em kg. No transporte rodoviário, a nota é única e dispensa contêiner.</div></div><button type="button" class="btn" onclick="aesLoadExportInvoices()">↻ Atualizar</button></div>
@@ -14087,7 +14087,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
     badge.className='aes-status '+state;
     badge.textContent=state==='xml'?'XML anexado':state==='draft'?'Draft salvo':'Sem draft';
     if(state!=='xml'||!r.xml.authorized)status.append(badge);
-    if(r.xml?.number)small(status,'NF-e '+r.xml.number);
+    if(r.xml?.number)small(status,String(r.xml.number));
     td.append(status);
     const xmlDetails=document.createElement('details');
     xmlDetails.className='aes-remessa-xml-details';
@@ -15088,7 +15088,7 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesLoadingRemessas .aes-remessa-table :is(strong,small){margin:0;font-size:11px;line-height:1.16}
 #aesLoadingRemessas .aes-remessa-table td:first-child input[type=checkbox]{width:13px;height:13px;min-height:0;margin:1px 0 0;padding:0}
 #aesLoadingRemessas .aes-remessa-table .aes-status{font-size:10px;margin:0;padding:1px 4px;border-radius:3px}
-#aesLoadingRemessas .aes-remessa-table .aes-remessa-note{min-width:135px;max-width:24ch}
+#aesLoadingRemessas .aes-remessa-table .aes-remessa-note{min-width:116px;max-width:20ch}
 #aesLoadingRemessas .aes-remessa-table .aes-remessa-access-key{min-width:175px;max-width:205px;overflow-wrap:anywhere;word-break:break-all;user-select:text;font-variant-numeric:tabular-nums}
 #aesLoadingRemessas .aes-remessa-table .aes-remessa-note small{font-size:10px}
 #aesLoadingRemessas .aes-remessa-xml-actions{margin-top:1px;gap:2px 4px}
@@ -15100,8 +15100,10 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 #aesLoadingRemessas .aes-remessa-table .btn,
 #aesLoadingRemessas .aes-remessa-table .aes-xml-list-upload{margin:0;padding:1px 5px;min-height:16px;font-size:10px;line-height:1.1;white-space:nowrap}
 #aesLoadingRemessas .aes-remessa-table .btn{box-shadow:none}
+#aesLoadingRemessas .aes-remessa-table :is(.btn,.aes-xml-list-upload){box-sizing:border-box;height:15px!important;min-height:15px!important;min-width:0!important;width:auto!important;padding:0 3px!important;font-size:9px!important;line-height:1!important;margin:0!important;border-radius:3px;gap:0;vertical-align:middle;justify-content:center;align-items:center}
+#aesLoadingRemessas .aes-remessa-table .aes-remessa-xml-actions{gap:1px 2px;margin-top:1px}
 #aesLoadingRemessas .aes-remessa-row-actions .btn{display:block}
-#aesLoadingRemessas .aes-remessa-row-actions .btn + .btn{margin-top:2px}
+#aesLoadingRemessas .aes-remessa-row-actions .btn + .btn{margin-top:1px!important}
 #aesRemessaModal .aes-remessa-dialog{height:auto;border-radius:8px}
 #aesRemessaModal .aes-remessa-header,#aesRemessaModal .aes-remessa-footer{padding:7px 10px;gap:6px}
 #aesRemessaModal .aes-remessa-header h2{font-size:16px}
