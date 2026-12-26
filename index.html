@@ -15223,6 +15223,15 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
 .aes-search-select-menu .aes-search-select-option[data-aes-export-issued]:is(:hover,[aria-selected="true"]) {
   background-color:#fbd0d0;
 }
+#aesExportOrder option[data-aes-remessa-registered]:not([data-aes-export-issued]),
+#aesExportOrder:has(option:checked[data-aes-remessa-registered]:not([data-aes-export-issued])),
+#aesLoadingExport .aes-search-select-input[data-aes-remessa-registered]:not([data-aes-export-issued]),
+.aes-search-select-menu .aes-search-select-option[data-aes-remessa-registered]:not([data-aes-export-issued]){
+ background-color:#fff2a8;color:#634600;font-weight:700;
+}
+.aes-search-select-menu .aes-search-select-option[data-aes-remessa-registered]:not([data-aes-export-issued]):is(:hover,[aria-selected="true"]){
+ background-color:#ffe16b;
+}
 .aes-export-edit-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#e9f2ff;border:1px solid #bdd4ef;border-radius:9px;padding:11px 14px;color:#173f69}.aes-export-edit-banner[hidden]{display:none}.aes-export-edit-banner button{margin-left:auto}.aes-export-balance{display:block;color:#b3262d;font-size:12px;margin:6px 0;font-weight:800}.aes-export-form{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,1.5fr);gap:14px;margin:20px 0}.aes-export-form label{display:block;font-weight:700;margin-bottom:6px}.aes-export-form select{width:100%}.aes-export-panels{display:grid;grid-template-columns:minmax(240px,.75fr) minmax(400px,1.6fr);gap:16px}.aes-export-panels section{border:1px solid #dbe5ee;border-radius:10px;padding:16px}.aes-export-panels h3{font-size:15px;margin:0 0 12px}.aes-export-checklist{max-height:370px;overflow:auto}.aes-export-remessa-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}#aesExportRemessaSearch{flex:1;min-width:min(230px,100%)}#aesExportOtherOrders[aria-pressed=true]{background:#eaf3ff;border-color:#91b9e4}.aes-export-container{display:flex;align-items:center;gap:10px;border-bottom:1px solid #edf2f6;padding:9px 0}.aes-export-remessa{padding:12px 0;border-bottom:1px solid #e4ebf2}.aes-export-remessa strong,.aes-export-remessa small{display:block}.aes-export-remessa small{color:#60778e;margin:4px 0 8px}.aes-export-quantity{display:flex;align-items:center;gap:9px;margin:6px 0}.aes-export-quantity label{flex:1;font-size:12px}.aes-export-quantity input{width:130px}.aes-export-attach{display:inline-block;margin:4px;padding:7px;border:1px solid #b7cadb;border-radius:5px;color:#174c77;font-size:11px;cursor:pointer}.aes-export-attach input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.aes-export-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}@media(max-width:850px){.aes-export-form,.aes-export-panels{grid-template-columns:1fr}}
 .aes-export-dialog{border:1px solid #cbd9e6;border-radius:12px;width:min(440px,94vw);padding:22px;box-shadow:0 16px 45px #172e4850}.aes-export-dialog::backdrop{background:#15263e80}.aes-export-dialog label{display:block;font-weight:700;margin:15px 0}.aes-export-dialog input{display:block;width:100%;margin-top:6px}.aes-export-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.aes-export-ptax{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:12px;margin:0 0 18px;padding:16px;border:1px solid #dbe5ee;border-radius:10px;background:#f7fafc}.aes-export-ptax label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}.aes-export-ptax input{width:100%}@media(max-width:1050px){.aes-export-ptax{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 <script>
@@ -15368,11 +15377,21 @@ const aesExportUnitPrice = value=>Number(aesExportUnitPriceFormat.format(value))
   summary();
  }
  function exportOrderOptions(orders){
-  const issuedOrders=new Set(invoices.filter(invoice=>invoice.status==='issued').map(invoice=>invoice.order_number));
+  const issuedOrders=new Set(invoices.filter(invoice=>invoice.status==='issued').map(invoice=>invoice.order_number)),remessaOrders=new Map();
+  for(const truck of trucks){
+   if(truck.removed_at||!truck.order_number)continue;
+   const r=truck.payload?.remessa||{},xml=r.xml;
+   const remessaNumber=String(xml?.number||r.invoiceNumber||'').trim(),key=String(xml?.key||r.accessKey||'').trim();
+   if(!/^\d{1,9}$/.test(remessaNumber)||!/^\d{44}$/.test(key))continue;
+   const rank=xml?.path&&xml.authorized===true?3:xml?.manual?2:1;
+   if(rank>(remessaOrders.get(truck.order_number)||0))remessaOrders.set(truck.order_number,rank);
+  }
   return orders.map(number=>{
-   const issued=issuedOrders.has(number);
-   const option=new Option(issued?number+' · NF-e emitida':number,number);
+   const issued=issuedOrders.has(number),remessa=remessaOrders.get(number)||0;
+   const remessaLabel=remessa===3?'Nota remessa emitida':remessa===2?'Nota remessa informada manualmente':remessa===1?'Nota remessa cadastrada':''; 
+   const option=new Option([number,remessaLabel,issued?'NF-e exportação emitida':''].filter(Boolean).join(' · '),number);
    option.toggleAttribute('data-aes-export-issued',issued);
+   option.toggleAttribute('data-aes-remessa-registered',remessa>0);
    return option;
   });
  }
@@ -17005,6 +17024,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
   const {select,input}=state;if(input.disabled!==select.disabled)input.disabled=select.disabled;
   const selected=select.selectedOptions[0];
   input.toggleAttribute('data-aes-export-issued',selected?.hasAttribute('data-aes-export-issued')===true);
+  input.toggleAttribute('data-aes-remessa-registered',selected?.hasAttribute('data-aes-remessa-registered')===true);
   if(document.activeElement!==input){const label=selected?.textContent?.trim()||'';if(input.value!==label)input.value=label;}
  }
  function choose(state,option){
@@ -17038,6 +17058,7 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
    button.id=state.menu.id+'-'+state.menu.children.length;button.setAttribute('role','option');button.setAttribute('aria-selected','false');
    button.textContent=option.textContent;
    button.toggleAttribute('data-aes-export-issued',option.hasAttribute('data-aes-export-issued'));
+   button.toggleAttribute('data-aes-remessa-registered',option.hasAttribute('data-aes-remessa-registered'));
    button.addEventListener('mousedown',e=>e.preventDefault());
    button.addEventListener('click',()=>choose(state,option));state.menu.append(button);
   }
