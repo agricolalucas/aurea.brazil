@@ -138,6 +138,28 @@
     </main>`;
   }
 
+  // Resolve botanical species against the contract product, not the Incoterm.
+  // A manually supplied botanical name is retained; ambiguous names stay blank.
+  function contractBotanicalName(product, explicit) {
+    const manual = String(explicit ?? '').trim();
+    if (manual) return manual;
+    const name = String(product ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!name) return '';
+    const blackMung = /\b(?:black matpe|black mapte|black gram|black mung|urad|vigna mungo)\b/.test(name);
+    const species = [
+      [/\b(?:popcorn|pop corn|milho|maize|corn|zea mays)\b/.test(name), 'Zea mays L.'],
+      [/\b(?:peanuts?|penauts?|amendoim|mani|groundnuts?|arachis hypogaea)\b/.test(name), 'Arachis hypogaea L.'],
+      [/\b(?:sesame|gergelim|sesamum indicum|k3 variety)\b/.test(name), 'Sesamum indicum L.'],
+      [/\b(?:chia|salvia hispanica)\b/.test(name), 'Salvia hispanica L.'],
+      [!blackMung && /\b(?:mung beans?|green mung|green gram|feijao mungo|vigna radiata)\b/.test(name), 'Vigna radiata (L.) R.Wilczek'],
+      [blackMung, 'Vigna mungo (L.) Hepper'],
+      [/\b(?:adzuki|azuki|aduki|vigna angularis)\b/.test(name), 'Vigna angularis (Willd.) Ohwi & H.Ohashi'],
+      [/\b(?:cowpea|cowpeas|cow pea|black eyed peas?|black eye beans?|feijao caupi|feijao de corda|feijao fradinho|vigna unguiculata)\b/.test(name), 'Vigna unguiculata (L.) Walp.'],
+      [/\b(?:carioca|kidney beans?|red dark beans?|dark red beans?|black beans?|feijao preto|feijao vermelho|cranberry beans?|common beans?|phaseolus vulgaris)\b/.test(name), 'Phaseolus vulgaris L.']
+    ].filter(([matched]) => matched);
+    return species.length === 1 ? species[0][1] : '';
+  }
+
   function phyto(d, language='bilingual') {
     const {details, program} = d;
     const pt = language === 'pt';
@@ -189,7 +211,7 @@
           ${phytoField('7. Número e descrição dos volumes / Number and description of packages', packages)}
           ${phytoField('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.originProduct, labeled(label('PESO LÍQUIDO / NET WEIGHT'), net)))}
           ${phytoField('9. Marcas distintivas / Distinguishing marks', lines([labeled(label('NAVIO / VESSEL'), d.vessel), labeled(label('VIAGEM / VOYAGE'), d.voyage), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled(pt?'CONTÊINERES':'CONTAINERS', d.containerList)))}
-          ${phytoField('10. Nome científico dos vegetais / Botanical name of plants', details.botanical_name)}
+          ${phytoField('10. Nome científico dos vegetais / Botanical name of plants', contractBotanicalName(d.originProduct, details.botanical_name))}
         </div>
         <div class="field phyto-statement"><b>${label('11. Declaração / Statement')}</b>
           Pelo presente certifica-se que os vegetais, seus produtos ou outros artigos regulamentados aqui descritos foram inspecionados e/ou analisados de acordo com os procedimentos oficiais adequados e cumprem os requisitos fitossanitários da parte contratante importadora.${pt?'':'<br>This is to certify that the plants, plant products or other regulated articles described herein have been inspected and/or tested according to appropriate official procedures and conform with the current phytosanitary requirements of the importing contracting party.'}
