@@ -8807,9 +8807,12 @@ function generateContractDocument(printNow){
   calculateContractValues();
   const exporter=lookupUserDetails(fieldVal('cExporter')||fieldVal('contractExporterSearch'),fieldVal('contractExporterId'));
   const importer=lookupUserDetails(fieldVal('cImporter')||fieldVal('contractImporterSearch'),fieldVal('contractImporterId'));
-  const consignee=lookupUserDetails(fieldVal('cConsignee'));
-  const notifyParty=lookupUserDetails(fieldVal('cNotify'));
-  const notifyParty2=lookupUserDetails(fieldVal('cNotify2'));
+  const consigneeName=String(fieldVal('cConsignee')||'').trim();
+  const notifyName=String(fieldVal('cNotify')||'').trim();
+  const notify2Name=String(fieldVal('cNotify2')||'').trim();
+  const consignee=consigneeName?lookupUserDetails(consigneeName):null;
+  const notifyParty=notifyName?lookupUserDetails(notifyName):null;
+  const notifyParty2=notify2Name?lookupUserDetails(notify2Name):null;
   const docs=collectContractDocuments().filter(([name])=>name.trim()).map(([name,originals,copies,required,note])=>
     [name,originals||'0',copies||'0',required,note]);
   const standardClauses=fieldVal('contractStandardClauses');
@@ -8821,7 +8824,7 @@ function generateContractDocument(printNow){
   const money=v=>v?Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'0.00';
   const freight=contractFreightValues(contractProductsSummary().total);
   const docRows=docs.map(d=>'<tr>'+d.map(x=>'<td>'+escContract(x)+'</td>').join('')+'</tr>').join('');
-  const party=(title,d)=>'<div class="party"><b>'+title+'</b><br>'+escContract(d.company)+'<br>'+escContract(d.address)+(d.country?'<br>'+escContract(d.country):'')+(d.tax?'<br>Tax ID: '+escContract(d.tax):'')+(d.email?'<br>'+escContract(d.email):'')+(d.contact?'<br>Contact: '+escContract(d.contact):'')+'</div>';
+  const party=(title,d)=>'<div class="party"><b>'+title+'</b><br>'+escContract(d.company)+(d.address?'<br>'+escContract(d.address):'')+(d.country?'<br>'+escContract(d.country):'')+(d.tax?'<br>Tax ID: '+escContract(d.tax):'')+(d.email?'<br>'+escContract(d.email):'')+(d.contact?'<br>Contact: '+escContract(d.contact):'')+'</div>';
   const w=window.open('','_blank');
   if(!w){notify('Permita pop-ups para visualizar o contrato.');return;}
   aesWriteOrderPdf(w.document,`<!doctype html><html><head><meta charset="utf-8"><title>1.1 (unsigned) CONTRACT ${escContract(fieldVal('contractOrderNumber'))}</title><style>
@@ -8838,9 +8841,9 @@ function generateContractDocument(printNow){
   .contract-header .company b{font-size:11px}
   .contract-header .title{text-align:left;margin:0}.contract-header .title h1{font-size:17px;line-height:1.12;letter-spacing:.5px;margin:0 0 3px}
   .contract-header .title div{font-size:9px;line-height:1.2}
-  .contract-parties{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
-  .contract-parties .party{grid-column:span 3;padding:3px 5px;min-height:0;line-height:1.15;border-radius:3px}
-  .contract-parties.has-notify2 .party:nth-child(n+3){grid-column:span 2}
+  .contract-parties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:start}
+  .contract-parties .party-column{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .contract-parties .party{padding:3px 5px;min-height:0;line-height:1.15;border-radius:3px;overflow-wrap:anywhere;break-inside:avoid}
   .party b{margin-bottom:1px;font-size:9px;line-height:1.1}.party b+br{display:none}
   h2{font-size:10px;line-height:1.1;margin:5px 0 2px;padding:3px 5px;break-after:avoid}
   table{margin-top:2px}th,td{padding:2px 4px;line-height:1.15}th{font-size:9px;letter-spacing:0}
@@ -8870,7 +8873,7 @@ function generateContractDocument(printNow){
   @media print{body{margin:0;padding:0}.contract-sheet{width:calc(194mm / var(--contract-print-zoom,1));zoom:var(--contract-print-zoom,1);margin:0}.noprint{display:none}}
 </style></head><body><main class="contract-sheet">
   <header class="contract-header"><div class="contract-brand"><div>${headLogo}</div><div class="title"><h1>SALES CONTRACT</h1><div>Order / Contract: <b>${escContract(fieldVal('contractOrderNumber'))}</b> · Issue Date: <b>${escContract(contractPdfIssueDate())}</b></div></div></div><div class="company"><b>${escContract(exporter.company||fieldVal('cExporter'))}</b><br>${escContract(exporter.address)}<br>${escContract(exporter.country)}${exporter.email?'<br>'+escContract(exporter.email):''}${exporter.contact?'<br>Contact: '+escContract(exporter.contact):''}${exporter.tax?'<br>Tax ID: '+escContract(exporter.tax):''}</div></header>
-    <h2>Parties</h2><div class="contract-parties${fieldVal('cNotify2')?' has-notify2':''}">${party('EXPORTER',exporter)}${party('IMPORTER',importer)}${party('CONSIGNEE',consignee)}${party('NOTIFY PARTY',notifyParty)}${fieldVal('cNotify2')?party('NOTIFY PARTY 2',notifyParty2):''}</div>
+    <h2>Parties</h2><div class="contract-parties"><div class="party-column">${party('EXPORTER',exporter)}${party('IMPORTER',importer)}</div><div class="party-column">${consignee?party('CONSIGNEE',consignee):''}${notifyParty?party('NOTIFY PARTY',notifyParty):''}${notifyParty2?party('NOTIFY PARTY 2',notifyParty2):''}</div></div>
   <h2>Shipment Details & Commercial Conditions</h2>
   <table class="commercial-aligned"><tbody>
 <tr><td class="condition-label">Incoterm</td><td colspan="3">${escContract(fieldVal('contractIncoterm')||'—')}</td></tr>
@@ -8921,6 +8924,13 @@ function generateModernProforma(printNow){
   calculateContractValues();
   const exporter=lookupUserDetails(fieldVal('cExporter')||fieldVal('contractExporterSearch'),fieldVal('contractExporterId'));
   const importer=lookupUserDetails(fieldVal('cImporter')||fieldVal('contractImporterSearch'),fieldVal('contractImporterId'));
+  const consigneeName=String(fieldVal('cConsignee')||'').trim();
+  const notifyName=String(fieldVal('cNotify')||'').trim();
+  const notify2Name=String(fieldVal('cNotify2')||'').trim();
+  const consignee=consigneeName?lookupUserDetails(consigneeName):null;
+  const notifyParty=notifyName?lookupUserDetails(notifyName):null;
+  const notifyParty2=notify2Name?lookupUserDetails(notify2Name):null;
+  const party=(title,d,fallback='')=>'<div class="box"><div class="label">'+title+'</div><b>'+escContract(d.company||fallback)+'</b>'+(d.address?'<br>'+escContract(d.address):'')+(d.country?'<br>'+escContract(d.country):'')+(d.tax?'<br>Tax ID: '+escContract(d.tax):'')+(d.email?'<br>'+escContract(d.email):'')+(d.contact?'<br>Contact: '+escContract(d.contact):'')+'</div>';
   const selected=window.selectedBankData||{};
   const logo=aesExporterLogo();
   const money=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -8938,7 +8948,7 @@ function generateModernProforma(printNow){
   header{border-bottom:2px solid #172033;padding-bottom:6px}.exporter{text-align:right;max-width:58%;font-size:9px}.exporter b{display:block;font-size:11px}
   .dochead{margin:7px 0 6px}.dochead h1{font-size:20px;margin:0;letter-spacing:.7px}.docmeta{text-align:right}.docmeta b{color:#172033}
   .parties,.info,.payment-bank,.goods-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}
-  .parties{align-items:stretch}.box,.note{border:1px solid #d9dee5;border-radius:3px;padding:6px 8px}.label{font-size:9px;font-weight:700;text-transform:uppercase;color:#4b596d;margin-bottom:2px}
+  .parties{align-items:stretch}.parties.party-stack{align-items:start}.party-stack .party-column{display:flex;flex-direction:column;gap:3px;min-width:0}.party-stack .box{line-height:1.15;overflow-wrap:anywhere}.box,.note{border:1px solid #d9dee5;border-radius:3px;padding:6px 8px}.label{font-size:9px;font-weight:700;text-transform:uppercase;color:#4b596d;margin-bottom:2px}
   h2{font-size:10px;text-transform:uppercase;letter-spacing:.4px;background:#edf2f7;border-left:3px solid #172033;padding:3px 6px;margin:7px 0 3px;break-after:avoid}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #d9dee5;padding:3px 5px;text-align:left;vertical-align:top}
   th{font-size:9px;background:#f2f4f7;color:#435163}thead{display:table-header-group}tr{break-inside:avoid}
@@ -8966,9 +8976,9 @@ function generateModernProforma(printNow){
   </style></head><body>
   <header><div>${headLogo}</div><div class="exporter">${logo?'<b>'+escContract(exporter.company||fieldVal('cExporter'))+'</b>':''}${escContract(exporter.address)}${exporter.country?'<br>'+escContract(exporter.country):''}${exporter.tax?'<br>Tax ID: '+escContract(exporter.tax):''}</div></header>
   <div class="dochead"><h1>PROFORMA INVOICE</h1><div class="docmeta">Order No. <b>${escContract(fieldVal('contractOrderNumber'))}</b><br>Issue Date <b>${escContract(contractPdfIssueDate())}</b></div></div>
-  <div class="parties">
-    <div class="box"><div class="label">Exporter / Seller</div><b>${escContract(exporter.company||fieldVal('cExporter'))}</b><br>${escContract(exporter.address)}${exporter.country?'<br>'+escContract(exporter.country):''}${exporter.tax?'<br>Tax ID: '+escContract(exporter.tax):''}</div>
-    <div class="box"><div class="label">Importer / Buyer</div><b>${escContract(importer.company||fieldVal('cImporter'))}</b><br>${escContract(importer.address)}${importer.country?'<br>'+escContract(importer.country):''}${importer.tax?'<br>Tax ID: '+escContract(importer.tax):''}${importer.email?'<br>'+escContract(importer.email):''}</div>
+  <div class="parties party-stack">
+    <div class="party-column">${party('Exporter / Seller',exporter,fieldVal('cExporter'))}${party('Importer / Buyer',importer,fieldVal('cImporter'))}</div>
+    <div class="party-column">${consignee?party('Consignee',consignee):''}${notifyParty?party('Notify Party',notifyParty):''}${notifyParty2?party('Notify Party 2',notifyParty2):''}</div>
   </div>
   <h2>Goods & Commercial Values</h2>
   <table><thead><tr><th>Description</th><th>Product</th><th>HS Code</th><th>Quantity MT</th><th>Unit Price</th><th>${route.road?'Qty Camion':'Qty Container'}</th><th>Total</th></tr></thead>
