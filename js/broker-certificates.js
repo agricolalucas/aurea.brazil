@@ -71,7 +71,7 @@
       containerList: containers.map(item => item.number || item.container).join(' / '),
       gross: weights.gross == null ? '' : format(weights.gross),
       net: weights.net == null ? '' : format(weights.net),
-      lpco: details.lpco_key || details.lpco_number || details.lpco || savedBL.blf_lpco
+      lpco: String(details.lpco_number ?? '').trim()
     };
   }
 
@@ -191,7 +191,7 @@
       <div class="form government">
         <img class="phyto-logo" alt="Brasão do Brasil" src="${esc(emblem)}">
         <h1>CERTIFICADO FITOSSANITÁRIO${pt?'':'<br><strong>PHYTOSANITARY CERTIFICATE</strong>'}</h1>
-        <div class="serial">Nº <span data-broker-field="LPCO / Número do certificado">${esc(d.lpco)}</span></div>
+        <div class="serial">Nº <span data-broker-field="LPCO Nº">${esc(d.lpco)}</span></div>
         <p>MINISTÉRIO DA AGRICULTURA, PECUÁRIA E ABASTECIMENTO<br>DEPARTAMENTO DE SANIDADE VEGETAL<br>
           ORGANIZAÇÃO NACIONAL DE PROTEÇÃO FITOSSANITÁRIA DO BRASIL${pt?'':'<br><b>PLANT PROTECTION ORGANIZATION OF BRAZIL</b>'}</p>
       </div>
