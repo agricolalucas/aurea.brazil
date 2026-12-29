@@ -698,7 +698,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <section id="user" class="view">
         <div class="pagehead"><div><h1>USER</h1><div class="sub">Cadastro central de usuários, empresas e locais usados pelo sistema.</div></div><button class="btn primary" onclick="clearUser()">+ Novo USER</button></div>
         <div class="card">
-          <div class="tabs"><button class="tab active" data-tab="userform">Cadastro</button><button class="tab" data-tab="userlist">Lista de USER</button><button class="tab" type="button" data-tab="aesMailIntegrationPane" id="aesMailIntegrationTab" data-no-translate>Integrações</button></div>
+          <div class="tabs"><button class="tab active" data-tab="userform">Cadastro</button><button class="tab" data-tab="userlist">Lista de USER</button><button class="tab" type="button" data-tab="aesEmployeePane" id="aesEmployeeTab" data-no-translate style="display:none">Funcionários / Acessos</button><button class="tab" type="button" data-tab="aesMailIntegrationPane" id="aesMailIntegrationTab" data-no-translate>Integrações</button></div>
           <div id="userform" class="tabpane active">
             <div class="grid2">
               <div><label>Perfil</label><select id="uProfile"><option>Administrador</option><option>Exportador</option><option>Importador</option><option>Notify</option><option>Consignee</option><option>Transportadora</option><option value="Porto / Terminal / Local" data-no-translate>Terminal / Depot</option><option>Empresa de Fumigação</option><option>Agente de Carga</option><option>Armador</option></select></div>
@@ -729,7 +729,25 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
               <tr data-profile="Terminal / Depot"><td><span class="badge purple">Terminal / Depot</span></td><td>Paranaguá Port</td><td>Paranaguá Port Area</td><td>Brazil</td><td>-</td><td>-</td><td>-</td><td><span class="badge ok">Active</span></td></tr>
             </tbody></table></div>
           </div>
-        <div id="aesMailIntegrationPane" class="tabpane" data-no-translate>
+        <div id="aesEmployeePane" class="tabpane" data-no-translate>
+  <div class="card" style="margin:0;padding:14px">
+    <div class="pagehead"><div><h3 style="margin:0">Funcionários / Acessos</h3><div class="sub">Cadastre o login individual de cada funcionário. Este acesso vale apenas para esta empresa.</div></div><button type="button" class="btn" id="aesEmpRefresh">Atualizar lista</button></div>
+    <form id="aesEmpForm" autocomplete="off" hidden>
+      <div class="grid2" style="gap:10px">
+        <div><label for="aesEmpName">Nome completo</label><input id="aesEmpName" required maxlength="160" autocomplete="name"></div>
+        <div><label for="aesEmpEmail">E-mail corporativo (login)</label><input id="aesEmpEmail" type="email" required maxlength="254" autocomplete="off" placeholder="nome@empresa.com"></div>
+        <div><label for="aesEmpPassword">Senha inicial</label><input id="aesEmpPassword" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></div>
+        <div><label for="aesEmpConfirm">Confirmar senha</label><input id="aesEmpConfirm" type="password" required minlength="12" maxlength="72" autocomplete="new-password"></div>
+        <div><label for="aesEmpRole">Perfil de acesso</label><select id="aesEmpRole"><option value="operator">Operador</option><option value="admin">Administrador — acesso completo</option><option value="viewer">Consulta</option></select></div>
+        <div><label style="display:flex;gap:6px;align-items:center;white-space:normal"><input type="checkbox" id="aesEmpVerified" style="width:auto" required> Confirmo que o e-mail corporativo pertence ao funcionário.</label><div class="sub">Use o mesmo e-mail do Microsoft 365. A senha do ERP não é a senha do Outlook.</div></div>
+      </div>
+      <div class="toolbar" style="margin:10px 0"><button class="btn primary" type="submit" id="aesEmpSave">+ Cadastrar funcionário</button><button class="btn" type="reset">Limpar</button></div>
+    </form>
+    <div id="aesEmpStatus" class="sub" role="status" aria-live="polite">Verificando autorização…</div>
+    <div id="aesEmpList" class="tablewrap" hidden><table><thead><tr><th>Nome</th><th>E-mail / Login</th><th>Perfil</th><th>Status</th></tr></thead><tbody id="aesEmpRows"></tbody></table></div>
+  </div>
+</div>
+<div id="aesMailIntegrationPane" class="tabpane" data-no-translate>
 <div class="card" style="margin:0;padding:14px">
 <h3 style="margin:0 0 12px">Integração de e-mail</h3>
 <div class="grid2" style="gap:12px;align-items:start">
@@ -18967,5 +18985,58 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 #scheduledOrdersListTable .aes-programmed-actions .btn{font-size:11px;min-height:26px;padding:4px 7px}
 </style>
 <script src="js/admin-email-integration.js?v=20261222-oauth-selftest"></script>
+<script id="aesEmployeeAdminScript">
+(()=> {
+  const $=id=>document.getElementById(id), tab=$('aesEmployeeTab'), pane=$('aesEmployeePane'), form=$('aesEmpForm'), status=$('aesEmpStatus'), list=$('aesEmpList'), rows=$('aesEmpRows'), save=$('aesEmpSave'), refresh=$('aesEmpRefresh');
+  const client=window.aesSharedClient;
+  if(!client||!tab||!form)return;
+  let allowed=false,busy=false,authVersion=0;
+  const roleNames={admin:'Administrador',operator:'Operador',viewer:'Consulta'};
+  function setBusy(value){busy=value;save.disabled=value||!allowed;refresh.disabled=value||!allowed;}
+  function hide(){allowed=false;tab.style.display='none';form.hidden=true;list.hidden=true;rows.replaceChildren();form.reset();setBusy(false);if(pane.classList.contains('active'))document.querySelector('#user [data-tab="userform"]')?.click();}
+  async function request(body) {
+    const {data,error}=await client.functions.invoke('aes-employee-admin',{body});
+    if(error){let detail;try{detail=await error.context?.json();}catch{}throw Error(detail?.error||'Falha na conexão com o serviço de acessos.');}
+    if(data?.error)throw Error(data.error);
+    return data;
+  }
+  async function authorize(){
+    if(allowed&&busy)return;
+    const version=++authVersion;
+    try{
+      const {data,error}=await client.auth.getUser();
+      if(version!==authVersion)return;
+      if(error||!data.user){hide();return;}
+      const {data:m,error:e}=await client.from('app_members').select('role,active').eq('user_id',data.user.id).maybeSingle();
+      if(version!==authVersion)return;
+      if(e||!m?.active||m.role!=='admin'){hide();return;}
+      allowed=true;tab.style.display='';form.hidden=false;setBusy(busy);status.textContent='Cadastre um novo login ou consulte os existentes.';
+      if(pane.classList.contains('active')&&!busy)void load();
+    }catch{if(version===authVersion)hide();}
+  }
+  function render(users) {
+    rows.replaceChildren();
+    if(!users.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent='Nenhum acesso cadastrado.';tr.append(td);rows.append(tr);}
+    for(const user of users){const tr=document.createElement('tr');for(const value of [user.display_name||'—',user.email||'—',roleNames[user.role]||user.role,user.active?'Ativo':'Inativo']){const td=document.createElement('td');td.textContent=value;tr.append(td);}rows.append(tr);}
+    list.hidden=false;
+  }
+  async function load(){if(!allowed||busy)return;const version=authVersion;setBusy(true);status.textContent='Carregando acessos…';try{const data=await request({action:'list'});if(version!==authVersion||!allowed)return;render(data.users||[]);status.textContent='Acessos cadastrados neste sistema.';}catch(e){if(version===authVersion)status.textContent=e.message;}finally{if(version===authVersion)setBusy(false);}}
+  tab.addEventListener('click',()=>{if(allowed)void load();});refresh.addEventListener('click',load);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(!allowed||busy||!form.reportValidity())return;
+    const password=$('aesEmpPassword').value, confirm=$('aesEmpConfirm').value, role=$('aesEmpRole').value,email=$('aesEmpEmail').value.trim(),name=$('aesEmpName').value.trim();
+    if(password!==confirm){status.textContent='As senhas não coincidem.';return;}
+    if(new TextEncoder().encode(password).length>72){status.textContent='A senha deve ter no máximo 72 bytes.';return;}
+    const adminConfirmed=role==='admin'&&window.confirm('Conceder acesso completo de Administrador a '+email+'? Este perfil pode gerenciar outros acessos.');
+    if(role==='admin'&&!adminConfirmed)return;
+    const version=authVersion;setBusy(true);status.textContent='Criando login e acesso…';
+    try{await request({action:'create',name,email,password,role,confirmedEmail:$('aesEmpVerified').checked,confirmedAdmin:adminConfirmed});if(version!==authVersion||!allowed)return;form.reset();status.textContent='Funcionário cadastrado. Já pode entrar com o e-mail e a senha definidos.';try{const data=await request({action:'list'});if(version===authVersion&&allowed)render(data.users||[]);}catch{if(version===authVersion)status.textContent+=' Atualize a lista para conferir.';}}
+    catch(e){if(version===authVersion){status.textContent=e.message;$('aesEmpPassword').value='';$('aesEmpConfirm').value='';}}
+    finally{if(version===authVersion)setBusy(false);}
+  });
+  client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){authVersion++;hide();}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION'||event==='USER_UPDATED'){setTimeout(authorize,0);}});
+  void authorize();
+})();
+</script>
 </body>
 </html>
