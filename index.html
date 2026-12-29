@@ -671,13 +671,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <nav id="exportFlowTabs" class="export-flow-tabs" aria-label="Etapas da exportação" hidden><button type="button" class="navbtn export-flow-tab" data-view="contract"><span class="export-step">01</span><span>Contratos</span></button><button type="button" class="navbtn export-flow-tab" data-view="booking"><span class="export-step">02</span><span>Pending Contracts</span></button><button type="button" class="navbtn export-flow-tab" data-view="schedule"><span class="export-step">03</span><span>Programação de Exportação</span></button><button type="button" class="navbtn export-flow-tab" data-view="bookingrequest"><span class="export-step">04</span><span>Solicitação de Booking</span></button><button type="button" class="navbtn export-flow-tab" data-view="loading"><span class="export-step">05</span><span>Carregamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="releasing"><span class="export-step">06</span><span>Liberação em andamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="after"><span class="export-step">07</span><span>Após o embarque</span></button><button type="button" class="navbtn export-flow-tab" data-view="docs"><span class="export-step">08</span><span>Documentos</span></button></nav>
     <main class="content">
       <section id="dashboard" class="view active">
-        <div class="pagehead"><div><h1>Dashboard Executivo</h1><div class="sub">Controle geral das exportações e pendências críticas.</div></div><button class="btn primary" onclick="go('contract')">+ Novo Contrato</button></div>
-        <div class="kpis">
-          <div class="kpi"><div class="label">Pedidos ativos</div><div class="num">24</div><div class="mini">+4 este mês</div></div>
-          <div class="kpi"><div class="label">Booking pendente</div><div class="num" id="aesBookingPendingCount" aria-live="polite">—</div></div>
-          <div class="kpi"><div class="label">Em loading</div><div class="num">5</div><span class="badge info">Em andamento</span></div>
-          <div class="kpi"><div class="label">Documentos críticos</div><div class="num">9</div><span class="badge bad">Pendentes</span></div>
-        </div>
+        <div class="pagehead"><div><h1>Dashboard Executivo</h1></div><button class="btn primary" onclick="go('contract')">+ Novo Contrato</button></div>
         <div class="card" id="aesBookingForecastPanel" aria-labelledby="aesBookingForecastTitle">
           <div class="pagehead"><h3 id="aesBookingForecastTitle" style="margin:0">Booking Pendency</h3></div>
           <div class="tablewrap"><table><thead><tr><th>Order</th><th>Importer</th><th>Product</th><th>Shipping Forecast</th><th>Forecast Deadline</th><th>Deadline Status</th><th>Action</th></tr></thead><tbody id="aesBookingForecastBody"><tr><td colspan="7" class="sub">Loading booking pendencies…</td></tr></tbody></table></div>
@@ -9908,8 +9902,10 @@ function bookingFreightCatalogKey(road){
    window.filterContracts?.();
    renderBookingForecastPanel(pendingBookingOrders);
    const count=document.getElementById('aesBookingPendingCount');
-   count.textContent=String(pendingBookingOrders.size);
-   count.classList.toggle('has-pending',pendingBookingOrders.size>0);
+   if(count){
+     count.textContent=String(pendingBookingOrders.size);
+     count.classList.toggle('has-pending',pendingBookingOrders.size>0);
+   }
    window.refreshCriticalPendencies?.();
  }
  const bookingWrites=new Map();
