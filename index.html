@@ -8831,8 +8831,8 @@ function generateContractDocument(printNow){
   .contract-header .company b{font-size:11px}
   .contract-header .title{text-align:left;margin:0}.contract-header .title h1{font-size:17px;line-height:1.12;letter-spacing:.5px;margin:0 0 3px}
   .contract-header .title div{font-size:9px;line-height:1.2}
-  .contract-parties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:start}
-  .contract-parties .party-column{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .contract-parties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch}
+  .contract-parties .party-column{display:grid;grid-auto-rows:minmax(min-content,1fr);align-content:stretch;gap:3px;min-width:0}
   .contract-parties .party{padding:3px 5px;min-height:0;line-height:1.15;border-radius:3px;overflow-wrap:anywhere;break-inside:avoid}
   .party b{margin-bottom:1px;font-size:9px;line-height:1.1}.party b+br{display:none}
   h2{font-size:10px;line-height:1.1;margin:5px 0 2px;padding:3px 5px;break-after:avoid}
@@ -8938,7 +8938,7 @@ function generateModernProforma(printNow){
   header{border-bottom:2px solid #172033;padding-bottom:6px}.exporter{text-align:right;max-width:58%;font-size:9px}.exporter b{display:block;font-size:11px}
   .dochead{margin:7px 0 6px}.dochead h1{font-size:20px;margin:0;letter-spacing:.7px}.docmeta{text-align:right}.docmeta b{color:#172033}
   .parties,.info,.payment-bank,.goods-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}
-  .parties{align-items:stretch}.parties.party-stack{align-items:start}.party-stack .party-column{display:flex;flex-direction:column;gap:3px;min-width:0}.party-stack .box{line-height:1.15;overflow-wrap:anywhere}.box,.note{border:1px solid #d9dee5;border-radius:3px;padding:6px 8px}.label{font-size:9px;font-weight:700;text-transform:uppercase;color:#4b596d;margin-bottom:2px}
+  .parties{align-items:stretch}.parties.party-stack{align-items:stretch}.party-stack .party-column{display:grid;grid-auto-rows:minmax(min-content,1fr);align-content:stretch;gap:3px;min-width:0}.party-stack .box{line-height:1.15;overflow-wrap:anywhere}.box,.note{border:1px solid #d9dee5;border-radius:3px;padding:6px 8px}.label{font-size:9px;font-weight:700;text-transform:uppercase;color:#4b596d;margin-bottom:2px}
   h2{font-size:10px;text-transform:uppercase;letter-spacing:.4px;background:#edf2f7;border-left:3px solid #172033;padding:3px 6px;margin:7px 0 3px;break-after:avoid}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #d9dee5;padding:3px 5px;text-align:left;vertical-align:top}
   th{font-size:9px;background:#f2f4f7;color:#435163}thead{display:table-header-group}tr{break-inside:avoid}
