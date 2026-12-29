@@ -279,7 +279,7 @@
         </div>
         <div class="grid two consignments">
           ${phytoField('7. Número e descrição dos volumes / Number and description of packages', packages)}
-          ${phytoField('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(phytoProduct(d.originProduct), labeled(label('PESO LÍQUIDO / NET WEIGHT'), net)))}
+          ${phytoField('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.phytoRegisteredName || phytoProduct(d.originProduct), labeled(label('PESO LÍQUIDO / NET WEIGHT'), net)))}
           ${phytoField('9. Marcas distintivas / Distinguishing marks', lines([labeled(label('NAVIO / VESSEL'), d.vessel), labeled(label('VIAGEM / VOYAGE'), d.voyage), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled(pt?'CONTÊINERES':'CONTAINERS', d.containerList)))}
           ${phytoField('10. Nome científico dos vegetais / Botanical name of plants', contractBotanicalName(d.originProduct, details.botanical_name))}
         </div>
@@ -432,6 +432,7 @@
     preview.document.body.textContent = 'Carregando certificado…';
     try {
       const data = await certificateData(order);
+      if((kind==='phyto'||kind==='phyto_pt')&&window.aesProductNames) data.phytoRegisteredName=await window.aesProductNames.resolve(data.originProduct||data.details.contractProduct||order.product||data.product);
       if (preview.closed) return;
       preview.document.open();
       preview.document.write(certificateHtml(kind==='phyto'||kind==='phyto_pt'?phytoPdfTitle(order.order):title + ' ' + order.order, render(data), paper, kind==='phyto_pt'?'pt-BR':'en'));
