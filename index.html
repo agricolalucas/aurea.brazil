@@ -8709,9 +8709,9 @@ function compactPdfSpecifications(value){
   return '<div class="spec-compact">'+(title?'<div class="spec-caption">'+escContract(title)+'</div>':'')+(rows?'<table class="spec-table"><tbody>'+rows+'</tbody></table>':'')+'</div>';
 }
 function aesShippingMonth(value){const match=String(value||'').match(/^(\d{4})-(\d{2})/);return match?match[2]+'/'+match[1]:'—'}
-function resolveContractTransportation(details={}){
+function resolveContractTransportation(details={},fallback='Ocean Freight'){
   const modes={
-    'ocean freight':'Ocean Freight','frete maritimo':'Ocean Freight',
+    'ocean freight':'Ocean Freight','frete maritimo':'Ocean Freight','maritime':'Ocean Freight','maritime freight':'Ocean Freight','maritimo':'Ocean Freight',
     'road':'Road','rodoviario':'Road',
     'air':'Air','aereo':'Air'
   };
@@ -8725,7 +8725,7 @@ function resolveContractTransportation(details={}){
       if(typeof legacy==='string')return legacy;
     }
   }
-  return 'Ocean Freight';
+  return fallback;
 }
 
 function contractRouteFromForm(){
@@ -13614,7 +13614,9 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
  function renderContainers(){
    const body=$('orderContainersTable')?.tBodies[0];if(!body)return;body.replaceChildren();
    for(const c of active()){
-     const order=c.order_number,d=c.details||{},b=booking(order,c),tr=body.insertRow();
+     const d=c.details||{};
+     if(resolveContractTransportation(d,'')!=='Ocean Freight')continue;
+     const order=c.order_number,b=booking(order,c),tr=body.insertRow();
      const qty=num(b.brCntrAmount||d.contractQtyContainer);
      const records=window.orderContainerRecords?.[order]||[];
      tr.dataset.order=order;tr.dataset.booking=b.number;tr.dataset.line=b.line;tr.dataset.containerTotal=String(qty);
@@ -13636,7 +13638,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      if(qty)window.updateOrderContainerRow?.(order,qty);
      else{stateBadge.textContent='Quantidade pendente';pending.textContent='—'}
    }
-   empty(body,body.closest('table').tHead.rows[0].cells.length,'Nenhum contrato cadastrado em Contracts.');
+   empty(body,body.closest('table').tHead.rows[0].cells.length,'Nenhuma ordem de transporte marítimo cadastrada.');
    window.aesRefreshContainerOverview?.();
    window.filterOrderContainers?.();
  }
@@ -13895,7 +13897,11 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
        product:c.product||'',etd,eta});
      const first=tr.insertCell(),strong=document.createElement('b');strong.textContent=order;first.append(strong);
      compact(tr,c.product);cell(tr,Math.round(num(c.quantity_mt)*1000).toLocaleString('en-US'));
-     cell(tr,b.number);compact(tr,b.brVessel||p.vessel);
+     const bookingCell=cell(tr,b.number),transport=document.createElement('small');
+     transport.className='after-transport';
+     transport.textContent=resolveContractTransportation(d,'')||'Não informado';
+     bookingCell.append(transport);
+     compact(tr,b.brVessel||p.vessel);
      compact(tr,b.line);compact(tr,b.brAgency);cell(tr,b.brCntrType||d.contractContainerType||'—');
      cell(tr,b.brCntrAmount||d.contractQtyContainer||'—');
      dateAndPort(tr,'etd-'+order,etd,origin);
@@ -18713,6 +18719,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   #afterShippingTable th small,#afterShippingTable .after-port{display:block;font-size:10px;font-weight:400;color:#526b80;text-transform:none}
   #afterShippingTable .after-compact-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
   #afterShippingTable .after-port{max-width:25ch;margin-top:2px}
+  #afterShippingTable .after-transport{display:block;margin-top:2px;font-size:10px;font-weight:600;color:#526b80;line-height:1.15;white-space:normal}
   #afterShippingTable .after-days-heading,#afterShippingTable .after-days{background:#ffef9c;color:#523800}
   #afterShippingTable .after-days{display:inline-flex;align-items:baseline;gap:4px;padding:3px 5px;border-radius:4px;white-space:nowrap}
   #afterShippingTable .after-days strong{font-size:14px}
