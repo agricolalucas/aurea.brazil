@@ -8829,7 +8829,7 @@ function generateContractDocument(printNow){
   body{font-size:10.5px;line-height:1.27;margin:18px;color:#172033;overflow-wrap:anywhere}
   header{padding-bottom:7px;gap:14px;border-bottom-width:2px}.company{font-size:10px;line-height:1.25}
   .title{margin:10px 0 9px}.title h1{font-size:19px;letter-spacing:.8px;margin:0 0 3px}
-  .grid{gap:5px}.party{padding:6px 8px;min-height:0;line-height:1.25}.party b{margin-bottom:2px;font-size:9px}
+  .grid{gap:5px}.party{padding:6px 8px;min-height:0;line-height:1.25}.party b{margin-bottom:2px;font-size:9px}.party b+br{display:none}.contract-commercial-values td:nth-child(n+4){white-space:nowrap;font-variant-numeric:tabular-nums}.contract-bank-section{break-inside:avoid}
   h2{font-size:10px;margin:10px 0 4px;padding:4px 6px}table{margin-top:3px}th,td{padding:3px 5px;line-height:1.25}
   .commercial-aligned td,.commercial-payment .kv{padding:3px 5px;min-height:0;line-height:1.25}
   .commercial-specs{margin-top:5px!important}.spec-compact{margin:3px 0 5px}.spec-caption{padding:2px 0 3px}.spec-table td{padding:2px 5px 2px 0}
@@ -8850,10 +8850,10 @@ function generateContractDocument(printNow){
   </tbody></table>
   <div class="commercial-specs" style="margin-top:14px"><div class="commercial-label">Specifications</div>${compactPdfSpecifications(fieldVal('contractSpecifications'))}</div>
   ${hasBroker?'<div class="kv"><b>Broker</b><span>'+escContract(fieldVal('contractBroker'))+'</span></div><div class="kv"><b>Broker Commission</b><span>'+escContract(fieldVal('contractBrokerCommission'))+'</span></div>':''}
-  <h2>Product and Values</h2><table><thead><tr><th>Description</th><th>Product</th><th>Quantity ton</th><th>Unit Price</th><th>Total Price</th><th>Advance Payment</th><th>Balance</th></tr></thead><tbody>${collectContractProducts().map(r=>'<tr>'+[0,1,4,5,7,8,9].map(i=>'<td>'+(i>=5?'$ '+money(r[i]):escContract(r[i]))+'</td>').join('')+'</tr>').join('')}</tbody></table>
+  <h2>Product and Values</h2><table class="contract-commercial-values"><thead><tr><th>Description</th><th>Product</th><th>Quantity ton</th><th>Unit Price</th><th>Total Price</th><th>Advance Payment</th><th>Balance</th></tr></thead><tbody>${collectContractProducts().map(r=>'<tr>'+[0,1,4,5,7,8,9].map(i=>'<td>'+(i>=5?'$ '+money(r[i]):escContract(r[i]))+'</td>').join('')+'</tr>').join('')}</tbody></table>
   ${contractFreightPdf()}
   <h2>Required Documents</h2><table><thead><tr><th>Document</th><th>Original</th><th>Copies</th><th>Required</th><th>Observation / Requirement</th></tr></thead><tbody>${docRows}</tbody></table>
-  <h2>Bank Details</h2>${renderPdfBankDetails(window.selectedBankData)}
+  <div class="contract-bank-section"><h2>Bank Details</h2>${renderPdfBankDetails(window.selectedBankData)}</div>
   <h2>Standard Clauses</h2><div class="terms">${escContract(standardClauses)}</div>
   ${specialClauses?'<h2>Special / Additional Clauses</h2><div class="terms">'+escContract(specialClauses)+'</div>':''}
   <h2>Signatures</h2>
