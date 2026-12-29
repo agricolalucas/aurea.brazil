@@ -160,16 +160,86 @@
     return species.length === 1 ? species[0][1] : '';
   }
 
+
+  // Translate only recognized product names; never infer a different commodity.
+  const phytoNameKey = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+  const phytoCountryPairs = [
+    ['EGYPT','EGITO','EG'],['BRAZIL','BRASIL','BR'],['TURKEY','TURQUIA','TR','TÜRKIYE'],
+    ['UNITED ARAB EMIRATES','EMIRADOS ÁRABES UNIDOS','AE','UAE'],['INDIA','ÍNDIA','IN'],
+    ['CHINA','CHINA','CN'],['VIETNAM','VIETNÃ','VN','VIET NAM','VIETNAME'],
+    ['SPAIN','ESPANHA','ES'],['GERMANY','ALEMANHA','DE'],['FRANCE','FRANÇA','FR'],
+    ['UNITED STATES','ESTADOS UNIDOS','US','USA','UNITED STATES OF AMERICA'],
+    ['PORTUGAL','PORTUGAL','PT'],['KUWAIT','KUWAIT','KW','KUAIT'],
+    ['PERU','PERU','PE'],['INDONESIA','INDONÉSIA','ID'],['ARGENTINA','ARGENTINA','AR'],
+    ['PARAGUAY','PARAGUAI','PY'],['URUGUAY','URUGUAI','UY'],['CHILE','CHILE','CL'],
+    ['UNITED KINGDOM','REINO UNIDO','GB','UK'],['SAUDI ARABIA','ARÁBIA SAUDITA','SA'],
+    ['SOUTH AFRICA','ÁFRICA DO SUL','ZA'],['SOUTH KOREA','COREIA DO SUL','KR'],
+    ['JAPAN','JAPÃO','JP'],['MEXICO','MÉXICO','MX'],['NETHERLANDS','PAÍSES BAIXOS','NL','HOLLAND','HOLANDA']
+  ];
+  const phytoCountry = value => {
+    const raw=String(value??'').trim(); if(!raw)return '';
+    const key=phytoNameKey(raw);
+    const pair=phytoCountryPairs.find(row=>row.some(name=>phytoNameKey(name)===key));
+    if(pair)return pair[0]+'/'+pair[1];
+    if(raw.includes('/'))return raw;
+    // Match other country names in either language using locale region data.
+    try {
+      const en=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
+      const pt=new Intl.DisplayNames(['pt-BR'],{type:'region',fallback:'none'});
+      for(let a=65;a<=90;a++)for(let b=65;b<=90;b++){
+        const code=String.fromCharCode(a,b), english=en.of(code), portuguese=pt.of(code);
+        if(english&&portuguese&&[code,english,portuguese].some(name=>phytoNameKey(name)===key))
+          return english.toUpperCase()+'/'+portuguese.toUpperCase();
+      }
+    } catch (_) {}
+    return raw;
+  };
+  const phytoProductPairs = [
+    ['POPCORN','MILHO PIPOCA','POP CORN','POPCORN MAIZE','MILHO DE PIPOCA','MILHO PARA PIPOCA'],
+    ['PEANUTS','AMENDOIM','PEANUT','PENAUTS','GROUNDNUTS'],
+    ['BRAZILIAN RAW PEANUT','AMENDOIM CRU BRASILEIRO','BRAZILIAN RAW PEANUTS'],
+    ['RAW PEANUTS','AMENDOIM CRU','RAW PEANUT'],
+    ['BLANCHED PEANUTS','AMENDOIM BLANCHEADO','BLANCHED PEANUT'],
+    ['IN-SHELL PEANUTS','AMENDOIM COM CASCA','INSHELL PEANUTS','PEANUTS IN SHELL'],
+    ['SESAME','GERGELIM','SESAME SEEDS','SEMENTES DE GERGELIM'],
+    ['HULLED SESAME','GERGELIM DESCASCADO','HULLED SESAME SEEDS'],
+    ['NATURAL SESAME','GERGELIM NATURAL','NATURAL SESAME SEEDS'],
+    ['ROASTED SESAME','GERGELIM TORRADO','ROASTED SESAME SEEDS'],
+    ['BLACK SESAME','GERGELIM PRETO','BLACK SESAME SEEDS'],
+    ['CHIA','CHIA','CHIA SEEDS','SEMENTES DE CHIA'],
+    ['GREEN MUNG BEANS','FEIJÃO MUNGO VERDE','GREEN MUNG','MUNG BEANS','MUNG BEAN','FEIJÃO MUNGO'],
+    ['BLACK MATPE','FEIJÃO MUNGO PRETO','BLACK MAPTE','BLACK GRAM','BLACK MUNG'],
+    ['COWPEA','FEIJÃO CAUPI','COWPEAS','FEIJÃO DE CORDA'],
+    ['BLACK EYE BEANS','FEIJÃO FRADINHO','BLACK EYED PEAS','BLACK EYE BEAN'],
+    ['BROWN EYE BEANS','FEIJÃO CAUPI OLHO MARROM','BROWN EYE BEAN'],
+    ['BLACK BEANS','FEIJÃO PRETO','BLACK BEAN'],
+    ['DARK BEANS','FEIJÃO ESCURO','DARK BEAN'],
+    ['RED KIDNEY BEANS','FEIJÃO VERMELHO','RED KIDNEY BEAN'],
+    ['DARK RED KIDNEY BEANS','FEIJÃO VERMELHO ESCURO','DARK RED KIDNEY BEAN'],
+    ['LIGHT SPECKLED KIDNEY BEANS','FEIJÃO RAJADO CLARO','LSKB'],
+    ['LIGHT KIDNEY BEANS','FEIJÃO CLARO'],
+    ['CRANBERRY BEANS','FEIJÃO CRANBERRY','CRANBERRY BEAN'],
+    ['ADZUKI BEANS','FEIJÃO AZUKI','ADZUKI','AZUKI','ADUKI'],
+    ['CARIOCA BEANS','FEIJÃO CARIOCA','CARIOCA']
+  ];
+  const phytoProduct = value => {
+    const raw=String(value??'').trim(); if(!raw)return '';
+    const key=phytoNameKey(raw);
+    const pair=phytoProductPairs.find(row=>row.some(name=>phytoNameKey(name)===key));
+    return pair ? pair[0]+' / '+pair[1] : raw;
+  };
+  const phytoPdfTitle = order => '06. PHYTOSANITARY CERTIFICATE_PO '+String(order??'').trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-');
+
   function phyto(d, language='bilingual') {
     const {details, program} = d;
     const pt = language === 'pt';
     const label = text => pt ? text.split(' / ')[0] : text;
-    const phytoField = (name,value,cls='') => field(label(name),value,cls);
-    const phytoBand = name => band(label(name));
-    const portugueseCountry = value => {
-      const names={BRAZIL:'BRASIL',EGYPT:'EGITO',TURKEY:'TURQUIA','UNITED ARAB EMIRATES':'EMIRADOS ÁRABES UNIDOS',INDIA:'ÍNDIA',CHINA:'CHINA',VIETNAM:'VIETNÃ','VIET NAM':'VIETNÃ',SPAIN:'ESPANHA',GERMANY:'ALEMANHA',FRANCE:'FRANÇA','UNITED STATES':'ESTADOS UNIDOS',PORTUGAL:'PORTUGAL',KUWAIT:'KUWAIT'};
-      return pt ? names[String(value||'').trim().toUpperCase()]||value : value;
+    const phytoField = (name,value,cls='') => {
+      const markup=field(label(name),value,cls);
+      return /^1\. Para:/.test(name) ? markup.replace('data-broker-field="'+esc(label(name))+'"','data-broker-field="País de destino (EN/PT)"') : markup;
     };
+    const phytoBand = name => band(label(name));
+    const portugueseCountry = phytoCountry;
     const localizedParty = (company={}, ...extra) => pt ? lines(company.company,company.address,portugueseCountry(company.country),labeled('IDENTIFICAÇÃO FISCAL',company.tax),labeled('TEL.',company.phone),labeled('E-MAIL',company.email),labeled('CONTATO',company.contact),...extra) : party(company,...extra);
     const transport = details.transport_mode || (d.containerCount || d.vessel ? 'MARITIME' : '');
     const localTransport = pt ? ({MARITIME:'MARÍTIMO',SEA:'MARÍTIMO',ROAD:'RODOVIÁRIO',AIR:'AÉREO',RAIL:'FERROVIÁRIO'}[String(transport).trim().toUpperCase()]||transport) : transport;
@@ -209,7 +279,7 @@
         </div>
         <div class="grid two consignments">
           ${phytoField('7. Número e descrição dos volumes / Number and description of packages', packages)}
-          ${phytoField('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(d.originProduct, labeled(label('PESO LÍQUIDO / NET WEIGHT'), net)))}
+          ${phytoField('8. Nome do produto e quantidade declarada / Name of produce and quantity declared', lines(phytoProduct(d.originProduct), labeled(label('PESO LÍQUIDO / NET WEIGHT'), net)))}
           ${phytoField('9. Marcas distintivas / Distinguishing marks', lines([labeled(label('NAVIO / VESSEL'), d.vessel), labeled(label('VIAGEM / VOYAGE'), d.voyage), labeled('BL', d.bill)].filter(Boolean).join(' · '), labeled(pt?'CONTÊINERES':'CONTAINERS', d.containerList)))}
           ${phytoField('10. Nome científico dos vegetais / Botanical name of plants', contractBotanicalName(d.originProduct, details.botanical_name))}
         </div>
@@ -364,7 +434,7 @@
       const data = await certificateData(order);
       if (preview.closed) return;
       preview.document.open();
-      preview.document.write(certificateHtml(title + ' ' + order.order, render(data), paper, kind==='phyto_pt'?'pt-BR':'en'));
+      preview.document.write(certificateHtml(kind==='phyto'||kind==='phyto_pt'?phytoPdfTitle(order.order):title + ' ' + order.order, render(data), paper, kind==='phyto_pt'?'pt-BR':'en'));
       preview.document.close();
       await window.aesBrokerPdfEditor.attach(preview, {toolbar: '.print', order: order.order, kind, openEditor});
     } catch (error) {
