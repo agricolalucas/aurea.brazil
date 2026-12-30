@@ -2196,9 +2196,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <button type="button" class="btn" onclick="resetReleaseFilters()">Limpar filtros</button>
     <span id="aesReleaseFilterCount" class="sub" aria-live="polite"></span>
   </div><div class="tablewrap"><table id="aesReleasingTable">
-    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Dispatch Place</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th data-no-translate>RUC</th><th>Note</th></tr></thead>
+    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Local de Embarque</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th data-no-translate>RUC</th><th>Note</th></tr></thead>
     <tbody><tr>
-      <td>EX-1026</td><td>BK001</td><td>40'HC</td><td>10</td><td>14 days</td><td>Paranaguá</td>
+      <td>EX-1026</td><td>BK001</td><td>40'HC</td><td>10</td><td>14 days</td><td>—</td>
       <td style="background:#dcfce7;border-left:3px solid #16a34a"><b>15/09</b><div class="sub">Done</div></td>
       <td style="background:#dcfce7;border-left:3px solid #16a34a"><b>16/09</b><div class="sub">Done</div></td>
       <td style="background:#dbeafe;border-left:3px solid #2563eb"><b>18/09</b><div class="sub">Last Update</div></td>
@@ -5629,6 +5629,8 @@ function syncStartTruckLoading(order,date){
   const place=document.getElementById('loadingPlace-'+order);
   if(start)start.textContent=loading.date?isoToBR(loading.date):'—';
   if(place)place.textContent=loading.place||'—';
+  const releasePlace=document.getElementById('releaseLoadingPlace-'+order);
+  if(releasePlace)releasePlace.textContent=loading.place||'—';
   const stuffing=aesStuffingStageData(order);
   const stuffingDate=document.getElementById('loadingStuffingDate-'+order);
   const stuffingPlace=document.getElementById('loadingStuffingPlace-'+order);
@@ -5636,7 +5638,8 @@ function syncStartTruckLoading(order,date){
   if(stuffingPlace)stuffingPlace.textContent=stuffing.place||'—';
 }
 function syncAllStartTruckLoading(){
-  document.querySelectorAll('#loading tr[data-order]').forEach(row=>syncStartTruckLoading(row.dataset.order));
+  const orders=new Set([...document.querySelectorAll('#loading tr[data-order], #aesReleasingTable tr[data-order]')].map(row=>row.dataset.order));
+  orders.forEach(order=>syncStartTruckLoading(order));
 }
 function saveScheduleProgramming(){
   const info=selectedScheduleInfo(), date=document.getElementById('shipDate')?.value;
@@ -11549,7 +11552,6 @@ Logistics Team|Equipe de logística
 Commercial Team|Equipe comercial
 Finance Team|Equipe financeira
 Management|Gerência
-Dispatch Place|Local de expedição
 Empty Release Date|Data de liberação do contêiner vazio
 Earliest Receiving Date|Primeira data de recebimento
 CY / Port Cut-off|Prazo limite do terminal / porto
@@ -13924,7 +13926,8 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      Object.assign(tr.dataset,{order,booking:b.number||'',etd,product:c.product||''});
      cell(tr,order);cell(tr,releaseHasBooking(b.number)?b.number:'Aguardando booking');cell(tr,b.brCntrType||d.contractContainerType||'—');
      cell(tr,b.brCntrAmount||d.contractQtyContainer||'—');
-     cell(tr,b.brConfirmedFreeTime?b.brConfirmedFreeTime+' days':'—');cell(tr,p.pickupDepot||p.containerPickupDepot||c.port_of_loading||'—');
+     cell(tr,b.brConfirmedFreeTime?b.brConfirmedFreeTime+' days':'—');
+     const loadingPlace=cell(tr,aesLoadingStageData(order,p).place||'—');loadingPlace.id='releaseLoadingPlace-'+order;
      for(const value of [b.brEmptyRelease,p.date,p.stuffingDate||p.containerStuffingDate,p.mapaPositionDate,
        p.fumigationDate,p.conclusionDate||p.fumigationConclusionDate,b.brDraftDeadline,b.brDocsCutoff,
        b.brConfirmedFreeTime?fmtDate(b.brETA):'',etd])cell(tr,fmtDate(value));
