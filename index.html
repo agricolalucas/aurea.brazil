@@ -526,6 +526,7 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #financeTable .aes-fin-mini-kind{display:block;width:max-content;max-width:105px;padding:2px 4px;margin:3px 0 0;font-size:8px!important;line-height:1.1;font-weight:700;letter-spacing:0;white-space:nowrap}
 #financeTable td select{width:110px!important;min-width:0!important;max-width:110px;min-height:29px;padding:3px 4px;font-size:10px}
 #financeTable td .btn{min-height:27px;padding:4px 7px;font-size:10px;margin:0}
+#financeTable .aes-fin-eta-alert{display:block;max-width:145px;white-space:normal;line-height:1.25;background:#fff1f2;color:#a61b1b;border:1px solid #fecaca;border-radius:4px;margin-top:4px;padding:3px 5px;font-size:9px;font-weight:700}
 </style>
 <link rel="stylesheet" href="css/brokerage-table-fix.css">
 <style>
@@ -7727,6 +7728,34 @@ function selectFinanceBooking(button){
   }
   filterFinance();
 }
+function aesFinanceEtaValue(...values){
+  for(const value of values){
+    const parsed=parseShippingForecast(value);
+    if(parsed)return parsed.start===parsed.deadline?parsed.deadline:parsed.start.slice(0,7);
+  }
+  return '';
+}
+function aesFinanceEtaLabel(value){
+  return parseShippingForecast(value)?.label||'—';
+}
+function aesFinanceEtaWarning(eta,today,balanceCents,isReceivable,hasBooking,isOcean){
+  if(!isReceivable||!hasBooking||!isOcean||!(balanceCents>0))return '';
+  const parsed=parseShippingForecast(eta);
+  if(!parsed||parsed.start!==parsed.deadline)return '';
+  const days=daysBetween(parsed.deadline,today);
+  if(!Number.isFinite(days)||days<0)return '';
+  return days===0?'ETA hoje · saldo pendente':days+' '+(days===1?'dia':'dias')+' após ETA · saldo pendente';
+}
+function aesRenderFinanceEtaWarning(row,today,balanceCents){
+  const statusCell=row.cells[11];
+  if(!statusCell||!row.dataset.order)return;
+  const warning=aesFinanceEtaWarning(row.dataset.financeEta,today,balanceCents,row.dataset.kind!=='purchase',aesValidContractBooking(row.cells[4]?.textContent),row.dataset.financeTransportation==='Ocean Freight');
+  let badge=statusCell.querySelector('.aes-fin-eta-alert');
+  if(!warning){badge?.remove();return;}
+  if(!badge){badge=document.createElement('small');badge.className='aes-fin-eta-alert';badge.setAttribute('data-no-translate','');statusCell.append(badge);}
+  badge.textContent=warning;
+  badge.title='Contagem a partir da chegada prevista (ETA), não comprovação de chegada nem vencimento contratual.';
+}
 function filterFinance(){
   const tab=document.querySelector('#financeBookingTabs [aria-pressed="true"]')?.dataset.financeBooking||'all';
   const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cuiaba'});
@@ -7744,6 +7773,7 @@ function filterFinance(){
     const kindOK=!kind||kind===rowKind||(kind==='receivable'&&rowKind!=='purchase');
     const balance=Number(row.dataset.balance??String(row.cells[7]?.textContent||'').replace(/[^0-9.-]/g,''));
     const balanceCents=Math.round(balance*100);
+    aesRenderFinanceEtaWarning(row,today,balanceCents);
     const invoice=Number(String(row.cells[5]?.textContent||'').replace(/[^0-9.-]/g,''));
     const statusOK=status==='Outstanding'?(balanceCents>0):status==='Received'?(balanceCents<=0&&invoice>0):status==='Partial'?(rowKind!=='purchase'&&balanceCents>0):status==='PartialPayable'?(rowKind==='purchase'&&balanceCents>0):(!status||row.dataset.status===status);
     const group=financeReceivableGroup(row,today);
@@ -14038,12 +14068,16 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      const number=booked.number||'—';
      row.dataset.onboardDate=booked.onBoardDate||'';
      if(row.cells[4].textContent!==number)row.cells[4].textContent=number;
+     row.dataset.financeEta=aesFinanceEtaValue(booked.brETA,booked.brEta,booked.eta,schedule(order).eta,contract.details?.eta);
+     row.dataset.financeTransportation=resolveContractTransportation(contract.details);
+     if(row.cells[10])row.cells[10].textContent=aesFinanceEtaLabel(row.dataset.financeEta);
    }
    window.filterBrokerOrders?.();
    window.filterFinance?.();
  }
  function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();refreshBrokerAndFinanceBookings();window.aesRefreshBookingAlerts?.()}
  window.addEventListener('aes-booking-document-saved',renderAll);
+ window.addEventListener('aes-shipping-program-updated',refreshBrokerAndFinanceBookings);
  async function refresh(){
    const client=window.aesSharedClient,request=++busy;if(!client||$('aesAuthGate')?.style.display!=='none')return;
    const [c,n]=await Promise.all([
@@ -14151,11 +14185,12 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      else window.financeData[order].invoice=invoice;
      const received=amount(d.received),fx=amount(d.fxClosed),pending=Math.max(0,invoice-received),fxPending=Math.max(0,invoice-fx);
      Object.assign(fr.dataset,{order,importer,exporter:names?.[c.exporter_id]||'',status:pending===0&&invoice>0?'Received':received>0?'Partial':'Pending',fx:fxPending===0&&invoice>0?'Closed':fx>0?'Partial':'Open'});
-     const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=(details.due_number??details.due)||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=details.eta||saved.brEta||booking.eta||'—';
+     const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=(details.due_number??details.due)||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=aesFinanceEtaValue(saved.brETA,saved.brEta,saved.eta,booking.brETA,booking.brEta,booking.eta,getShippingPrograms().find(p=>p.order===order)?.eta,details.eta);
+     fr.dataset.financeEta=eta;fr.dataset.financeTransportation=resolveContractTransportation(details);
      Object.assign(fr.dataset,{nfe,due,access,maturity,onboardDate:saved.onBoardDate||booking.onBoardDate||''});
      td(fr,order);td(fr,nfe);td(fr,product);td(fr,importer);td(fr,number);td(fr,window.usd(invoice));
      for(const [id,value] of [[`finReceived-${order}`,window.usd(received)],[`finPending-${order}`,window.usd(pending)]])td(fr,value).id=id;
-     td(fr,window.usd(Math.max(0,pending-(d.hedges||[]).filter(x=>x.status!=='Settled'&&x.status!=='Cancelled').reduce((sum,x)=>sum+amount(x.amount),0))));td(fr,maturity);td(fr,eta);
+     td(fr,window.usd(Math.max(0,pending-(d.hedges||[]).filter(x=>x.status!=='Settled'&&x.status!=='Cancelled').reduce((sum,x)=>sum+amount(x.amount),0))));td(fr,maturity);td(fr,aesFinanceEtaLabel(eta));
      const statusCell=td(fr,''),statusSelect=document.createElement('select');statusSelect.id=`finStatus-${order}`;statusSelect.setAttribute('aria-label','Situação financeira '+order);statusSelect.style.minWidth='155px';
      for(const [value,label] of [['Pending','Pendente'],['Partial','Parcial'],['Received','Recebido'],['Financiamento RTS','Financiamento RTS']])statusSelect.add(new Option(label,value));
      statusSelect.value=details.finance_status||fr.dataset.status;fr.dataset.status=statusSelect.value;statusCell.append(statusSelect);
@@ -17681,7 +17716,9 @@ window.addEventListener('aes-contracts-updated',e=>{const select=$('finHedgeOrde
      tr.dataset.onboardDate=deal.sale_flow?.si?.onBoardDate||deal.purchase_flow?.si?.onBoardDate||'';
      add(tr,'—');add(tr,commercial.product||deal.product||'—');add(tr,party);add(tr,String(bookingNumber??'').trim()||'—');
      [total,paid,balance,balance].forEach(v=>add(tr,money(v,deal.currency)));
-     add(tr,'—');add(tr,'—');
+     tr.dataset.financeEta=aesFinanceEtaValue(flow?.si?.eta,flow?.si?.brETA,flow?.si?.brEta);
+     tr.dataset.financeTransportation=resolveContractTransportation({contractTransportation:flow?.si?.transportation||flow?.commercial?.transportation});
+     add(tr,'—');add(tr,aesFinanceEtaLabel(tr.dataset.financeEta));
      // Situação editável, independente para COMPRA e REVENDA.
      const statusTd=tr.insertCell();
      const statusControl=document.createElement('select');
