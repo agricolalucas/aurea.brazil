@@ -5581,13 +5581,34 @@ function renderShippingCalendar(){
   }
   h+='</div>';grid.innerHTML='<div style="overflow-x:auto">'+h+'</div>';
 }
+function aesLoadingStageData(order,program,records){
+  const key=value=>String(value??'').trim().toUpperCase();
+  const isLoading=stage=>['DATE LOADING','DATA CARREGAMENTO','DATA DE CARREGAMENTO'].includes(key(stage));
+  if(!key(order))return {date:'',place:''};
+  if(!program)program=getShippingPrograms().find(item=>key(item.order)===key(order))||{};
+  if(!records){try{records=window.aesOperationalCalendar.read('aes_schedule_tasks_v1')||[]}catch{records=[]}}
+  const related=records.filter(task=>key(task.order)===key(order));
+  const removed=new Set(related.filter(task=>isLoading(task.calendarRemovedStage)).map(task=>String(task.date||'')));
+  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''));
+  const candidates=related.filter(task=>!task.calendarRemovedStage&&isLoading(task.stage)&&validDate(task.date)&&!removed.has(task.date))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const clean=value=>String(value??'').trim().replace(/^LOCAL\s+DE\s+EMBARQUE\s*:\s*/i,'').trim();
+  const task=candidates[0];
+  if(task)return {date:task.date,place:clean(task.description)||clean(task.owner)};
+  // Legacy programming records are only a fallback when no explicit loading task was saved.
+  const date=program.shipDate||program.date||'';
+  if(removed.has(date)||!validDate(date))return {date:'',place:''};
+  return {date,place:clean(program.loadingPlace)||clean(program.programLoadingPlace)};
+}
 function syncStartTruckLoading(order,date){
-  // Data Embarque e Start Truck Loading são o mesmo evento/data.
-  const cell=document.getElementById('startTruckLoading-'+order);
-  if(cell) cell.textContent=date?isoToBR(date):'—';
+  const loading=aesLoadingStageData(order);
+  const start=document.getElementById('startTruckLoading-'+order);
+  const place=document.getElementById('loadingPlace-'+order);
+  if(start)start.textContent=loading.date?isoToBR(loading.date):'—';
+  if(place)place.textContent=loading.place||'—';
 }
 function syncAllStartTruckLoading(){
-  getShippingPrograms().forEach(x=>syncStartTruckLoading(x.order,x.date));
+  document.querySelectorAll('#loading tr[data-order]').forEach(row=>syncStartTruckLoading(row.dataset.order));
 }
 function saveScheduleProgramming(){
   const info=selectedScheduleInfo(), date=document.getElementById('shipDate')?.value;
@@ -6073,8 +6094,12 @@ function openTruckModal(contractNumber, editIndex=null){
     document.getElementById('truckSaveBtn').textContent='Salvar Alterações';
   }else{
     // Quando existir local já definido na Programação, ele é trazido como sugestão.
-    const programmed=document.getElementById('programLoadingPlace');
-    if(programmed && programmed.value) document.getElementById('truckLoadingPlace').value=programmed.value;
+    const programmed=aesLoadingStageData(window.currentTruckContract);
+    if(programmed.place){
+      const input=document.getElementById('truckLoadingPlace');input.value=programmed.place;
+      const matches=(window.aesContractUserRecords||[]).filter(company=>String(company.name||'').trim().toLowerCase()===programmed.place.toLowerCase());
+      if(matches.length===1&&matches[0].id)input.dataset.companyId=matches[0].id;
+    }
     document.getElementById('truckSaveBtn').textContent='Salvar Caminhão';
   }
   document.getElementById('truckGrossWeight').readOnly=false;
@@ -10735,7 +10760,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
       fumigationTime:g('fumigationTime'),conclusionTime:g('fumigationConclusionTime'),lpcoResponsible:g('lpcoResponsible'),updatedAt:new Date().toISOString()
     }); savePrograms(a);
   }
-  function syncLoading(){programs().forEach(r=>{const d=document.getElementById('loadingStuffingDate-'+r.order),p=document.getElementById('loadingPlace-'+r.order);if(d)d.textContent=r.stuffingDate?br(r.stuffingDate):'—';if(p)p.textContent=r.loadingPlace||r.stuffingPlace||'—';});window.applyLoadingFilters?.();}
+  function syncLoading(){programs().forEach(r=>{const d=document.getElementById('loadingStuffingDate-'+r.order);if(d)d.textContent=r.stuffingDate?br(r.stuffingDate):'—';});syncAllStartTruckLoading();window.applyLoadingFilters?.();}
   function mount(){
     if(document.getElementById('scheduledOrdersListCard'))return;const section=document.getElementById('schedule');if(!section)return;const cards=section.querySelectorAll('.card');if(!cards.length)return;
     const card=document.createElement('div');card.className='card';card.id='scheduledOrdersListCard';
@@ -12879,7 +12904,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     window.aesOperationalCalendar.save(KEY,records);
     const form=$('aesStageTaskForm');
     if(task.id&&form.dataset.editId===task.id){form.hidden=true;form.dataset.editId='';}
-    render();window.aesRenderScheduleSummary?.();
+    render();window.aesRenderScheduleSummary?.();syncAllStartTruckLoading();
     window.notify?.('Atividade removida de Serviços e Calendário.');
   }
   const transferTask=(items,current)=>[...items].reverse().find(task=>task.order===current&&task.stage===transferStage);
@@ -13408,7 +13433,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       $('aesStageTaskForm').dataset.editId='';
       persistTasks(next,[activityKey(current,stage,date)]);selected=date;cursor=new Date(date+'T12:00:00');
       $('aesStageTaskForm').reset();$('aesTaskNewStage').hidden=true;$('aesStageTaskForm').hidden=true;
-      applyStage(date,stage,location&&description===location.description?'':description);render();window.aesRenderScheduleSummary?.();window.notify?.(existing?'Tarefa atualizada.':'Tarefa adicionada. Calendário e Scheduling atualizados.');
+      applyStage(date,stage,location&&description===location.description?'':description);render();window.aesRenderScheduleSummary?.();syncAllStartTruckLoading();window.notify?.(existing?'Tarefa atualizada.':'Tarefa adicionada. Calendário e Scheduling atualizados.');
     };
     for(const id of ['origin','destination'])$(id).addEventListener('input',toggleAdd);
     $('scheduleAddUser').onclick=()=>{
@@ -13655,9 +13680,10 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      const total=cell(tr,qtyKg.toLocaleString('en-US')+' kg');total.id='loadingTotal-'+order;total.dataset.totalKg=str(qtyKg);
      const shipped=cell(tr,'0 kg');shipped.id='loadingShipped-'+order;
      const balance=cell(tr,qtyKg.toLocaleString('en-US')+' kg');balance.id='loadingBalance-'+order;
-     const start=cell(tr,fmtDate(p.date));start.id='startTruckLoading-'+order;
+     const loading=aesLoadingStageData(order,p);
+      const start=cell(tr,fmtDate(loading.date));start.id='startTruckLoading-'+order;
      const stuff=cell(tr,fmtDate(p.stuffingDate||p.containerStuffingDate));stuff.id='loadingStuffingDate-'+order;
-     const place=cell(tr,p.loadingPlace||p.programLoadingPlace||c.port_of_loading||'—');place.id='loadingPlace-'+order;
+     const place=cell(tr,loading.place);place.id='loadingPlace-'+order;
      cell(tr,p.stuffingPlace||p.containerStuffingPlace||'—');
      const actions=tr.insertCell();actions.append(button('+ Lançar Caminhão',()=>window.openTruckModal(order)));
      const summary=document.createElement('div');summary.id='truckSummary-'+order;summary.className='truck-control-summary';actions.append(summary);
