@@ -521,6 +521,8 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #financeTable th,#financeTable td{padding:6px 5px!important;vertical-align:middle;line-height:1.25}
 #financeTable th{font-size:9px;letter-spacing:0;white-space:normal}
 #financeTable td{white-space:nowrap}
+/* Vencimento duplicava o ETA; ocultar apenas na lista, preservando índices dos módulos integrados. */
+#financeTable thead th:nth-child(10),#financeTable tbody td:nth-child(10){display:none!important}
 #financeTable td:nth-child(3),#financeTable td:nth-child(4){white-space:normal;min-width:85px;max-width:155px;overflow-wrap:anywhere}
 #financeTable td:nth-child(1){min-width:96px}
 #financeTable .aes-fin-mini-kind{display:block;width:max-content;max-width:105px;padding:2px 4px;margin:3px 0 0;font-size:8px!important;line-height:1.1;font-weight:700;letter-spacing:0;white-space:nowrap}
@@ -4343,7 +4345,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div id="financeOrderListHeader">
       <h2>Ordens · posição financeira</h2>
       <div id="financeBookingTabs" role="group" aria-label="Posição dos recebíveis">
-        <button type="button" class="btn primary" data-finance-booking="shipped" aria-pressed="true" aria-controls="financeTable" onclick="selectFinanceBooking(this)" data-no-translate>A receber embarcado</button>
+        <button type="button" class="btn primary" data-finance-booking="shipped" aria-pressed="true" aria-controls="financeTable" onclick="selectFinanceBooking(this)" title="Inclui ordens com saldo e ETA atingido, mesmo sem confirmação de embarque" data-no-translate>A receber embarcado / ETA atingido</button>
         <button type="button" class="btn" data-finance-booking="without" aria-pressed="false" aria-controls="financeTable" onclick="selectFinanceBooking(this)" data-no-translate>A receber sem booking</button>
         <button type="button" class="btn" data-finance-booking="all" aria-pressed="false" aria-controls="financeTable" onclick="selectFinanceBooking(this)">Todas as ordens</button>
       </div>
@@ -7754,20 +7756,27 @@ function aesRenderFinanceEtaWarning(row,today,balanceCents){
   if(!warning){badge?.remove();return;}
   if(!badge){badge=document.createElement('small');badge.className='aes-fin-eta-alert';badge.setAttribute('data-no-translate','');statusCell.append(badge);}
   badge.textContent=warning;
-  badge.title='Contagem a partir da chegada prevista (ETA), não comprovação de chegada nem vencimento contratual.';
+  badge.title='Vencimento de controle financeiro pelo ETA cadastrado. Não comprova a chegada efetiva do navio.';
 }
-// AES_FINANCE_DUE_ORDER_V1: vencimento financeiro, sem confundir com ETA.
-function aesSortFinanceDueRows(){
+// AES_FINANCE_ETA_PRIORITY_V2: ETA do lançamento, ordem crescente e saldo pendente após ETA.
+function aesFinanceOrderEta(details={},saved={},program={}){
+  const booking=details.booking_request||{};
+  return aesFinanceEtaValue(saved.brETA,saved.brEta,saved.eta,booking.brETA,booking.brEta,booking.eta,program.eta,program.brETA,program.brEta,details.eta);
+}
+function aesFinanceEtaReached(row,today){
+  const parsed=parseShippingForecast(row.dataset.financeEta);
+  return row.dataset.kind!=='purchase'&&row.dataset.financeTransportation==='Ocean Freight'&&aesValidContractBooking(row.cells[4]?.textContent)&&!!parsed&&parsed.start===parsed.deadline&&parsed.deadline<=today;
+}
+function aesSortFinanceEtaRows(){
   const body=document.querySelector('#financeTable tbody');
   if(!body)return;
   const rows=Array.from(body.rows);
-  const key=row=>{
-    const parsed=parseShippingForecast(row.dataset.maturity)||parseShippingForecast(row.cells[9]?.textContent);
-    return parsed&&parsed.start===parsed.deadline?parsed.deadline:'';
-  };
-  const sorted=rows.map(row=>({row,due:key(row)})).sort((a,b)=>{
-    if(!a.due||!b.due)return a.due?-1:b.due?1:0;
-    return a.due.localeCompare(b.due);
+  const key=row=>parseShippingForecast(row.dataset.financeEta);
+  const sorted=rows.map(row=>({row,eta:key(row)})).sort((a,b)=>{
+    if(!a.eta||!b.eta)return a.eta?-1:b.eta?1:0;
+    const aExact=a.eta.start===a.eta.deadline,bExact=b.eta.start===b.eta.deadline;
+    if(aExact!==bExact)return aExact?-1:1;
+    return a.eta.start.localeCompare(b.eta.start);
   });
   sorted.forEach(({row},index)=>{
     if(body.rows[index]!==row)body.insertBefore(row,body.rows[index]||null);
@@ -7784,7 +7793,7 @@ function filterFinance(){
   const status=getVal('finFilterStatus');
   const fx=getVal('finFilterFx');
   const kind=getVal('finFilterKind');
-  aesSortFinanceDueRows();
+  aesSortFinanceEtaRows();
   let hasVisibleOrder=false;
   document.querySelectorAll('#financeTable tbody tr').forEach(row=>{
     const rowKind=row.dataset.kind||'export';
@@ -7799,7 +7808,8 @@ function filterFinance(){
       const currency=row.dataset.currency||'USD';
       totals[group].set(currency,(totals[group].get(currency)||0)+balanceCents);
     }
-    const bookingOK=tab==='all'||(group===tab&&balanceCents>0);
+    const etaDue=tab==='shipped'&&aesFinanceEtaReached(row,today);
+    const bookingOK=tab==='all'||((group===tab||etaDue)&&balanceCents>0);
     const ok=!!row.dataset.order && bookingOK && statusOK && kindOK && (!order||row.dataset.order.toLowerCase().includes(order)) &&
       (!importer||(row.dataset.importer||'').toLowerCase().includes(importer)) &&
       (!exporter||normalizeExporter(row.dataset.exporter).includes(exporter)) &&
@@ -14086,7 +14096,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      const number=booked.number||'—';
      row.dataset.onboardDate=booked.onBoardDate||'';
      if(row.cells[4].textContent!==number)row.cells[4].textContent=number;
-     row.dataset.financeEta=aesFinanceEtaValue(booked.brETA,booked.brEta,booked.eta,schedule(order).eta,contract.details?.eta);
+     row.dataset.financeEta=aesFinanceOrderEta(contract.details||{},saved[order]||{},schedule(order));
      row.dataset.financeTransportation=resolveContractTransportation(contract.details);
      if(row.cells[10])row.cells[10].textContent=aesFinanceEtaLabel(row.dataset.financeEta);
    }
@@ -14203,7 +14213,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      else window.financeData[order].invoice=invoice;
      const received=amount(d.received),fx=amount(d.fxClosed),pending=Math.max(0,invoice-received),fxPending=Math.max(0,invoice-fx);
      Object.assign(fr.dataset,{order,importer,exporter:names?.[c.exporter_id]||'',status:pending===0&&invoice>0?'Received':received>0?'Partial':'Pending',fx:fxPending===0&&invoice>0?'Closed':fx>0?'Partial':'Open'});
-     const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=(details.due_number??details.due)||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=aesFinanceEtaValue(saved.brETA,saved.brEta,saved.eta,booking.brETA,booking.brEta,booking.eta,getShippingPrograms().find(p=>p.order===order)?.eta,details.eta);
+     const details=c.details||{},nfe=details.nfe_number||details.nf_number||details.invoice_number||'—',due=(details.due_number??details.due)||'—',access=details.nfe_access_key||details.access_key||'—',maturity=details.payment_due_date||'—',eta=aesFinanceOrderEta(details,saved,getShippingPrograms().find(p=>p.order===order)||{});
      fr.dataset.financeEta=eta;fr.dataset.financeTransportation=resolveContractTransportation(details);
      Object.assign(fr.dataset,{nfe,due,access,maturity,onboardDate:saved.onBoardDate||booking.onBoardDate||''});
      td(fr,order);td(fr,nfe);td(fr,product);td(fr,importer);td(fr,number);td(fr,window.usd(invoice));
