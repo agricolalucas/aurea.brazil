@@ -6490,6 +6490,25 @@ function afterBookingRows(){
   return [...document.querySelectorAll('#afterShippingTable tbody tr[data-booking]')];
 }
 
+// AES_AFTER_ETA_UPCOMING_FIRST_V1: próximos ETAs primeiro, depois ETAs passados e datas indefinidas.
+function sortAfterShippingEta(today=contractIssueDateInCuiaba()){
+  const rows=afterBookingRows();
+  const key=row=>{
+    const eta=parseShippingForecast(row.dataset.eta);
+    if(!eta)return {rank:3,date:''};
+    if(eta.start!==eta.deadline)return {rank:2,date:eta.start};
+    return {rank:eta.deadline>=today?0:1,date:eta.deadline};
+  };
+  const sorted=rows.map(row=>({row,...key(row)})).sort((a,b)=>
+    a.rank-b.rank||(a.rank===1?b.date.localeCompare(a.date):a.date.localeCompare(b.date))
+  ).map(item=>item.row);
+  const body=document.querySelector('#afterShippingTable tbody');
+  if(body)sorted.forEach((row,index)=>{
+    if(body.rows[index]!==row)body.insertBefore(row,body.rows[index]||null);
+  });
+  return sorted;
+}
+
 function applyAfterFilters(){
   const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const filters=Object.fromEntries(afterFilterFields.map(field=>[field,getVal('afterFilter'+field)]));
@@ -6506,7 +6525,7 @@ function applyAfterFilters(){
   for(const [field,bad] of [['EtdFrom',invalidEtd],['EtdTo',invalidEtd],['EtaFrom',invalidEta],['EtaTo',invalidEta]]){
     const input=document.getElementById('afterFilter'+field);if(input)input.setAttribute('aria-invalid',String(bad));
   }
-  const rows=afterBookingRows();
+  const rows=sortAfterShippingEta();
   const visible=rows.filter(row=>{
     const matches=!invalid&&textFields.every(field=>includes(row,field)) &&
       matchesPortFilter(row.dataset.port,filters.Port) &&
@@ -6570,6 +6589,7 @@ function renderAfterDocsTracking(order,{courier,awb,arrival}={}){
 }
 function refreshAfterCountdown(){
   const today=contractIssueDateInCuiaba();
+  sortAfterShippingEta(today);
   for(const row of document.querySelectorAll('#afterShippingTable tbody tr[data-eta]')){
     const cell=row.querySelector('[data-after-countdown]');
     if(!cell)continue;
