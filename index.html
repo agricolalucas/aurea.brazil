@@ -7756,6 +7756,23 @@ function aesRenderFinanceEtaWarning(row,today,balanceCents){
   badge.textContent=warning;
   badge.title='Contagem a partir da chegada prevista (ETA), não comprovação de chegada nem vencimento contratual.';
 }
+// AES_FINANCE_DUE_ORDER_V1: vencimento financeiro, sem confundir com ETA.
+function aesSortFinanceDueRows(){
+  const body=document.querySelector('#financeTable tbody');
+  if(!body)return;
+  const rows=Array.from(body.rows);
+  const key=row=>{
+    const parsed=parseShippingForecast(row.dataset.maturity)||parseShippingForecast(row.cells[9]?.textContent);
+    return parsed&&parsed.start===parsed.deadline?parsed.deadline:'';
+  };
+  const sorted=rows.map(row=>({row,due:key(row)})).sort((a,b)=>{
+    if(!a.due||!b.due)return a.due?-1:b.due?1:0;
+    return a.due.localeCompare(b.due);
+  });
+  sorted.forEach(({row},index)=>{
+    if(body.rows[index]!==row)body.insertBefore(row,body.rows[index]||null);
+  });
+}
 function filterFinance(){
   const tab=document.querySelector('#financeBookingTabs [aria-pressed="true"]')?.dataset.financeBooking||'all';
   const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cuiaba'});
@@ -7767,6 +7784,7 @@ function filterFinance(){
   const status=getVal('finFilterStatus');
   const fx=getVal('finFilterFx');
   const kind=getVal('finFilterKind');
+  aesSortFinanceDueRows();
   let hasVisibleOrder=false;
   document.querySelectorAll('#financeTable tbody tr').forEach(row=>{
     const rowKind=row.dataset.kind||'export';
