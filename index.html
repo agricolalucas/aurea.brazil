@@ -5600,12 +5600,40 @@ function aesLoadingStageData(order,program,records){
   if(removed.has(date)||!validDate(date))return {date:'',place:''};
   return {date,place:clean(program.loadingPlace)||clean(program.programLoadingPlace)};
 }
+function aesStuffingStageData(order,program,records){
+  const key=value=>String(value??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s*\/\s*/g,' / ');
+  const isStuffing=stage=>['DATE UNLOADING / STUFFING CONTAINER','DATA UNLOADING / ESTUFAGEM','DATA UNLOADING / ESTUFAGEM CONTEINER','DATA DESEMBARQUE / ESTUFAGEM CONTEINER','DATA DE DESEMBARQUE / ESTUFAGEM CONTEINER'].includes(key(stage));
+  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''));
+  const clean=value=>{
+    const raw=String(value??'').trim();
+    const label=/^(?:local da estufagem dos cont[eê]ineres|local de descarga\s*\/\s*estufagem)\s*(?::\s*|$)/i;
+    return raw.replace(label,'').trim();
+  };
+  if(!key(order))return {date:'',place:''};
+  if(!program)program=getShippingPrograms().find(item=>key(item.order)===key(order))||{};
+  if(!records){try{records=window.aesOperationalCalendar.read('aes_schedule_tasks_v1')||[]}catch{records=[]}}
+  const related=records.filter(task=>key(task.order)===key(order));
+  const removed=new Set(related.filter(task=>isStuffing(task.calendarRemovedStage)).map(task=>String(task.date||'')));
+  const candidates=related.filter(task=>!task.calendarRemovedStage&&isStuffing(task.stage)&&validDate(task.date)&&!removed.has(task.date))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const legacyDate=program.containerStuffingDate||program.stuffingDate||'';
+  const legacyPlace=clean(program.containerStuffingPlace)||clean(program.stuffingPlace);
+  const task=candidates[0];
+  if(task)return {date:task.date,place:clean(task.description)||(task.date===legacyDate?legacyPlace:'')};
+  if(removed.has(legacyDate)||!validDate(legacyDate))return {date:'',place:''};
+  return {date:legacyDate,place:legacyPlace};
+}
 function syncStartTruckLoading(order,date){
   const loading=aesLoadingStageData(order);
   const start=document.getElementById('startTruckLoading-'+order);
   const place=document.getElementById('loadingPlace-'+order);
   if(start)start.textContent=loading.date?isoToBR(loading.date):'—';
   if(place)place.textContent=loading.place||'—';
+  const stuffing=aesStuffingStageData(order);
+  const stuffingDate=document.getElementById('loadingStuffingDate-'+order);
+  const stuffingPlace=document.getElementById('loadingStuffingPlace-'+order);
+  if(stuffingDate)stuffingDate.textContent=stuffing.date?isoToBR(stuffing.date):'—';
+  if(stuffingPlace)stuffingPlace.textContent=stuffing.place||'—';
 }
 function syncAllStartTruckLoading(){
   document.querySelectorAll('#loading tr[data-order]').forEach(row=>syncStartTruckLoading(row.dataset.order));
@@ -6098,6 +6126,12 @@ function openTruckModal(contractNumber, editIndex=null){
     if(programmed.place){
       const input=document.getElementById('truckLoadingPlace');input.value=programmed.place;
       const matches=(window.aesContractUserRecords||[]).filter(company=>String(company.name||'').trim().toLowerCase()===programmed.place.toLowerCase());
+      if(matches.length===1&&matches[0].id)input.dataset.companyId=matches[0].id;
+    }
+    const unloading=aesStuffingStageData(window.currentTruckContract);
+    if(unloading.place){
+      const input=document.getElementById('truckUnloadingPlace');input.value=unloading.place;
+      const matches=(window.aesContractUserRecords||[]).filter(company=>String(company.name||'').trim().toLowerCase()===unloading.place.toLowerCase());
       if(matches.length===1&&matches[0].id)input.dataset.companyId=matches[0].id;
     }
     document.getElementById('truckSaveBtn').textContent='Salvar Caminhão';
@@ -10760,7 +10794,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
       fumigationTime:g('fumigationTime'),conclusionTime:g('fumigationConclusionTime'),lpcoResponsible:g('lpcoResponsible'),updatedAt:new Date().toISOString()
     }); savePrograms(a);
   }
-  function syncLoading(){programs().forEach(r=>{const d=document.getElementById('loadingStuffingDate-'+r.order);if(d)d.textContent=r.stuffingDate?br(r.stuffingDate):'—';});syncAllStartTruckLoading();window.applyLoadingFilters?.();}
+  function syncLoading(){syncAllStartTruckLoading();window.applyLoadingFilters?.();}
   function mount(){
     if(document.getElementById('scheduledOrdersListCard'))return;const section=document.getElementById('schedule');if(!section)return;const cards=section.querySelectorAll('.card');if(!cards.length)return;
     const card=document.createElement('div');card.className='card';card.id='scheduledOrdersListCard';
@@ -13682,9 +13716,10 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      const balance=cell(tr,qtyKg.toLocaleString('en-US')+' kg');balance.id='loadingBalance-'+order;
      const loading=aesLoadingStageData(order,p);
       const start=cell(tr,fmtDate(loading.date));start.id='startTruckLoading-'+order;
-     const stuff=cell(tr,fmtDate(p.stuffingDate||p.containerStuffingDate));stuff.id='loadingStuffingDate-'+order;
+     const stuffing=aesStuffingStageData(order,p);
+     const stuff=cell(tr,fmtDate(stuffing.date));stuff.id='loadingStuffingDate-'+order;
      const place=cell(tr,loading.place);place.id='loadingPlace-'+order;
-     cell(tr,p.stuffingPlace||p.containerStuffingPlace||'—');
+     const unloadPlace=cell(tr,stuffing.place||'—');unloadPlace.id='loadingStuffingPlace-'+order;
      const actions=tr.insertCell();actions.append(button('+ Lançar Caminhão',()=>window.openTruckModal(order)));
      const summary=document.createElement('div');summary.id='truckSummary-'+order;summary.className='truck-control-summary';actions.append(summary);
      window.refreshTruckControl?.(order,false);
