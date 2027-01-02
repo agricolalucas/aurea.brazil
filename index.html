@@ -686,7 +686,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 .aes-agenda-table-wrap{max-height:430px;overflow:auto}.aes-agenda-day table{width:100%;min-width:0}
 .aes-agenda-day table th{white-space:normal;position:sticky;top:0;background:#f3f6fa}
 .aes-agenda-day table td{white-space:normal;vertical-align:top;padding:7px 8px;font-size:12px}
-.aes-agenda-day table td:first-child,.aes-agenda-day table td:nth-child(2){white-space:nowrap}
+.aes-agenda-day table td:first-child{white-space:nowrap}
 .aes-agenda-detail{font-size:11px;color:#52657b;margin-top:3px;overflow-wrap:anywhere}.aes-agenda-empty{padding:14px 16px;color:#52657b;margin:0}
 @media(max-width:950px){#aesDashboardAgenda{grid-template-columns:1fr}}
 </style>
@@ -13405,11 +13405,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(!rows.length)box.append(make('p','Nenhuma tarefa programada para este dia.','aes-agenda-empty'));
       else{
         const wrap=make('div',null,'aes-agenda-table-wrap'),table=make('table'),thead=table.createTHead(),header=thead.insertRow();
-        for(const title of ['Hora','Ordem','Tarefa / Local','Situação'])header.append(make('th',title));
+        for(const title of ['Ordem','Tarefa / Local','Situação'])header.append(make('th',title));
         const tbody=table.createTBody();
         for(const t of rows){
-          const tr=tbody.insertRow(),orderCell=tr.insertCell(),orderLabel=make('b',String(t.order||'—'));
-          orderCell.textContent=time(t)||'—';
+          const tr=tbody.insertRow(),orderLabel=make('b',String(t.order||'—'));
           tr.insertCell().append(orderLabel);
           const what=tr.insertCell();what.append(make('b',stage(t)));
           const detail=[taskDescription(t),t.owner].filter(Boolean).filter((v,j,a)=>a.indexOf(v)===j).join(' · ');
