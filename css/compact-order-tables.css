@@ -15,3 +15,6 @@ body table:not(#dashboard table) [id^="truckSummary-"] {margin-top:3px!important
 body table:not(#dashboard table) th[data-compact-number] {white-space:nowrap!important;line-height:1.15!important;padding:3px 4px!important;max-width:none!important;min-width:0!important}
 body table:not(#dashboard table) td {padding-left:4px!important;padding-right:4px!important}
 }
+
+/* Programação de Exportação: ocultar apenas a faixa de resumo das etapas. */
+#aesPlanFlow { display: none !important; }
