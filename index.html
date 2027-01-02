@@ -4792,9 +4792,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <th>Shipping Line</th>
             <th>Seal Number</th>
             <th>Tara (kg)</th>
-            <th>Peso líquido (kg)</th>
-            <th>Peso bruto (kg)</th>
-            <th>Sacos</th>
             <th>Retirada</th>
             <th>Free Time</th>
             <th>Free Time Utilizado</th>
@@ -7033,9 +7030,6 @@ function renderContainerRecords(order){
       '<td>'+escHtml(r.shippingLine||'—')+'</td>'+
       '<td>'+(r.seal?escHtml(r.seal):'—')+'</td>'+
       '<td class="oc-container-tare"></td>'+
-      '<td class="oc-container-net"></td>'+
-      '<td class="oc-container-gross"></td>'+
-      '<td class="oc-container-bags"></td>'+
       '<td>'+formatDateBR(r.pickupDate)+'</td>'+
       '<td>'+(r.freeTime||0)+' days</td>'+
       '<td><b>'+((det.used===null)?'—':det.used+' days')+'</b></td>'+
@@ -7071,8 +7065,6 @@ function renderContainerRecords(order){
     saveTare.setAttribute('aria-label','Salvar tara de '+r.number);
     saveTare.onclick=()=>saveContainerDetail(order,r.number,tare,saveTare,'tareKg',tare.value===''?null:tare.valueAsNumber,'Tara do contêiner');
     tr.querySelector('.oc-container-tare').append(tare,saveTare);
-    tr.dataset.fiscalContainer=r.number;
-    for(const selector of ['.oc-container-net','.oc-container-gross','.oc-container-bags'])tr.querySelector(selector).textContent='—';
     const actions=tr.querySelector('.oc-container-actions');
     for(const [label,action] of [['Editar',editContainerRecord],['Excluir',deleteContainerRecord]]){
       const button=document.createElement('button');
@@ -7086,17 +7078,7 @@ function renderContainerRecords(order){
     tbody.appendChild(tr);
   });
   updateOrderDetentionRisk(order);
-  const displayed=[...tbody.querySelectorAll('tr[data-fiscal-container]')];
-  if(displayed.length&&typeof aesLoadBrokerDocumentCargo==='function')aesLoadBrokerDocumentCargo({order},{silent:true}).then(weights=>{
-    const records=new Map(weights.allContainers.map(container=>[container.number,container]));
-    for(const row of displayed){
-      if(!row.isConnected||window.currentContainerOrder!==order)continue;
-      const cargo=records.get(row.dataset.fiscalContainer);
-      for(const [selector,key] of [['.oc-container-net','netWeightKg'],['.oc-container-gross','grossWeightKg'],['.oc-container-bags','bagCount']]){
-       const value=cargo?.[key];row.querySelector(selector).textContent=value==null?'—':Number(value).toLocaleString('pt-BR',{maximumFractionDigits:3});
-      }
-    }
-  }).catch(()=>{});
+
 }
 
 function saveContainerDetail(order,number,input,button,key,value,label){
@@ -19568,6 +19550,27 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 #after #afterShippingTable .after-port,#after #afterShippingTable .after-transport{margin-top:1px!important}
 @media(max-width:1150px){#after #afterFilterCard .after-filter-date-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:620px){#after #afterFilterCard .after-filter-date-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style id="aesContainerWideModal">
+#containerModal{padding:6px!important}
+#containerModal>.modalbox{width:100%!important;max-width:none!important;height:calc(100dvh - 12px)!important;max-height:calc(100dvh - 12px)!important;box-sizing:border-box;padding:10px!important;border-radius:8px;display:flex;flex-direction:column;overflow:auto}
+#containerModal>.modalbox>:not(.tablewrap){flex-shrink:0}
+#containerModal .pagehead{margin:0 0 6px!important}
+#containerModal .grid3{gap:6px!important}
+#containerModal .grid3 label{font-size:11px!important;margin-bottom:2px!important}
+#containerModal .grid3 :is(input,select){min-height:30px!important;height:30px!important;padding:3px 6px!important}
+#containerModal .grid3 .sub{font-size:11px!important;line-height:1.15!important;margin-top:2px}
+#containerModal .toolbar{margin-top:6px!important;gap:5px!important}
+#containerModal>.modalbox>.tablewrap{flex:1 1 auto;min-height:150px;margin-top:8px!important;width:100%;overflow:auto}
+#containerRecordsTable{width:100%;min-width:1240px;font-size:11px!important}
+#containerRecordsTable :is(th,td){padding:3px 5px!important;line-height:1.2!important;vertical-align:middle}
+#containerRecordsTable thead th{position:sticky;top:0;z-index:1;background:#e5edf7;white-space:normal}
+#containerRecordsTable td .btn{height:25px;min-height:25px!important;padding:2px 5px!important;font-size:10px!important}
+#containerRecordsTable td input{height:25px!important;min-height:25px!important;padding:2px 4px!important;font-size:11px!important}
+#containerRecordsTable .oc-container-tare input{width:72px!important}
+#containerRecordsTable .oc-terminal-delivery input{width:112px!important}
+@media(min-width:1100px){#containerModal .pagehead+.grid3{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:620px){#containerModal .grid3{grid-template-columns:minmax(0,1fr)}}
 </style>
 </body>
 </html>
