@@ -2243,7 +2243,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <label for="aesReleaseBookingFilter">Booking</label>
     <select id="aesReleaseBookingFilter" data-aes-no-search onchange="applyReleaseFilters()"><option value="booked" selected>Com booking</option><option value="pending">Aguardando booking</option><option value="all">Todos</option></select>
     <label for="aesReleaseEtdFilter">ETD</label>
-    <select id="aesReleaseEtdFilter" data-aes-no-search onchange="applyReleaseFilters()"><option value="active" selected>Não vencida / sem data</option><option value="past">ETD vencida</option><option value="missing">Sem ETD</option><option value="all">Todas as ETDs</option></select>
+    <select id="aesReleaseEtdFilter" data-aes-no-search onchange="applyReleaseFilters()"><option value="active">Não vencida / sem data</option><option value="past">ETD vencida</option><option value="missing">Sem ETD</option><option value="all" selected>Todas as ETDs</option></select>
     <button type="button" class="btn" onclick="resetReleaseFilters()">Limpar filtros</button>
     <span id="aesReleaseFilterCount" class="sub" aria-live="polite"></span>
   </div><div class="tablewrap"><table id="aesReleasingTable">
@@ -10958,7 +10958,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
       stuffingPlace:pick(stuffing.place,p.stuffingPlace,p.containerStuffingPlace),
       fumigationDate:dateFor(['Fumigação','Date of Fumigation'],fumigation.fumigationDate,p.fumigationDate),
       conclusionDate:dateFor(['Date of Conclusion','Data de aeração'],fumigation.conclusionDate,p.fumigationConclusionDate,p.conclusionDate),
-      mapaInspectionDate:dateFor(['Data Vistoria MAPA'],p.mapaInspectionDate),
+      mapaInspectionDate:dateFor(['Data Vistoria MAPA','Vistoria MAPA','Data de Vistoria MAPA'],p.mapaInspectionDate),
       transferDate:dateFor(['Full Container Transfer Date'],details.full_container_transfer_date,p.fullContainerTransferDate,p.transferDate)
     };
   }
@@ -14182,7 +14182,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
  }
  window.applyReleaseFilters=()=>{
    const body=$('aesReleasingTable')?.tBodies[0];if(!body)return;
-   const bookingFilter=$('aesReleaseBookingFilter')?.value||'booked',etdFilter=$('aesReleaseEtdFilter')?.value||'active';
+   const bookingFilter=$('aesReleaseBookingFilter')?.value||'booked',etdFilter=$('aesReleaseEtdFilter')?.value||'all';
    const terms=String($('aesReleaseSearch')?.value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean);
    const today=releaseToday(),rows=[...body.querySelectorAll('tr[data-order]')].sort((a,b)=>compareReleaseETD(a.dataset,b.dataset,today));let visible=0;
    const endRow=$('aesReleaseFilterEmpty');for(const row of rows)body.insertBefore(row,endRow||null);
@@ -14193,7 +14193,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
  window.resetReleaseFilters=()=>{
    if($('aesReleaseSearch'))$('aesReleaseSearch').value='';
    if($('aesReleaseBookingFilter'))$('aesReleaseBookingFilter').value='booked';
-   if($('aesReleaseEtdFilter'))$('aesReleaseEtdFilter').value='active';
+   if($('aesReleaseEtdFilter'))$('aesReleaseEtdFilter').value='all';
    window.applyReleaseFilters();
    refreshReleaseInvoiceNumbers();
  };
