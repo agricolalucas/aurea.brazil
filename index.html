@@ -13332,6 +13332,42 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     return filter.value;
   }
 
+
+  function dashboardBookingEvents(date){
+    let local={};try{local=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')||{}}catch{}
+    const fields=[
+      ['brConfirmDate','Confirmação do booking'],['brEmptyRelease','Liberação do vazio'],
+      ['brReceiving','Recebimento da carga'],['brCyCutoff','Deadline Carga'],
+      ['brSiCutoff','Deadline SI'],['brVgmCutoff','Prazo limite do VGM'],
+      ['brDraftDeadline','Deadline Draft'],['brDocsCutoff','Deadline Documentos'],
+      ['brETD','ETD – Embarque'],['brETA','ETA – Chegada']
+    ];
+    const out=[];
+    for(const c of window.aesPdfContracts||[]){
+      const order=c.order_number;if(!order||isCancelledExportContract(c))continue;
+      const details=c.details||{},saved=local[order]||{},contractBooking=details.booking_request||{};
+      const value=key=>Object.prototype.hasOwnProperty.call(saved,key)?saved[key]:contractBooking[key];
+      const number=value('brBookingNo')||contractBooking.booking_number||details.booking_number||'';
+      for(const [field,stage] of fields){
+        const raw=String(value(field)||'').trim(),match=raw.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?(?:$|:)/);
+        if(!match||match[1]!==date)continue;
+        out.push({order,date,stage,time:match[2]||'',description:['Booking'+(number?' '+number:''),value('brLine'),[value('brVessel'),value('brVoyage')].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),bookingField:field,booking:true,completed:false});
+      }
+    }
+    return out;
+  }
+  function dashboardMergeEvents(stageRows,bookingRows,date){
+    const names={brConfirmDate:['confirmacao do booking','data da confirmacao'],brEmptyRelease:['liberacao do vazio','empty release'],brReceiving:['recebimento da carga','receiving'],brCyCutoff:['deadline carga','cargo cut-off','cy cut-off','deadline / cut-off'],brSiCutoff:['deadline si','si cut-off'],brVgmCutoff:['prazo limite do vgm','deadline vgm','vgm cut-off'],brDraftDeadline:['deadline draft','deadline minuta','draft deadline','prazo da minuta'],brDocsCutoff:['deadline documentos','documents cut-off','docs cut-off'],brETD:['etd','embarque (etd)','etd – embarque','6. embarque (etd)'],brETA:['eta','chegada (eta)','eta – chegada','7. chegada (eta)']};
+    const norm=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const result=stageRows.flatMap(task=>task.fumigation&&task.fumigation.fumigationDate===date&&task.fumigation.conclusionDate===date&&!task.aeration?[{...task,dashboardFumigation:true},{...task,aeration:true}]:[task]);
+    for(const booking of bookingRows){
+      const equivalent=result.find(t=>t.order===booking.order&&names[booking.bookingField]?.includes(norm(t.stage)));
+      if(equivalent){if(!equivalent.time&&booking.time)equivalent.time=booking.time;continue;}
+      result.push(booking);
+    }
+    return result;
+  }
+
   function renderDashboardAgenda(){
     const root=$('aesDashboardAgenda');if(!root)return;
     const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
@@ -13344,9 +13380,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     const boxes=[];
     for(let i=0;i<2;i++){
       const date=new Date(day.getTime()+i*86400000),iso=date.toISOString().slice(0,10);
-      const rows=events(iso,all,planned,removed);
+      const rows=dashboardMergeEvents(events(iso,all,planned,removed),dashboardBookingEvents(iso),iso);
       const time=t=>t.fumigation?(t.aeration||t.fumigation.fumigationDate!==iso?t.fumigation.conclusionTime:t.fumigation.fumigationTime)||'':t.time||'';
-      const stage=t=>t.fumigation?(t.aeration||t.fumigation.fumigationDate!==iso?'Aeração':t.fumigation.conclusionDate===iso?'Fumigação / Aeração':'Fumigação'):(labels[t.stage]||t.stage);
+      const stage=t=>t.fumigation?(t.aeration||t.fumigation.fumigationDate!==iso?'Aeração':t.dashboardFumigation?'Fumigação':t.fumigation.conclusionDate===iso?'Fumigação / Aeração':'Fumigação'):(labels[t.stage]||t.stage);
       rows.sort((a,b)=>(time(a)||'99:99').localeCompare(time(b)||'99:99')||String(a.order).localeCompare(String(b.order),'pt-BR',{numeric:true})||String(a.stage).localeCompare(String(b.stage)));
       const box=make('section',null,'aes-agenda-day'+(i?'':' aes-agenda-today'));
       const head=make('div',null,'aes-agenda-date-head');
@@ -13364,7 +13400,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
           const what=tr.insertCell();what.append(make('b',stage(t)));
           const detail=[taskDescription(t),t.owner].filter(Boolean).filter((v,j,a)=>a.indexOf(v)===j).join(' · ');
           if(detail)what.append(make('div',detail,'aes-agenda-detail'));
-          const status=tr.insertCell();status.append(make('span',t.completed?'Concluída':'Pendente','badge '+(t.completed?'ok':'warn')));
+          const status=tr.insertCell();status.append(make('span',t.completed?'Concluída':t.booking?'Programada':'Pendente','badge '+(t.completed?'ok':t.booking?'info':'warn')));
         }
         wrap.append(table);box.append(wrap);
       }
@@ -13375,6 +13411,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   window.aesRenderDashboardAgenda=renderDashboardAgenda;
   setInterval(renderDashboardAgenda,60000);
   window.addEventListener('focus',renderDashboardAgenda);
+  window.addEventListener('aes-booking-document-saved',renderDashboardAgenda);
 
   function render(){
     renderDashboardAgenda();
@@ -14275,7 +14312,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    window.filterBrokerOrders?.();
    window.filterFinance?.();
  }
- function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();refreshBrokerAndFinanceBookings();window.aesRefreshBookingAlerts?.();window.renderScheduledOrdersList?.()}
+ function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();refreshBrokerAndFinanceBookings();window.aesRefreshBookingAlerts?.();window.renderScheduledOrdersList?.();window.aesRenderDashboardAgenda?.()}
  window.addEventListener('aes-booking-document-saved',renderAll);
  window.addEventListener('aes-shipping-program-updated',refreshBrokerAndFinanceBookings);
  async function refresh(){
