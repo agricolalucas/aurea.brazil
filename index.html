@@ -684,7 +684,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 .aes-agenda-day table th{white-space:normal;position:sticky;top:0;background:#f3f6fa} #aesDashboardAgenda .aes-agenda-day table th{padding:4px 5px!important;line-height:1.1!important;font-size:10px!important}
 #aesDashboardAgenda .aes-agenda-day table td{white-space:normal;vertical-align:middle;padding:3px 5px!important;font-size:11px!important;line-height:1.15!important;height:auto!important;min-height:0!important} #aesDashboardAgenda .aes-agenda-day table td .badge{padding:2px 5px!important;font-size:10px!important;line-height:1.1!important}
 #aesDashboardAgenda .aes-agenda-day table td:first-child{white-space:nowrap}
-.aes-agenda-detail{font-size:10px;color:#52657b;margin-top:1px;overflow-wrap:anywhere;line-height:1.15}.aes-agenda-empty{padding:8px 10px;color:#52657b;margin:0;font-size:12px}
+#aesDashboardAgenda .aes-agenda-day table td.aes-agenda-main{white-space:nowrap!important} .aes-agenda-detail{display:inline;font-size:10px;color:#52657b;margin:0;white-space:nowrap;line-height:1.15}.aes-agenda-empty{padding:8px 10px;color:#52657b;margin:0;font-size:12px}
 @media(max-width:950px){#aesDashboardAgenda{grid-template-columns:1fr}}
 </style>
 <div id="aesDashboardAgenda" aria-label="Agenda de hoje e amanhã" data-no-translate></div>
@@ -13406,9 +13406,9 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         for(const t of rows){
           const tr=tbody.insertRow(),orderLabel=make('b',String(t.order||'—'));
           tr.insertCell().append(orderLabel);
-          const what=tr.insertCell();what.append(make('b',stage(t)));
+          const what=tr.insertCell();what.className='aes-agenda-main';what.append(make('b',stage(t)));
           const detail=[taskDescription(t),t.owner].filter(Boolean).filter((v,j,a)=>a.indexOf(v)===j).join(' · ');
-          if(detail)what.append(make('div',detail,'aes-agenda-detail'));
+          if(detail){const line=make('span',' · '+detail,'aes-agenda-detail');what.append(line);what.title=stage(t)+' · '+detail;}
           const status=tr.insertCell();status.append(make('span',t.completed?'Concluída':t.booking?'Programada':'Pendente','badge '+(t.completed?'ok':t.booking?'info':'warn')));
         }
         wrap.append(table);box.append(wrap);
