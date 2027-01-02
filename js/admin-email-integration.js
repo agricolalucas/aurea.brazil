@@ -49,10 +49,15 @@
     }
     function selectedProvider(owner){
       const saved=localStorage.getItem('aes-booking-provider-'+owner.id);
-      return ['microsoft','google'].includes(saved)?saved:'microsoft';
+      return ['microsoft','google','smtp'].includes(saved)?saved:'microsoft';
     }
-    const providerName=provider=>provider==='google'?'Gmail':'Outlook';
-    const configured=provider=>provider==='google'?validGoogleId(getGoogleId()):validClientId(getClientId());
+    const providerName=provider=>provider==='smtp'?'SMTP':provider==='google'?'Gmail':'Outlook';
+    const configured=provider=>provider==='smtp'||(provider==='google'?validGoogleId(getGoogleId()):validClientId(getClientId()));
+    async function smtpCall(action,extra={}){
+      const {data,error}=await withDeadline(client().functions.invoke('admin-smtp-mail',{body:{action,...extra}}),'A operação SMTP',45000);
+      if(error||!data?.ok)throw Error(data?.message||'Não foi possível concluir a operação SMTP.');
+      return data;
+    }
     const validClientId = id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
     const validGoogleId = id => /^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(id);
     const appUser = async () => {
@@ -166,6 +171,7 @@
 
     async function connected(owner,provider){
       if(!configured(provider))return false;
+      if(provider==='smtp')return Boolean((await smtpCall('status')).verified);
       if(provider==='google')return Boolean(googleReady(owner));
       if(sessionStorage.getItem(outlookOwnerKey)!==owner.id)return false;
       const app=await outlookClient();return Boolean(senderAccount(app,owner));
@@ -186,23 +192,38 @@
       const tab=$('aesMailIntegrationTab'),pane=$('aesMailIntegrationPane');
       if(!tab||!pane)return;
       const sender=$('aesMailIntegrationSender'),state=$('aesMailIntegrationState'),provider=$('aesMailIntegrationProvider'),input=$('aesMailIntegrationClientId'),save=$('aesMailIntegrationSave'),connect=$('aesMailIntegrationConnect'),disconnect=$('aesMailIntegrationDisconnect'),test=$('aesMailIntegrationTest'),instructions=$('aesMailIntegrationInstructions');
-      let owner=null,request=0,busy=false;
+      let owner=null,request=0,busy=false,smtpSaved=false;
+      provider.append(new Option('SMTP manual (SSL/TLS)','smtp'));
+      const smtpPanel=document.createElement('div');
+      smtpPanel.hidden=true;smtpPanel.style.cssText='grid-column:1/-1;margin:10px 0;display:none';
+      smtpPanel.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label>Servidor SMTP<select id="aesSmtpHost" style="width:100%"><option value="">Selecione o servidor</option><option>smtp.gmail.com</option><option>smtp.mail.yahoo.com</option><option>smtp.zoho.com</option><option>smtppro.zoho.com</option><option>smtp.zoho.eu</option><option>smtp.titan.email</option><option>smtp.hostinger.com</option><option>mail.privateemail.com</option><option>smtp.mail.me.com</option><option>smtp.fastmail.com</option><option>smtp.uol.com.br</option></select></label><label>Porta SMTP<input id="aesSmtpPort" value="465" readonly style="width:100%"></label><label>Criptografia<input value="SSL/TLS" readonly style="width:100%"></label><label>Usuário / e-mail SMTP<input id="aesSmtpUser" type="email" readonly style="width:100%"></label><label>Senha de aplicativo<input id="aesSmtpPassword" type="password" autocomplete="new-password" placeholder="Informe para salvar ou alterar" style="width:100%"></label></div><p class="sub">A senha é protegida no servidor e nunca é exibida novamente. Microsoft 365 / Outlook: utilize OAuth; a porta 587 não é disponível neste servidor. Teste enviado somente ao próprio e-mail.</p>';
+      instructions.after(smtpPanel);
+      const smtpHost=$('aesSmtpHost'),smtpUser=$('aesSmtpUser'),smtpPassword=$('aesSmtpPassword');
       test.textContent='Enviar e-mail de teste';
       connect.textContent='Conectar meu e-mail (OAuth)';
       const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='Atualizar integração';state.after(retry);
-      const hint=document.createElement('div');hint.className='sub';hint.textContent='O envio de teste será feito somente para o próprio e-mail do administrador logado. Nenhuma senha será solicitada pelo sistema.';test.after(hint);
+      const hint=document.createElement('div');hint.className='sub';hint.textContent='O teste será enviado exclusivamente ao próprio e-mail do administrador. OAuth não solicita senha no sistema; SMTP usa senha de aplicativo protegida no servidor.';test.after(hint);
       const setButtons=(ready=false)=>{
         const allowed=!!owner&&!busy;
         retry.disabled=busy;
-        provider.disabled=!allowed;input.disabled=!allowed;save.disabled=!allowed;
-        connect.disabled=!allowed||!configured(provider.value)||ready;
-        disconnect.disabled=!allowed||!ready;test.disabled=!allowed||!ready;
+        const smtp=provider.value==='smtp';
+        provider.disabled=!allowed;input.disabled=!allowed||smtp;save.disabled=!allowed;
+        smtpHost.disabled=!allowed;smtpPassword.disabled=!allowed;
+        connect.disabled=smtp||!allowed||!configured(provider.value)||ready;
+        connect.hidden=smtp;
+        disconnect.disabled=!allowed||(smtp?!smtpSaved:!ready);test.disabled=!allowed||(smtp?!smtpSaved:!ready);
       };
       const fields=()=>{
-        const google=provider.value==='google';
+        const google=provider.value==='google',smtp=provider.value==='smtp';
+        smtpPanel.hidden=!smtp;smtpPanel.style.display=smtp?'block':'none';
+        const clientField=input.closest('label')||input.parentElement;
+        if(clientField&&clientField!==pane&&!clientField.contains(provider))clientField.style.display=smtp?'none':'';
+        else input.hidden=smtp;
+        save.textContent=smtp?'Salvar minha configuração SMTP':'Salvar configuração geral';
+        smtpUser.value=owner?.email||'';smtpPassword.value='';
         input.value=google?getGoogleId():getClientId();
         input.placeholder=google?'….apps.googleusercontent.com':'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx';
-        instructions.textContent=google?'Google Cloud: habilite Gmail API e configure o OAuth Client ID Web com origem '+location.origin+'.':'Microsoft Entra: registre um aplicativo que aceite contas pessoais e corporativas, plataforma SPA, permissão delegada Mail.Send. URI de redirecionamento: '+outlookRedirect+'.';
+        instructions.textContent=smtp?'Configuração manual individual — escolha o servidor do seu provedor e informe uma senha de aplicativo.':google?'Google Cloud: habilite Gmail API e configure o OAuth Client ID Web com origem '+location.origin+'.':'Microsoft Entra: registre um aplicativo que aceite contas pessoais e corporativas, plataforma SPA, permissão delegada Mail.Send. URI de redirecionamento: '+outlookRedirect+'.';
       };
       const refresh=async()=>{
         if(busy)return;
@@ -213,6 +234,14 @@
           sender.textContent=user.email;state.textContent='Carregando configuração central…';
           await readMailConfig();if(id!==request)return;
           owner=user;provider.value=selectedProvider(user);fields();
+          smtpSaved=false;
+          if(provider.value==='smtp'){
+            state.textContent='Consultando minha configuração SMTP…';
+            const cfg=await smtpCall('status');if(id!==request)return;
+            smtpSaved=Boolean(cfg.saved);smtpHost.value=cfg.host||'';
+            state.textContent=cfg.verified?'SMTP testado e conectado':smtpSaved?'SMTP salvo. Envie um e-mail de teste.':'Configure seu SMTP individual.';
+            setButtons(Boolean(cfg.verified));return;
+          }
           if(!configured(provider.value)){state.textContent='Informe o Client ID e salve a configuração geral.';setButtons();return;}
           state.textContent='Verificando conexão…';
           let ready=false;
@@ -239,6 +268,17 @@
       provider.onchange=()=>{if(owner){localStorage.setItem('aes-booking-provider-'+owner.id,provider.value);void refresh();}};
       save.onclick=async()=>{
         if(!owner||busy)return;
+        if(provider.value==='smtp'){
+          const previous=owner,host=smtpHost.value,password=smtpPassword.value;
+          if(!host||!password){state.textContent='Informe o servidor e a senha de aplicativo.';return;}
+          busy=true;setButtons();state.textContent='Salvando configuração SMTP individual…';
+          try{
+            const actual=await appUser();if(actual.id!==previous.id||actual.email!==previous.email)throw Error('Sessão alterada.');
+            await smtpCall('save',{host,username:previous.email,password,port:465,encryption:'tls'});
+            smtpPassword.value='';busy=false;await refresh();
+          }catch(error){smtpPassword.value='';busy=false;state.textContent=error.message;setButtons();}
+          return;
+        }
         const id=input.value.trim(),google=provider.value==='google';
         if(!(google?validGoogleId(id):validClientId(id))){state.textContent='Informe um Client ID válido.';return;}
         if(!window.confirm('Salvar este identificador público para todos os administradores deste sistema?'))return;
@@ -274,7 +314,7 @@
       };
       disconnect.onclick=async()=>{
         if(!owner||busy)return;busy=true;setButtons();
-        try{if(provider.value==='google')googleToken=null;else{sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)await withDeadline(outlookApp.clearCache(),'A limpeza da sessão do Outlook');}busy=false;await refresh();}
+        try{if(provider.value==='smtp'){if(!window.confirm('Remover sua configuração SMTP?')){busy=false;setButtons();return;}await smtpCall('remove');smtpSaved=false;smtpPassword.value='';}else if(provider.value==='google')googleToken=null;else{sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)await withDeadline(outlookApp.clearCache(),'A limpeza da sessão do Outlook');}busy=false;await refresh();}
         catch(error){busy=false;state.textContent=error.message;setButtons();}
       };
       test.onclick=async()=>{
@@ -286,6 +326,11 @@
         try{
           const user=await appUser();
           if(user.id!==previous.id||user.email!==previous.email||owner!==previous)throw Error('Sessão alterada.');
+          if(selected==='smtp'){
+            state.textContent='Enviando e-mail de teste SMTP…';
+            const result=await smtpCall('test');ready=true;
+            state.textContent=result.message;return;
+          }
           await readMailConfig();
           const access=await acquireMailToken(user,selected);ready=true;
           const latest=await appUser();
@@ -307,7 +352,7 @@
         }finally{busy=false;setButtons(owner===previous&&ready);}
       };
       client()?.auth.onAuthStateChange((event)=>{
-        if(event==='SIGNED_OUT'){request++;owner=null;busy=false;googleToken=null;sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)void outlookApp.clearCache().catch(()=>{});state.textContent='Sessão encerrada';sender.textContent='—';input.value='';setButtons();}
+        if(event==='SIGNED_OUT'){request++;owner=null;busy=false;googleToken=null;sessionStorage.removeItem(outlookOwnerKey);if(outlookApp)void outlookApp.clearCache().catch(()=>{});state.textContent='Sessão encerrada';sender.textContent='—';input.value='';smtpPassword.value='';smtpUser.value='';smtpHost.value='';smtpSaved=false;setButtons();}
       });
     }
     installIntegrationTab();
@@ -341,10 +386,16 @@
           if(!(await registeredEmails(order)).includes(recipient))throw Error('O destinatário foi alterado no cadastro. Feche e abra os detalhes novamente.');
           await readMailConfig();
           let access;
-          try{access=await acquireMailToken(owner,provider);}catch(error){ready=false;throw error;}
+          if(provider!=='smtp')try{access=await acquireMailToken(owner,provider);}catch(error){ready=false;throw error;}
           const attachment=await inlineLogo(snapshot),body=richBody(snapshot,attachment?'cid:exporter-logo':'').html;
           const latest=await appUser();
           if(latest.id!==owner.id||latest.email!==owner.email||!active())throw Error('A sessão do sistema foi alterada. Abra os detalhes novamente.');
+          if(provider==='smtp'){
+            attempted=true;
+            const result=await smtpCall('send',{order,recipient,subject,html:body,logo:attachment?.contentBytes});
+            if(active()){status.textContent=result.message;recipientReady=false;contactList.disabled=true;$('brCustomerNotifyNotice').textContent='Notificação encaminhada ao importador.';}
+            return;
+          }
           const url=google?'https://gmail.googleapis.com/gmail/v1/users/me/messages/send':'https://graph.microsoft.com/v1.0/me/sendMail';
           const payload=google?{raw:gmailRaw(owner.email,recipient,subject,body,attachment)}:{message:{subject,body:{contentType:'HTML',content:body},toRecipients:[{emailAddress:{address:recipient}}],...(attachment?{attachments:[attachment]}:{})},saveToSentItems:true};
           attempted=true;
@@ -364,7 +415,7 @@
           owner=await appUser();await readMailConfig();if(!active())return;
           $('brMailSender').textContent='Remetente: '+owner.email;provider=selectedProvider(owner);
           ready=await connected(owner,provider);if(!active())return;
-          state.textContent=ready?providerName(provider)+' conectado':'Conecte seu e-mail em Cadastro > Integrações.';
+          state.textContent=ready?providerName(provider)+' conectado':'Conecte e teste seu e-mail em Cadastro > Integrações.';
           update();
         }catch(error){if(active()){state.textContent=error.message;send.disabled=true;}}
       })();

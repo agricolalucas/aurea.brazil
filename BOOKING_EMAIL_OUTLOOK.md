@@ -14,3 +14,6 @@ Os usuários precisam existir no Supabase Auth e em app_members com role admin e
 
 ## Teste de envio
 Na subaba Integrações, conecte o e-mail individual com OAuth e clique em Enviar e-mail de teste. Confirme o destinatário (sempre o próprio administrador). A aceitação pelo provedor não garante entrega; confira Caixa de Entrada e Itens Enviados. Não são enviados testes a importadores. Se uma consulta demorar ou falhar, use Atualizar integração.
+
+## SMTP manual individual
+Em Cadastro > Integrações, selecione SMTP manual (SSL/TLS). Cada administrador usa seu e-mail de login e senha de aplicativo, com servidor de uma lista de provedores permitidos, porta 465. Salve, envie um teste ao próprio e-mail e, após aceitação, envie a notificação de booking. A senha fica no Supabase Vault e não retorna ao navegador. A função server-side valida o administrador e o destinatário do booking. O SMTP não garante cópia em Itens Enviados; confira recebimento. Outlook/Microsoft 365 continua pelo OAuth, pois a saída TCP 587/25 é bloqueada pelas Edge Functions. Não desative MFA. Outros hosts exigem validação antes de inclusão na lista. Não foi alterado o SMTP do Supabase Auth.
