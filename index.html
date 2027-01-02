@@ -5349,8 +5349,15 @@ function loadingDischargeDeadline(value,time='',dateOnlyEnd=true){
 }
 function loadingPendingDischarge(hasBalance,trucks,now){
   if(!hasBalance)return false;
-  const deadlines=(Array.isArray(trucks)?trucks:[]).map(t=>loadingDischargeDeadline(t.date,t.time));
-  return deadlines.some(deadline=>deadline!==null&&deadline>=now.getTime());
+  const records=Array.isArray(trucks)?trucks:[];
+  if(!records.length)return true;
+  return records.some(t=>{
+    const rawDate=String(t?.date||'').trim();
+    const rawTime=String(t?.time||'').trim();
+    const hasTime=/^\d{2}:\d{2}(?::\d{2})?$/.test(rawTime)||/[T ]\d{2}:\d{2}(?::\d{2})?$/.test(rawDate);
+    const deadline=loadingDischargeDeadline(rawDate,rawTime);
+    return !hasTime||deadline===null||deadline>=now.getTime();
+  });
 }
 function applyLoadingFilters(){
   const bookingFilter=document.getElementById('aesLoadingBookingFilter').value;
