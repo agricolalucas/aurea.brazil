@@ -10928,7 +10928,14 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
       row.classList.toggle('aes-released-finalized',finalized);
       row.hidden=finalized;
       const badge=row.cells[8]?.querySelector('.badge');
-      if(badge){badge.textContent=finalized?'Finalizada':'Liberado';badge.setAttribute('data-no-translate','');}
+      if(badge){
+        const order=row.dataset.order;
+        const pending=!finalized&&Boolean(validContainerDate(window.aesTransferDateForOrder?.(order)||row.dataset.fullTransferDate||window.aesLocalTransferDate?.(order)));
+        badge.textContent=finalized?'Finalizada':pending?'Pend. finalizar':'Liberado';
+        badge.classList.toggle('aes-pending-finalize',pending);
+        badge.classList.toggle('ok',!pending);
+        badge.setAttribute('data-no-translate','');
+      }
     });
   }
   window.aesSetProgrammingFinalized=function(order,finalized,info,emptyStages){
@@ -12298,6 +12305,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       if(row.dataset.cancelled!=='yes' && (d.booking_released===true||['released','liberado'].includes(String(c.status).toLowerCase()))){
         const r=releasedBody.insertRow();r.dataset.order=c.order_number;r.dataset.forecastStart=d.shippingForecastStart||'';r.dataset.forecastEnd=d.shippingForecastEnd||'';
         [c.order_number,row.dataset.importer,row.dataset.exporter,c.product||'—',String(c.quantity_mt??'—')+' MT',incoterm,dateBR(d.shippingForecastStart),dateBR(d.shippingForecastEnd)].forEach(x=>r.insertCell().textContent=x);
+        r.dataset.fullTransferDate=validContainerDate(d.full_container_transfer_date)||'';
         r.insertCell().innerHTML='<span class="badge ok">Liberado</span>';
         const pick=document.createElement('button');pick.type='button';pick.className='btn contractPick';pick.textContent='Programar';
         pick.onclick=()=>{releasedBody.querySelectorAll('tr').forEach(tr=>tr.classList.remove('row-selected'));selectedScheduleOrder=r;r.classList.add('row-selected');
@@ -19274,6 +19282,7 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 </style>
 <style id="aesFinalizedProgramList">
 #releasedContractsTable tbody tr.aes-released-finalized{display:none!important}
+#releasedContractsTable .badge.aes-pending-finalize{background:#ffdcad!important;color:#843b00!important;border-color:#e6a14c!important;white-space:nowrap}
 #scheduledOrdersListTable .aes-programmed-actions{white-space:nowrap;min-width:190px}
 #scheduledOrdersListTable .aes-programmed-actions .btn{font-size:11px;min-height:26px;padding:4px 7px}
 </style>
