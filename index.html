@@ -360,6 +360,8 @@ input::placeholder,textarea::placeholder{color:#76869a}
 #bookingrequest .br-section-head p{font-size:12px;color:#667c92;margin:3px 0 0}
 #bookingrequest #brRouteToggle{margin-left:auto}
 #bookingrequest .br-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#bookingrequest .br-compact-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+#bookingrequest .br-compact-bar .br-tabs{margin:0}
 #bookingrequest .br-tabs .btn[aria-selected="true"]{background:#185da5;border-color:#185da5;color:#fff}
 #bookingrequest [role="tabpanel"][hidden]{display:none!important}
 #bookingrequest .br-orders-card,#bookingrequest .br-catalogue,#bookingrequest .br-workspace>.card{border:1px solid #d7e4f1;border-radius:12px}
@@ -1858,15 +1860,17 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 })();
 </script>
 <section id="bookingrequest" class="view">
-        <div class="br-hero"><div><span class="br-kicker">FRETE MARÍTIMO · BOOKING</span><h1>Solicitação de Booking</h1><p>Cote o frete, programe o navio, solicite a reserva e registre a confirmação recebida.</p></div><div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesOpenNewBookingQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes();renderRoadFreightQuotes()">↻ Atualizar</button></div></div>
+        <div class="br-compact-bar">
         <div class="br-tabs" role="tablist" aria-label="Solicitação de Booking">
           <button class="btn" type="button" id="brOrdersTab" role="tab" aria-controls="brOrdersPanel" aria-selected="true">Ordens e bookings</button>
           <button class="btn" type="button" id="brCatalogueTab" role="tab" aria-controls="brCataloguePanel" aria-selected="false" tabindex="-1">Catálogo de propostas marítimas</button>
           <button class="btn" type="button" id="brRoadTab" role="tab" aria-controls="brRoadPanel" aria-selected="false" tabindex="-1">Proposta Rodoviária</button>
         </div>
+        <div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesOpenNewBookingQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes();renderRoadFreightQuotes()">↻ Atualizar</button></div>
+        </div>
         <div id="brOrdersPanel" role="tabpanel" aria-labelledby="brOrdersTab">
-        <div class="br-flow" aria-label="Etapas da solicitação"><div><b>1</b><span>Cotar frete</span></div><div><b>2</b><span>Programar navio</span></div><div><b>3</b><span>Solicitar booking</span></div><div><b>4</b><span>Lançar booking</span></div></div>
-        <div class="card br-orders-card"><div class="br-section-head"><div><h2>Orders e bookings</h2><p>A proposta e a situação são salvas automaticamente. Use ADD BKG / CRT para registrar o documento.</p></div></div>
+        
+        <div class="card br-orders-card"><div class="br-section-head"><div><h2>Orders e bookings</h2></div></div>
           <div class="grid4 br-filters" style="margin-bottom:12px">
             <div><label>Order / Contract</label><input id="brFilterOrder" placeholder="Ex.: EX-1026" oninput="filterBookingRequestOrders()"></div>
             <div><label>Importer / Buyer</label><input id="brFilterImporter" placeholder="Importador" oninput="filterBookingRequestOrders()"></div>
@@ -2242,17 +2246,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <button type="button" class="btn" onclick="resetReleaseFilters()">Limpar filtros</button>
     <span id="aesReleaseFilterCount" class="sub" aria-live="polite"></span>
   </div><div class="tablewrap"><table id="aesReleasingTable">
-    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Local de Embarque</th><th>Empty Release</th><th>Stuffing Start</th><th>Stuffing End</th><th>MAPA</th><th>Fumigation</th><th>Aeration</th><th>Draft Deadline</th><th>Loading Deadline</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th data-no-translate>RUC</th><th>Note</th></tr></thead>
-    <tbody><tr>
-      <td>EX-1026</td><td>BK001</td><td>40'HC</td><td>10</td><td>14 days</td><td>—</td>
-      <td style="background:#dcfce7;border-left:3px solid #16a34a"><b>15/09</b><div class="sub">Done</div></td>
-      <td style="background:#dcfce7;border-left:3px solid #16a34a"><b>16/09</b><div class="sub">Done</div></td>
-      <td style="background:#dbeafe;border-left:3px solid #2563eb"><b>18/09</b><div class="sub">Last Update</div></td>
-      <td style="background:#fef3c7;border-left:3px solid #d97706"><b>18/09</b><div class="sub">Today</div></td>
-      <td style="background:#fee2e2;border-left:3px solid #dc2626"><b>18/09</b><div class="sub">Next Step</div></td>
-      <td>23/09</td><td>19/09</td><td>20/09</td><td>29/09</td><td>22/09</td><td>—</td>
-      <td>Pending</td><td>Pending</td><td>—</td><td>—</td><td>Pending</td><td>—</td><td>Operational</td>
-    </tr></tbody>
+    <thead><tr><th>Order</th><th>Booking</th><th>Cntrs Type</th><th>FCL</th><th>Free Time</th><th>Local de Embarque</th><th data-no-translate>Data Embarque / Iniciar carregamento do caminhão</th><th data-no-translate>Data Retirada Contêiner</th><th data-no-translate>Data Desembarque / Estufagem</th><th data-no-translate>Data da fumigação</th><th data-no-translate>Data de conclusão</th><th data-no-translate>Data Vistoria MAPA</th><th data-no-translate>Full Contêiner Transfer Data</th><th data-no-translate>Deadline Draft</th><th data-no-translate>Deadline Carga</th><th>Free Time Limit</th><th>ETD</th><th data-no-translate>BL Nº</th><th>NFE</th><th>DU-E</th><th data-no-translate>Chave de acesso DU-E</th><th data-no-translate>LPCO Nº</th><th>LPCO Key</th><th data-no-translate>RUC</th><th>Note</th></tr></thead>
+    <tbody></tbody>
   </table></div></div>
   <dialog id="aesReleaseDocumentDialog" aria-labelledby="aesReleaseDocumentTitle" data-no-translate>
     <form id="aesReleaseDocumentForm">
@@ -10966,6 +10961,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-view="schedule"
       transferDate:dateFor(['Full Container Transfer Date'],details.full_container_transfer_date,p.fullContainerTransferDate,p.transferDate)
     };
   }
+  window.aesScheduledDetails=scheduledDetails;
   function finalizedOrders(){
     let bookings={},records=[];
     try{bookings=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')||{};}catch{}
@@ -13918,6 +13914,10 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
   #aesReleaseFilters .btn{flex:none;min-height:24px!important;padding:2px 6px!important;font-size:10px!important}
   #aesReleaseFilterCount{white-space:nowrap;flex:none}
   #aesReleasingTable tr[hidden]{display:none!important}
+  #aesReleasingTable td.aes-release-stage-filled{background:#eef8f1}
+  #aesReleasingTable td.aes-release-stage-pending{background:#fff8e6}
+  #aesReleasingTable td[data-release-stage]{white-space:nowrap}
+  #aesReleasingTable th[data-no-translate]{min-width:84px}
   #releasing .aes-release-value{display:flex;align-items:center;justify-content:space-between;gap:4px}
   #releasing .aes-release-access-key{min-width:0;overflow-wrap:anywhere}
   #releasing .aes-release-value .aes-release-pencil{
@@ -14194,8 +14194,32 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
    window.applyReleaseFilters();
    refreshReleaseInvoiceNumbers();
  };
+ const releaseStageFields=["date","pickupDate","stuffingDate","fumigationDate","conclusionDate","mapaInspectionDate","transferDate"];
+ function releaseStageContext(){
+   let records=[];try{records=window.aesOperationalCalendar.read('aes_schedule_tasks_v1')||[]}catch{}
+   return {records,bookings:localBookings(),contracts:new Map(contracts.map(c=>[c.order_number,c])),programs:new Map(schedules().map(p=>[p.order,p]))};
+ }
+ function releaseStageDetails(order,context){
+   return window.aesScheduledDetails({...context.programs.get(order),order},context.bookings,context.contracts,context.records);
+ }
+ function setReleaseStageDate(td,value){
+   const date=releaseDateKey(value),badge=document.createElement('span');
+   td.classList.toggle('aes-release-stage-filled',Boolean(date));
+   td.classList.toggle('aes-release-stage-pending',!date);
+   badge.className='badge '+(date?'ok':'warn');
+   badge.textContent=date?fmtDate(date):'Pendente';badge.setAttribute('data-no-translate','');
+   td.replaceChildren(badge);
+ }
+ function refreshReleaseStageDates(){
+   const context=releaseStageContext();
+   for(const tr of $('aesReleasingTable')?.tBodies[0]?.querySelectorAll('tr[data-order]')||[]){
+     const p=releaseStageDetails(tr.dataset.order,context);
+     for(const td of tr.querySelectorAll('[data-release-stage]'))setReleaseStageDate(td,p[td.dataset.releaseStage]);
+   }
+ }
  function renderReleasing(){
    const body=$('aesReleasingTable')?.tBodies[0];if(!body)return;body.replaceChildren();
+   const context=releaseStageContext();
    for(const c of active()){
      const order=c.order_number,b=booking(order,c),d=c.details||{},p=schedule(order),tr=body.insertRow();
      const etd=b.brETD||p.etd||'';
@@ -14203,10 +14227,13 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      cell(tr,order);cell(tr,releaseHasBooking(b.number)?b.number:'Aguardando booking');cell(tr,b.brCntrType||d.contractContainerType||'—');
      cell(tr,b.brCntrAmount||d.contractQtyContainer||'—');
      cell(tr,b.brConfirmedFreeTime?b.brConfirmedFreeTime+' days':'—');
-     const loadingPlace=cell(tr,aesLoadingStageData(order,p).place||'—');loadingPlace.id='releaseLoadingPlace-'+order;
-     for(const value of [b.brEmptyRelease,p.date,p.stuffingDate||p.containerStuffingDate,p.mapaPositionDate,
-       p.fumigationDate,p.conclusionDate||p.fumigationConclusionDate,b.brDraftDeadline,b.brDocsCutoff,
-       b.brConfirmedFreeTime?fmtDate(b.brETA):'',etd])cell(tr,fmtDate(value));
+     const loadingPlace=cell(tr,aesLoadingStageData(order,p,context.records).place||'—');loadingPlace.id='releaseLoadingPlace-'+order;
+     const stages=releaseStageDetails(order,context);
+     for(const field of releaseStageFields){const td=cell(tr,'');td.dataset.releaseStage=field;setReleaseStageDate(td,stages[field]);}
+     const deadlineFormat=value=>{const date=releaseDateKey(value);const time=String(value||'').match(/[T ](\d{2}:\d{2})/);return date?fmtDate(date)+(time?' '+time[1]:''):'—';};
+     cell(tr,deadlineFormat(b.brDraftDeadline||stages.draftDeadline));
+     cell(tr,deadlineFormat(b.brCyCutoff||stages.cargoDeadline));
+     for(const value of [b.brConfirmedFreeTime?fmtDate(b.brETA):'',etd])cell(tr,fmtDate(value));
      for(const field of releaseDocuments)releaseDocumentCell(tr,c,field,b);
      cell(tr,releaseHasBooking(b.number)?'Operational':'Booking pending');
    }
@@ -14356,7 +14383,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
  function renderAll(){renderContainers();renderLoading();renderReleasing();renderAfter();refreshBrokerAndFinanceBookings();window.aesRefreshBookingAlerts?.();window.renderScheduledOrdersList?.();window.aesRenderDashboardAgenda?.()}
  window.addEventListener('aes-booking-document-saved',renderAll);
  window.addEventListener('aes-freight-proposal-updated',renderAfter);
- window.addEventListener('aes-shipping-program-updated',refreshBrokerAndFinanceBookings);
+ window.addEventListener('aes-shipping-program-updated',()=>{refreshBrokerAndFinanceBookings();refreshReleaseStageDates()});
  async function refresh(){
    const client=window.aesSharedClient,request=++busy;if(!client||$('aesAuthGate')?.style.display!=='none')return;
    const [c,n]=await Promise.all([
