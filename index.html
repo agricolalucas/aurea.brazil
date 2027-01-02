@@ -1923,6 +1923,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
         <div id="brBookingModal" class="br-booking-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="brBookingModalTitle">
           <div class="br-booking-dialog">
             <div class="br-booking-dialog-head"><div><span class="br-kicker" id="brBookingModalKind" data-no-translate>Booking</span><h2 id="brBookingModalTitle">Order <span id="brBookingModalOrder"></span></h2></div><button class="btn" type="button" onclick="aesCloseConfirmedBooking()">✕ Fechar</button></div>
+            <div class="br-modal-section" data-booking-mode="sea" data-no-translate><h3>Proposta de frete</h3><div style="padding:5px 7px"><label for="brModalFreightProposal">Proposta de frete *</label><select id="brModalFreightProposal" required aria-describedby="brModalFreightError"></select><div id="brModalFreightError" role="alert" hidden style="color:#9c1b26;font-weight:700;font-size:12px;margin-top:4px">Você deve vincular uma PROPOSTA DE FRETE.</div></div></div>
             <div class="br-modal-section" data-booking-mode="sea"><h3>Reserva e embarque</h3><div class="br-modal-grid">
               <div><label for="brBookingNo">Número do booking *</label><input id="brBookingNo"></div>
               <div><label for="brConfirmDate">Data da confirmação</label><input id="brConfirmDate" type="date"></div>
@@ -2307,14 +2308,14 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
     <div class="tablewrap">
       <table id="afterShippingTable">
         <thead><tr>
-          <th>Order Number</th><th>Product</th><th>Quantity Kg</th><th>Booking</th>
+          <th>Order Number</th><th>Product</th><th data-no-translate>Quant. Ton.</th><th>Booking</th>
           <th>Vessel</th><th>Shipping Line</th><th>Maritime Agency</th><th>Cntrs Type</th><th>Cntrs Amount</th>
           <th>ETD<small>Porto de origem</small></th><th>ETA<small>Porto de destino</small></th>
           <th class="after-days-heading">Dias restantes</th><th>Courier Docs</th>
         </tr></thead>
         <tbody>
           <tr data-booking="BK8831" data-shipping-line="OOCL" data-agency="Agent CN" data-port="Qingdao" data-product="Sesame" data-etd="2026-09-05" data-eta="2026-10-06">
-            <td><b>EX-1018</b></td><td>Sesame</td><td>540,000</td><td>BK8831</td><td>Ocean Star</td>
+            <td><b>EX-1018</b></td><td>Sesame</td><td>540</td><td>BK8831</td><td>Ocean Star</td>
             <td>OOCL</td><td>Agent CN</td><td>40'HC</td><td>10</td>
             <td><strong id="etd-EX-1018">05/09/2026</strong></td>
             <td><strong id="eta-EX-1018">06/10/2026</strong><small class="after-port">Qingdao</small></td>
@@ -4562,12 +4563,6 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 
     <div class="card">
       <h2 style="font-size:18px;margin-top:0">Draft Documents</h2>
-      <div class="sub" style="margin-bottom:12px">Gerar, visualizar e controlar os drafts antes da emissão final. Os drafts usam visualmente o mesmo template dos PDFs anexados e os campos são preenchidos automaticamente com os dados cadastrados de cada Order.</div>
-      <div class="card" style="box-shadow:none;background:#f8fafc;border:1px solid var(--line);margin:0 0 12px;padding:12px">
-        <b>Fonte automática dos dados</b>
-        <div class="sub" style="margin-top:4px">Contrato + Shipping Instruction + Programação + Booking + Order Containers + Loading + USER. Cada Draft usa a Order aberta como chave para preencher seus campos.</div>
-      </div>
-
       <div class="tablewrap">
         <table>
           <thead>
@@ -6602,7 +6597,7 @@ function exportAfterBookingPdf(){
   if(!rows.length){const error=document.getElementById('afterFilterRangeError');notify(error&&!error.hidden?error.textContent:'Nenhuma ordem com booking corresponde aos filtros.');return;}
   const preview=window.open('','_blank');
   if(!preview){notify('Permita abrir a janela do relatório.');return;}
-  const headings=['Número da ordem','Produto','Quantidade (kg)','Booking','Navio','Armador','Agência marítima','Tipo cont.','Quant. cont.','ETD / Origem','ETA / Destino','Dias restantes','Courier / AWB'];
+  const headings=['Número da ordem','Produto','Quant. Ton.','Booking','Navio','Armador','Agência marítima','Tipo cont.','Quant. cont.','ETD / Origem','ETA / Destino','Dias restantes','Courier / AWB'];
   const widths=[7,11,7,7,8,8,6,5,4,10,10,8,9];
   const body=rows.map(row=>'<tr>'+[...row.cells].map(cell=>{
     const content=(cell.querySelector('.after-tracking')||cell).innerText.trim();
@@ -10179,10 +10174,10 @@ function bookingFreightCatalogKey(road){
    if(!dialog.open)dialog.showModal();
  };
 
- function saveBookingRow(row,confirmedFields){
+ function saveBookingRow(row,confirmedFields,modalProposalId){
    const order=row.dataset.orderNumber;
    const status=confirmedFields?'Booking Confirmed':row.querySelector('.br-inline-status').value;
-   const proposalId=row.querySelector('.br-inline-proposal').value;
+   const proposalId=String(modalProposalId??row.querySelector('.br-inline-proposal').value??'');
    const previous=bookingWrites.get(order)||Promise.resolve();
    const saving=previous.then(async()=>{
      const contract=contractRows().find(item=>item.order===order);
@@ -10190,6 +10185,13 @@ function bookingFreightCatalogKey(road){
      const all=loadAll(),saved=all[order]||{};
      const proposals=centralProposals(contract.road);
      const proposal=bookingProposalsForOrder(contract,saved,proposals).find(item=>String(item.id)===proposalId);
+     if(!contract.road&&status==='Booking Confirmed'&&!proposal){
+       row.querySelector('.br-inline-status').value=saved.status||row.dataset.status||'Pending Quotation';
+       const selector=row.querySelector('.br-inline-proposal');
+       if(!confirmedFields)selector.value=saved.selectedFreightQuoteId??saved.quotes?.find(q=>q.status==='Accepted')?.centralQuoteId??'';
+       if(confirmedFields){const error=bookingInput('brModalFreightError');error.hidden=false;}
+       throw Error('Você deve vincular uma PROPOSTA DE FRETE.');
+     }
      if(proposalId&&!proposal)throw Error('Selecione uma proposta compatível com o transporte e o porto de descarga da ordem.');
      if(confirmedFields&&Boolean(confirmedFields.brCrtNumber)!==contract.road)throw Error('O transporte do contrato mudou. Reabra o lançamento.');
      const d={...saved,...confirmedFields,selectedFreightQuoteId:proposalId,brStatus:status,status,savedAt:new Date().toISOString()};
@@ -10244,9 +10246,14 @@ function bookingFreightCatalogKey(road){
    if(!contract||isCancelledExportOrder(contract.order))return;
    const saved=loadAll()[contract.order]||{};
    const proposalId=row.querySelector('.br-inline-proposal').value;
-   const proposal=bookingProposalsForOrder(contract,saved,centralProposals(contract.road))
-     .find(item=>String(item.id)===proposalId);
+   const matchingProposals=bookingProposalsForOrder(contract,saved,centralProposals(contract.road));
+   const proposal=matchingProposals.find(item=>String(item.id)===proposalId);
    const modal=bookingInput('brBookingModal');
+   const proposalSelect=bookingInput('brModalFreightProposal');
+   proposalSelect.innerHTML=quoteOptions({...saved,selectedFreightQuoteId:proposalId},matchingProposals,contract.road);
+   proposalSelect.value=proposalId;
+   bookingInput('brModalFreightError').hidden=true;
+   proposalSelect.onchange=()=>{bookingInput('brModalFreightError').hidden=true;};
    for(const section of modal.querySelectorAll('[data-booking-mode]')){
      section.hidden=section.dataset.bookingMode!==(contract.road?'road':'sea');
    }
@@ -10284,6 +10291,13 @@ function bookingFreightCatalogKey(road){
    const {row,road}=bookingEditor;
    const button=bookingInput('brBookingModalSave');
    if(button.disabled)return;
+   const modalProposalId=road?undefined:bookingInput('brModalFreightProposal').value;
+   if(!road&&!modalProposalId){
+     bookingInput('brModalFreightError').hidden=false;
+     bookingInput('brModalFreightProposal').focus();
+     notify('Você deve vincular uma PROPOSTA DE FRETE.');
+     return;
+   }
    const fields=road?roadBookingFields:marineBookingFields;
    const data=Object.fromEntries(fields.map(id=>[id,bookingInput(id).value.trim()]));
    const required=road?fields:['brBookingNo'];
@@ -10294,7 +10308,7 @@ function bookingFreightCatalogKey(road){
      return;
    }
    button.disabled=true;
-   const saved=await saveBookingRow(row,data);
+   const saved=await saveBookingRow(row,data,modalProposalId);
    button.disabled=false;
    if(saved){
      aesCloseConfirmedBooking();
@@ -10418,7 +10432,7 @@ function bookingFreightCatalogKey(road){
   <div class="pagehead"><div><h1 id="fqTitleV99">Adicionar Cotação</h1><div class="sub">Cadastro em tela separada. Valores e serviços podem ter moeda e base de cálculo próprias.</div></div><button class="btn" type="button" onclick="closeFreightQuoteV99()">← Voltar</button></div>
   <div class="card"><div class="grid4">
    <div><label>Proposal No.</label><input id="fqProposalV99"></div><div id="fqForwarderField" data-no-translate>
-    <label for="fqCompanyV99"><span data-fq-maritime>Forwarder</span><span data-fq-road hidden>Transportadora</span></label>
+    <label for="fqCompanyV99"><span data-fq-maritime>Agência Marítima</span><span data-fq-road hidden>Transportadora</span></label>
     <div class="fq-forwarder-search">
      <input id="fqCompanyV99" placeholder="Buscar no Cadastro" autocomplete="off" aria-controls="fqForwarderMenu">
      <div id="fqForwarderMenu" hidden></div>
@@ -10495,7 +10509,7 @@ function bookingFreightCatalogKey(road){
    const add=document.createElement('button');
    add.type='button';
    add.className='btn';
-   add.textContent=roadMode?'+ Cadastrar transportadora':'+ Cadastrar forwarder';
+   add.textContent=roadMode?'+ Cadastrar transportadora':'+ Cadastrar agência marítima';
    add.onclick=()=>{
     closeForwarderMenu();
     window.aesBeginInlineUserCreate(forwarder,{overlay:editor,profile:roadMode?'Transportadora':'Agente de Carga',onReturn:chooseForwarder});
@@ -10559,7 +10573,7 @@ function bookingFreightCatalogKey(road){
   if(name&&!unchanged&&!selected){
    forwarder.focus();
    showForwarderMenu();
-   return window.notify?.(roadMode?'Selecione ou cadastre a transportadora.':matches.length?'Selecione o forwarder na lista.':'Selecione ou cadastre o forwarder.');
+   return window.notify?.(roadMode?'Selecione ou cadastre a transportadora.':matches.length?'Selecione a agência marítima na lista.':'Selecione ou cadastre a agência marítima.');
   }
   let q=old?JSON.parse(JSON.stringify(old)):{id:'Q'+Date.now(),linkedOrders:[],history:[]};if(old){q.history=Array.isArray(q.history)?q.history:[];let snap=JSON.parse(JSON.stringify(old));delete snap.history;delete snap.proposalData;q.history.push({changedAt:new Date().toISOString(),previous:snap})}Object.entries(quoteFields()).forEach(([k,id])=>q[k]=document.getElementById(id).value.trim());
   if(road&&(!q.origin||!q.destination)){
@@ -10596,7 +10610,7 @@ function bookingFreightCatalogKey(road){
  function renderV101(){
   const tb=document.querySelector('#brAcceptedQuotesTable tbody');if(!tb)return;
   const all=load(),head=document.querySelector('#brAcceptedQuotesTable thead tr');
-  if(head)head.innerHTML='<th>Proposal No.</th><th>Proposal PDF / JPG</th><th>Forwarder</th><th>Shipping Line</th><th>Port of Loading</th><th>Port of Discharge</th><th>Valores / Serviços</th><th>Free Time</th><th>Transit</th><th>Validity</th><th>Status</th><th>Action</th>';
+  if(head)head.innerHTML='<th>Proposal No.</th><th>Proposal PDF / JPG</th><th data-no-translate>Agência Marítima</th><th>Shipping Line</th><th>Port of Loading</th><th>Port of Discharge</th><th>Valores / Serviços</th><th>Free Time</th><th>Transit</th><th>Validity</th><th>Status</th><th>Action</th>';
   const orders=[...document.querySelectorAll('#contractsTable tbody tr:not([data-cancelled="yes"])')].map(r=>({order:(r.cells[0]?.textContent||'').trim(),importer:(r.cells[2]?.textContent||'').trim(),containers:Number((r.cells[6]?.textContent||'1').replace(/[^0-9.]/g,''))||1})).filter(x=>x.order);
   const opts='<option value="">Selecionar Order</option>'+orders.map(o=>`<option value="${esc(o.order)}">${esc(o.order)} — ${esc(o.importer)}</option>`).join('');
   const f1=(document.getElementById('brAcceptedFilterOrder')?.value||'').toLowerCase(),f2=(document.getElementById('brAcceptedFilterCompany')?.value||'').toLowerCase(),fs=document.getElementById('brAcceptedFilterRoute')?.value||'',fc=document.getElementById('brAcceptedFilterCurrency')?.value||'';
@@ -14242,7 +14256,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
      Object.assign(tr.dataset,{order,vessel:b.brVessel||p.vessel||'',booking:b.number,shippingLine:b.line,agency:b.brAgency||'',port:destination,
        product:c.product||'',etd,eta});
      const first=tr.insertCell(),strong=document.createElement('b');strong.textContent=order;first.append(strong);
-     compact(tr,c.product);cell(tr,Math.round(num(c.quantity_mt)*1000).toLocaleString('en-US'));
+     compact(tr,c.product);cell(tr,c.quantity_mt==null||c.quantity_mt===''?'—':num(c.quantity_mt).toLocaleString('pt-BR',{maximumFractionDigits:3}));
      const bookingCell=cell(tr,b.number),transport=document.createElement('small');
      transport.className='after-transport';
      transport.textContent=resolveContractTransportation(d,'')||'Não informado';
@@ -19496,5 +19510,19 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
   void authorize();
 })();
 </script>
+<style id="aesAfterExcelCompact20270102">
+#after #afterFilterCard {padding:5px 6px!important;margin-bottom:5px!important;border-radius:5px!important}
+#after #afterFilterCard>h3 {font-size:12px!important;margin:0 0 3px!important;line-height:1.15!important}
+#after #afterFilterCard :is(.after-filter-text-grid,.after-filter-date-grid){gap:4px!important;align-items:end}
+#after #afterFilterCard .after-filter-date-grid{grid-template-columns:repeat(4,minmax(0,145px)) auto;margin-top:3px!important;justify-content:start}
+#after #afterFilterCard label{font-size:10px!important;line-height:1.1!important;margin:0 0 2px!important}
+#after #afterFilterCard input{height:25px!important;min-height:25px!important;max-height:25px!important;padding:2px 5px!important;border-radius:3px!important;font-size:11px!important;line-height:1.2!important}
+#after #afterFilterCard .after-filter-actions .btn{height:25px!important;min-height:25px!important;padding:2px 6px!important;border-radius:3px!important;font-size:11px!important}
+#after #afterShippingTable th:nth-child(3),#after #afterShippingTable td:nth-child(3){text-align:right;white-space:nowrap;min-width:66px}
+#after #afterShippingTable :is(th,td){padding:2px 4px!important;line-height:1.12!important;font-size:11px!important}
+#after #afterShippingTable .after-port,#after #afterShippingTable .after-transport{margin-top:1px!important}
+@media(max-width:1150px){#after #afterFilterCard .after-filter-date-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){#after #afterFilterCard .after-filter-date-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </body>
 </html>
