@@ -669,7 +669,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div class="userbox"><label for="aesLanguage" class="language-label">Language</label><select id="aesLanguage" aria-label="Interface language" onchange="aesSetLanguage(this.value)"><option value="en">English</option><option value="pt">Português</option></select><div class="avatar">PG</div><div><b style="font-size:12px">Paula Gobbi</b><div class="sub" style="margin:0">Administrador</div></div></div>
     </div>
 
-    <nav id="exportFlowTabs" class="export-flow-tabs" aria-label="Etapas da exportação" hidden><button type="button" class="navbtn export-flow-tab" data-view="contract"><span class="export-step">01</span><span>Contratos</span></button><button type="button" class="navbtn export-flow-tab" data-view="booking"><span class="export-step">02</span><span>Pending Contracts</span></button><button type="button" class="navbtn export-flow-tab" data-view="schedule"><span class="export-step">03</span><span>Programação de Exportação</span></button><button type="button" class="navbtn export-flow-tab" data-view="bookingrequest"><span class="export-step">04</span><span>Solicitação de Booking</span></button><button type="button" class="navbtn export-flow-tab" data-view="loading"><span class="export-step">05</span><span>Carregamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="broker"><span class="export-step">06</span><span>Despachante</span></button><button type="button" class="navbtn export-flow-tab" data-view="releasing"><span class="export-step">07</span><span>Liberação em andamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="after"><span class="export-step">08</span><span>Após o embarque</span></button><button type="button" class="navbtn export-flow-tab" data-view="docs"><span class="export-step">09</span><span>Documentos</span></button></nav>
+    <nav id="exportFlowTabs" class="export-flow-tabs" aria-label="Etapas da exportação" hidden><button type="button" class="navbtn export-flow-tab" data-view="contract"><span class="export-step">01</span><span>Contratos</span></button><button type="button" class="navbtn export-flow-tab" data-view="booking"><span class="export-step">02</span><span>Pending Contracts</span></button><button type="button" class="navbtn export-flow-tab" data-view="schedule"><span class="export-step">03</span><span>Programação de Exportação</span></button><button type="button" class="navbtn export-flow-tab" data-view="bookingrequest"><span class="export-step">04</span><span>Solicitação de Booking</span></button><button type="button" class="navbtn export-flow-tab" data-view="loading"><span class="export-step">05</span><span>Carregamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="broker"><span class="export-step">06</span><span>Emissor de Docs</span></button><button type="button" class="navbtn export-flow-tab" data-view="releasing"><span class="export-step">07</span><span>Liberação em andamento</span></button><button type="button" class="navbtn export-flow-tab" data-view="after"><span class="export-step">08</span><span>Após o embarque</span></button><button type="button" class="navbtn export-flow-tab" data-view="docs"><span class="export-step">09</span><span>Documentos</span></button></nav>
     <main class="content">
       <section id="dashboard" class="view active">
         <div class="pagehead"><div><h1>Dashboard Executivo</h1></div><button class="btn primary" onclick="go('contract')">+ Novo Contrato</button></div>
@@ -4470,7 +4470,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div id="brokerOrdersList">
     <div class="pagehead">
       <div>
-        <h1>Despachante</h1>
+        <h1>Emissor de Docs</h1>
         <div class="sub">Orders vinculadas ao despacho aduaneiro e emissão de drafts documentais.</div>
       </div>
     </div>
@@ -4539,7 +4539,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
   <div id="brokerOrderWorkspace" style="display:none">
     <div class="pagehead">
       <div>
-        <h1>Despachante — <span id="brokerOrderTitle"></span></h1>
+        <h1>Emissor de Docs — <span id="brokerOrderTitle"></span></h1>
         <div class="sub">Booking: <span id="brokerBookingTitle"></span> · <span id="brokerImporterTitle"></span></div>
       </div>
       <button class="btn" onclick="backToBrokerOrders()">← Voltar para Orders</button>
@@ -4663,7 +4663,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
       <div class="sub">Os drafts devem aproveitar automaticamente informações do Contrato, Shipping Instruction, Programação e Order Containers.</div>
       <div class="grid2" style="margin-top:12px">
         <div>
-          <label>Observações do Despachante</label>
+          <label>Observações do Emissor de Docs</label>
           <textarea id="brokerNotes" rows="5" placeholder="Observações para emissão dos documentos"></textarea>
         </div>
         <div>
@@ -9856,7 +9856,7 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(ensureDocumentHistor
     document.querySelectorAll('#releasing tbody tr').forEach(r=>{const heads=[...r.closest('table').querySelectorAll('thead th')]; [...r.cells].forEach((td,i)=>{if(/Next Step/i.test(td.textContent)){const order=clean(r.cells[0].textContent), step=clean(heads[i]?.textContent)||'Next Step', date=clean(td.querySelector('b')?.textContent); add(rows,{order,client:clients[order],pendency:`${esc(step)} — lançada para <b>${esc(date||'próxima data')}</b>`+btn('releasing','Releasing'),responsible:'Operação',deadline:date||'—',status:'Next Step',kind:'bad'});}});});
     // Despachante: list every draft document whose status is Pending for each Order with Drafts Pending.
     const draftNames=[...document.querySelectorAll('#brokerOrderWorkspace [id^="draftStatus-"]')].filter(x=>/Pending/i.test(clean(x.textContent))).map(x=>clean(x.closest('tr')?.cells?.[0]?.textContent)).filter(Boolean);
-    document.querySelectorAll('#brokerOrdersTable tbody tr').forEach(r=>{const c=r.cells;if(!c||!/Drafts Pending/i.test(c[6]?.textContent||''))return; const order=clean(c[0].textContent), client=clean(c[2].textContent); (draftNames.length?draftNames:['Draft Documents']).forEach(name=>add(rows,{order,client,pendency:`Gerar draft: <b>${esc(name)}</b>`+btn('broker','Despachante'),responsible:'Despachante',status:'Pending',kind:'warn'}));});
+    document.querySelectorAll('#brokerOrdersTable tbody tr').forEach(r=>{const c=r.cells;if(!c||!/Drafts Pending/i.test(c[6]?.textContent||''))return; const order=clean(c[0].textContent), client=clean(c[2].textContent); (draftNames.length?draftNames:['Draft Documents']).forEach(name=>add(rows,{order,client,pendency:`Gerar draft: <b>${esc(name)}</b>`+btn('broker','Emissor de Docs'),responsible:'Emissor de Docs',status:'Pending',kind:'warn'}));});
     // Documentos: required documents without attached PDF or still in a pending/preparation status.
     document.querySelectorAll('.doc-contract-panel').forEach(panel=>{const mt=(panel.id||'').match(/^docContract-(.+)$/);if(!mt)return;const order=mt[1], client=clean(panel.querySelector('input[readonly][value]:nth-of-type(1)')?.value)||clients[order]; panel.querySelectorAll('tbody tr[data-doc]').forEach(r=>{const doc=clean(r.getAttribute('data-doc')||r.cells?.[0]?.textContent), key=(r.querySelector('select[id^="docReq-"]')?.id||'').replace('docReq-',''); if(!key)return; const req=document.getElementById('docReq-'+key); if(req&&req.value==='not_required')return; const st=document.getElementById('docStatus-'+key), file=document.getElementById('docFile-'+key), resp=document.getElementById('docResp-'+key), dl=document.getElementById('docDeadline-'+key); const status=clean(st?.value||'Pending'), hasFile=!!(file?.files?.length)||!/Nenhum PDF enviado/i.test(clean(document.getElementById('docFileName-'+key)?.textContent||'Nenhum PDF enviado')); const finished=/^(Approved|Sent|Checked|Not applicable)$/i.test(status); if(!hasFile||!finished)add(rows,{order,client:clients[order]||client,pendency:`Documento: <b>${esc(doc)}</b> — ${!hasFile?'PDF pendente de anexar':'status '+esc(status)}`+btn('docs','Documentos'),responsible:clean(resp?.value)||'Não definido',deadline:dl?.value||'—',status:status+(hasFile?'':' / PDF Pending'),kind:'bad'}); });});
     const priority={bad:0,warn:1,info:2,ok:3}; rows.sort((a,b)=>(priority[a.kind]??9)-(priority[b.kind]??9)||String(a.order).localeCompare(String(b.order)));
@@ -11292,6 +11292,7 @@ Pagamentos|Payments
 Recebimento|Receipt
 Recebimentos|Receipts
 Despachante|Customs Broker
+Emissor de Docs|Document Issuer
 Documentos|Documents
 Pendências|Pending items
 Pedido|Order
