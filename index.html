@@ -1379,7 +1379,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <div><small>Quantidade</small><b id="aesPlanQty">—</b></div>
             <div><small>POL</small><b id="aesPlanPol">—</b></div>
             <div><small>POD</small><b id="aesPlanPod">—</b></div>
-            <div><small>Booking</small><b id="aesPlanBooking">—</b></div>
+            <div><small>Armador</small><select id="aesPlanCarrier" class="aes-plan-select" aria-label="Armador"><option value="">Selecione uma Order</option></select></div>
             <div><small>Vessel / Voyage</small><select id="aesPlanVesselButton" class="aes-plan-select" aria-label="Navio / Viagem"><option value="">Selecione uma Order</option></select><small id="aesPlanLiveStatus" class="aes-plan-source">API não consultada.</small><button type="button" id="aesPlanRefreshVessels" class="aes-plan-refresh">↻ Atualizar programação</button><button type="button" id="aesPlanManualVessel" class="aes-plan-manual">+ Adicionar navio manual</button></div>
             <div><small>ETD</small><b id="aesPlanEtd">—</b></div>
             <div><small>ETA</small><b id="aesPlanEta">—</b></div>
@@ -1437,7 +1437,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
             <form id="aesStageTaskForm" hidden><h4>Adicionar tarefa à Programação</h4>
               <div id="aesTaskBaseFields" class="grid4">
                 <div id="aesTaskDateField"><label id="aesTaskDateLabel" for="aesTaskDate">Data</label><input id="aesTaskDate" type="date" required></div>
-                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Emissão LPCO</option><option>Data Posicionamento MAPA</option><option>Data Vistoria MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
+                <div><label for="aesTaskStage">Stage</label><select id="aesTaskStage"><option value="Date Loading">Date Loading</option><option value="Date Pick-up Container">Date Pick-up Container</option><option value="Date Unloading / Stuffing Container">Date Unloading / Stuffing Container</option><option>Full Container Transfer Date</option><option value="Fumigação">Fumigação</option><option>Data Vistoria MAPA</option><option value="__new__">+ New Stage</option></select><input id="aesTaskNewStage" maxlength="100" placeholder="Nome do novo Stage" hidden></div>
                 <div id="aesTaskFumigationDocumentField" hidden><label for="aesTaskFumigationDocument">Documento</label><select id="aesTaskFumigationDocument" disabled><option value="">Selecione</option><option value="certificate">Certificado</option><option value="declaration">Declaração</option></select></div>
                 <div id="aesTaskDescriptionField"><label for="aesTaskDescription">Description</label><input id="aesTaskDescription" list="aesTaskServiceDescriptions" autocomplete="off" required placeholder="Buscar serviço contratado"><datalist id="aesTaskServiceDescriptions"></datalist><div id="aesTaskDescriptionHelp" class="sub">Serviços do Detailed Service Calculation.</div></div>
                 <div id="aesTaskOwnerField"><label for="aesTaskOwner">Prestador de serviço</label><input id="aesTaskOwner" autocomplete="off" placeholder="Digite o nome do prestador de serviço" data-no-translate></div>
@@ -1532,10 +1532,11 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
 </div>
 
 <div class="card aes-schedule-step"><h3>6. Dados MAPA e Receita Federal</h3><div class="grid2">
-          <div><label>Data Emissão LPCO</label><input id="lpcoIssueDate" type="date"></div>
-          <div><label>Responsável pela Emissão</label><div class="lookup"><input id="lpcoResponsible" placeholder="Buscar responsável"><button class="btn" onclick="openLookup('lpcoResponsible')">🔍</button></div></div>
-          <div><label>Data Posicionamento MAPA</label><input id="mapaPositionDate" type="date"></div>
-          <div><label for="mapaPositionPlace">Local Posicionamento MAPA</label><input id="mapaPositionPlace" placeholder="Buscar local no Cadastro" autocomplete="off" data-no-translate></div>
+          <div hidden><label>Data Emissão LPCO</label><input id="lpcoIssueDate" type="date"></div>
+          <div hidden><label>Responsável pela Emissão</label><div class="lookup"><input id="lpcoResponsible" placeholder="Buscar responsável"><button class="btn" onclick="openLookup('lpcoResponsible')">🔍</button></div></div>
+          <div hidden><label>Data Posicionamento MAPA</label><input id="mapaPositionDate" type="date"></div>
+          <div hidden><label>Data Vistoria MAPA</label><input id="mapaInspectionDate" type="date"></div>
+          <div><label for="mapaPositionPlace">Local MAPA</label><input id="mapaPositionPlace" placeholder="Buscar local no Cadastro" autocomplete="off" data-no-translate></div>
           <div><label for="customsFacilityName">Nome do Recinto Aduaneiro</label><input id="customsFacilityName" placeholder="Buscar por nome ou código Siscomex" autocomplete="off" data-no-translate></div>
           <div><label for="customsFacilityCode">Código do Recinto Aduaneiro</label><input id="customsFacilityCode" placeholder="Código Siscomex" autocomplete="off" data-no-translate></div>
         </div><div class="toolbar" style="margin-top:12px"><button class="btn primary" onclick="saveScheduleProgramming()">Salvar Programação</button></div></div>
@@ -1589,8 +1590,8 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const put=(id,value)=>{$(id).textContent=String(value||'—')};
    put('aesPlanOrder',order||'Selecione uma Order');put('aesPlanProduct',row?.cells[3]?.textContent);put('aesPlanQty',row?.cells[4]?.textContent);
    put('aesPlanPol',val('origin')||data.origin);put('aesPlanPod',val('destination')||data.destination);
-   let booking='';try{const b=JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')[order]||{};booking=b.brBookingNo||''}catch(e){}
-   put('aesPlanBooking',booking||details.booking_request?.brBookingNo||details.booking_number||'Pendente');put('aesPlanEtd',date(val('scheduleETD')||val('shipDate')||data.etd||data.date));put('aesPlanEta',date(val('scheduleETA')||data.eta));
+   if(carrierOrder!==order){carrierOrder=order;carrierChoice='';routeCandidates=[];const line=order?preferredCarrier(order):'';setCarrierOptions(line?[line]:[],line);}
+   put('aesPlanEtd',date(val('scheduleETD')||val('shipDate')||data.etd||data.date));put('aesPlanEta',date(val('scheduleETA')||data.eta));
    const vessel=val('scheduleVessel')||data.vessel, voyage=val('scheduleVoyage')||data.voyage;
    $('aesPlanVesselButton').title=vessel?(vessel+(voyage?' / '+voyage:'')):'Selecione Navio / Viagem';
    const badge=$('aesPlanStatus');badge.textContent=order?(data.programmingFinalized===true?'Programação finalizada':'Em planejamento'):'Aguardando seleção';badge.className='badge '+(order&&data.programmingFinalized===true?'ok':'warn');
@@ -1605,13 +1606,32 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const panel=name==='program'?$('aesPlanProgram'):document.querySelector('.aes-schedule-top-grid');
    if(calendar.parentElement!==panel)panel.append(calendar);
  }
- let routeVessels=[],routeRequest=0;
+ let routeVessels=[],routeRequest=0,routeCandidates=[],carrierOrder='',carrierChoice='';
  const normalized=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(port of|porto|port)\b/g,'').replace(/[^a-z0-9]/g,'');
+ const carrierKey=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ function bookingForOrder(order){try{return JSON.parse(localStorage.getItem('aes_booking_request_v86')||'{}')[order]||{}}catch{return {}}}
+ function preferredCarrier(order){const details=planContracts.get(order)?.details||{},booking=bookingForOrder(order);return saved(order).shippingLine||details.schedule_selected_vessel?.line||booking.brLine||details.booking_request?.brLine||details.shipping_line||val('scheduleShippingLine')||'';}
+ function setCarrierOptions(lines,preferred){
+   const control=$('aesPlanCarrier'),map=new Map();
+   for(const line of [preferred,...lines])if(carrierKey(line)&&!map.has(carrierKey(line)))map.set(carrierKey(line),String(line).trim());
+   control.replaceChildren(new Option(carrierOrder?'Todos os armadores':'Selecione uma Order',''),...[...map.values()].sort((a,b)=>a.localeCompare(b)).map(line=>new Option(line,line)));
+   control.disabled=!carrierOrder;
+   control.value=map.get(carrierKey(preferred))||'';
+   carrierChoice=control.value;
+ }
+ function renderRouteVessels(){
+   const select=$('aesPlanVesselButton'),order=selected()?.dataset.order||'',chosen=planContracts.get(order)?.details?.schedule_selected_vessel||{},booking=bookingForOrder(order);
+   routeVessels=routeCandidates.filter(o=>!carrierChoice||carrierKey(o.line)===carrierKey(carrierChoice));
+   select.replaceChildren(new Option(routeVessels.length?'Selecione Navio / Viagem':carrierChoice?'Nenhum navio para este armador':'Nenhuma programação encontrada para esta rota',''));
+   routeVessels.forEach((o,i)=>select.add(new Option(o.vessel+(o.voyage?' / '+o.voyage:'')+(o.etd?' · ETD '+date(o.etd):''),String(i))));
+   const previous=val('scheduleVessel')||chosen.vessel||booking.brVessel, voyage=val('scheduleVoyage')||chosen.voyage||booking.brVoyage;
+   if(previous){const ix=routeVessels.findIndex(o=>normalized(o.vessel)===normalized(previous)&&(!voyage||normalized(o.voyage)===normalized(voyage)));if(ix>=0)select.value=String(ix);}
+ }
  const knownPorts={santos:'BRSSZ',paranagua:'BRPNG',navegantes:'BRNVT',itajai:'BRITJ',riogrande:'BRRIG',itapoa:'BRIOA',suape:'BRSUA',pecem:'BRPEC',jebelali:'AEJEA',dubai:'AEDXB',nhavasheva:'INNSA',mundra:'INMUN',qingdao:'CNTAO',shanghai:'CNSHA',damietta:'EGDAM'};
- const unlocode=value=>{const raw=String(value||'').trim().toUpperCase();if(/^[A-Z]{2}[A-Z2-9]{3}$/.test(raw))return raw;const alias=normalized(value);return knownPorts[alias]||''};
+ const unlocode=value=>{const raw=String(value||'').trim().toUpperCase();if(/^[A-Z]{2}[A-Z2-9]{3}$/.test(raw))return raw;const embedded=raw.match(/\(([A-Z]{2}[A-Z2-9]{3})\)/);if(embedded)return embedded[1];const alias=normalized(value);return knownPorts[alias]||''};
  async function refreshRouteVessels(){
    const select=$('aesPlanVesselButton'),order=selected()?.dataset.order,request=++routeRequest;
-   select.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=order?'Buscando navios da rota…':'Selecione uma Order';select.append(placeholder);routeVessels=[];
+   select.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=order?'Buscando navios da rota…':'Selecione uma Order';select.append(placeholder);routeVessels=[];routeCandidates=[];
    if(!order)return;
    const origin=val('origin')||planContracts.get(order)?.port_of_loading||'',destination=val('destination')||planContracts.get(order)?.port_of_discharge||'';
    if(!origin||!destination){placeholder.textContent='Informe a rota em 2. Route';return}
@@ -1645,13 +1665,21 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
      if(isCancelledExportContract(c)||isCancelledExportOrder(p.order_number))continue;
      if((p.vessel||d.vessel)&&matches(d.origin||c?.port_of_loading,d.destination||c?.port_of_discharge))candidates.push({line:d.shippingLine,vessel:p.vessel||d.vessel,voyage:d.voyage,etd:d.etd||p.shipping_date,eta:d.eta,order:p.order_number})}
    const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Cuiaba'});
-   const unique=new Set();routeVessels=candidates.filter(o=>{
-     if(!o.vessel||o.etd&&o.etd<today)return false;
-     const key=[o.vessel,o.voyage,o.etd].map(normalized).join('|');if(unique.has(key))return false;unique.add(key);return true
+   const ownBooking=(results[1].data||[]).find(b=>b.order_number===order)?.payload||bookingForOrder(order);
+   const chosen=planContracts.get(order)?.details?.schedule_selected_vessel||{},program=saved(order);
+   if(ownBooking.brVessel)candidates.unshift({line:ownBooking.brLine,vessel:ownBooking.brVessel,voyage:ownBooking.brVoyage,etd:ownBooking.brETD,eta:ownBooking.brETA,order});
+   if(chosen.vessel)candidates.unshift({...chosen,order});
+   if(program.vessel)candidates.unshift({line:program.shippingLine,vessel:program.vessel,voyage:program.voyage,etd:program.etd||program.date,eta:program.eta,order});
+   const unique=new Set();routeCandidates=candidates.filter(o=>{
+     if(!o.vessel||o.order!==order&&o.etd&&o.etd<today)return false;
+     const key=[o.line,o.vessel,o.voyage,o.etd].map(normalized).join('|');if(unique.has(key))return false;unique.add(key);return true
    }).sort((a,b)=>String(a.etd||'9999').localeCompare(String(b.etd||'9999')));
-   placeholder.textContent=routeVessels.length?'Selecione Navio / Viagem':'Nenhuma programação encontrada para esta rota';
-   routeVessels.forEach((o,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=o.vessel+(o.voyage?' / '+o.voyage:'')+(o.etd?' · ETD '+date(o.etd):'');select.append(opt)});
-   const chosen=planContracts.get(order)?.details?.schedule_selected_vessel||{};const previous=val('scheduleVessel')||chosen.vessel;if(previous){const ix=routeVessels.findIndex(o=>o.vessel===previous&&(!val('scheduleVoyage')||o.voyage===(val('scheduleVoyage')||chosen.voyage)));if(ix>=0){select.value=String(ix);if(!val('scheduleVessel'))applyVessel(routeVessels[ix])}}
+   const preferred=carrierChoice||preferredCarrier(order)||ownBooking.brLine||'';
+   setCarrierOptions(routeCandidates.map(o=>o.line),preferred);
+   renderRouteVessels();
+   const previous=val('scheduleVessel')||chosen.vessel||program.vessel||ownBooking.brVessel;
+   const voyage=val('scheduleVoyage')||chosen.voyage||program.voyage||ownBooking.brVoyage;
+   if(previous){const ix=routeVessels.findIndex(o=>normalized(o.vessel)===normalized(previous)&&(!voyage||normalized(o.voyage)===normalized(voyage)));if(ix>=0)select.value=String(ix);}
  }
  let vesselOptions=[];
  async function loadVessels(){
@@ -1703,7 +1731,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const current=planContracts.get(order);if(current)current.details={...(current.details||{}),schedule_selected_vessel:option};
    window.notify?.('Navio / Viagem salvo na Order '+order+'.');
  }
- function modal(open){$('aesPlanVesselModal').hidden=!open;if(open){loadVessels();$('aesManualLine').focus()}}
+ function modal(open){$('aesPlanVesselModal').hidden=!open;if(open){loadVessels();if(carrierChoice)$('aesManualLine').value=carrierChoice;$('aesManualLine').focus()}}
  document.addEventListener('DOMContentLoaded',()=>{
    const root=$('schedule');if(!root)return;
    const cards=[...root.children].filter(x=>x.classList?.contains('card'));
@@ -1716,6 +1744,7 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
    const top=root.querySelector('.aes-schedule-top-grid'),board=$('aesProgramBoard');if(top)$('aesPlanServices').append(top);if(board)$('aesPlanServices').append(board);
    setTimeout(update,0);
    $('aesPlanRefreshVessels').onclick=refreshRouteVessels;
+   $('aesPlanCarrier').onchange=()=>{carrierChoice=$('aesPlanCarrier').value;renderRouteVessels();};
    $('aesPlanManualVessel').onclick=()=>{if(!selected())return window.notify?.('Selecione uma Order liberada.');modal(true)};
    $('aesPlanVesselButton').onchange=()=>{const index=$('aesPlanVesselButton').value;if(index==='')return;const option=routeVessels[Number(index)];if(option)selectVessel(option)};
    $('aesPlanCloseVessel').onclick=$('aesPlanCancelVessel').onclick=()=>modal(false);
@@ -5479,6 +5508,7 @@ const scheduleMapaStage='Data Posicionamento MAPA';
 const scheduleMapaDescription='Local Posicionamento MAPA';
 const scheduleMapaInspectionStage='Data Vistoria MAPA';
 const scheduleMapaInspectionDescription='Local MAPA';
+const retiredScheduleStage=stage=>['Data Emissão LPCO',scheduleMapaStage].includes(String(stage||'').trim());
 const scheduleMapaLocationLabel=stage=>stage===scheduleMapaInspectionStage?scheduleMapaInspectionDescription:stage===scheduleMapaStage?scheduleMapaDescription:'';
 const scheduleMapaPlace=program=>String(program?.mapaPositionPlace||'').trim();
 const scheduleCustomsFields=[
@@ -12989,8 +13019,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     {name:'Date Loading',date:'shipDate',description:'programLoadingPlace',stored:'date'},
     {name:pickupStage,date:'containerPickupDate',description:'containerPickupDepot',stored:'pickupDate'},
     {name:stuffingStage,date:'containerStuffingDate',description:'containerStuffingPlace',stored:'stuffingDate'},
-    {name:'Data Emissão LPCO',date:'lpcoIssueDate',description:'lpcoResponsible',stored:'lpcoIssueDate'},
-    {name:scheduleMapaStage,date:'mapaPositionDate',description:'mapaPositionPlace',stored:'mapaPositionDate'}
+    {name:scheduleMapaInspectionStage,date:'mapaInspectionDate',description:'mapaPositionPlace',stored:'mapaInspectionDate'}
   ];
   let cursor=new Date(),selected=new Date().toISOString().slice(0,10),locations=[],lastOrder='';
   const programs=()=>{try{return window.aesOperationalCalendar.read('aesShippingPrograms')}catch{return []}};
@@ -13063,7 +13092,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   function combinedTasks(all,planned){
     const byOrder=new Map(planned.map(program=>[program.order,program]));
     const orders=new Set([...byOrder.keys(),...all.filter(task=>isFumigation(task.stage)).map(task=>task.order)]);
-    return all.filter(task=>!isFumigation(task.stage)&&(task.stage!==transferStage||validContainerDate(task.date))).concat(
+    return all.filter(task=>!retiredScheduleStage(task.stage)&&!isFumigation(task.stage)&&(task.stage!==transferStage||validContainerDate(task.date))).concat(
       [...orders].map(current=>fumigationTask(current,all,byOrder.get(current))).filter(Boolean));
   }
   function events(date,all,planned,removed){
@@ -13288,7 +13317,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   }
   function applyStage(date,stage,description){
     const def=defs.find(d=>d.name===stage);if(!def)return;
-    const dateInput=$(def.date);if(dateInput){dateInput.value=date;if(stage!==scheduleMapaStage)dateInput.dispatchEvent(new Event('change',{bubbles:true}))}
+    const dateInput=$(def.date);if(dateInput){dateInput.value=date;if(stage!==scheduleMapaInspectionStage)dateInput.dispatchEvent(new Event('change',{bubbles:true}))}
     const detail=$(def.description);if(detail&&detail.type!=='file'&&!detail.readOnly&&description){detail.value=description;detail.dispatchEvent(new Event('input',{bubbles:true}))}
     // The existing Schedule save persists the mirrored fields after Data Embarque exists.
     if($('shipDate')?.value&&typeof window.saveScheduleProgramming==='function')window.saveScheduleProgramming();
@@ -13395,15 +13424,16 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     description.setAttribute('aria-expanded','false');
     if(location)description.removeAttribute('list');
     else description.setAttribute('list','aesTaskServiceDescriptions');
-    const isStuffing=stage===stuffingStage,isMapa=stage===scheduleMapaStage;
+    const isStuffing=stage===stuffingStage,isMapa=stage===scheduleMapaInspectionStage;
     const mapaLabel=scheduleMapaLocationLabel(stage);
     $('aesTaskCustomsFields').hidden=!isMapa;
-    const previousMapa=isMapa?(task||tasks().filter(item=>item.order===order()&&item.stage===scheduleMapaStage)
-      .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0]):null;
+    const latestMapa=stageName=>tasks().filter(item=>item.order===order()&&item.stage===stageName).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
+    const previousMapa=isMapa?(task||latestMapa(scheduleMapaInspectionStage)):null;
+    const legacyMapa=isMapa?latestMapa(scheduleMapaStage):null;
     for(const [field,taskField] of scheduleCustomsFields){
       const input=$(taskField);
       input.disabled=!isMapa;
-      input.value=isMapa?(previousMapa?.[field]??($(field).value||ownProgram()?.[field]||'')):'';
+      input.value=isMapa?(previousMapa?.[field]??legacyMapa?.[field]??($(field).value||ownProgram()?.[field]||'')):'';
     }
     const customsResults=$('aesTaskCustomsFacilityNameSuggestions');
     if(customsResults)customsResults.hidden=true;
@@ -13484,7 +13514,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
     };
     $('aesTaskStage').onfocus=()=>{
       const select=$('aesTaskStage'),custom=select.querySelector('[value="__new__"]');
-      for(const name of new Set(tasks().map(t=>t.stage).filter(name=>!isFumigation(name)&&!defs.some(d=>d.name===name)))){
+      for(const name of new Set(tasks().map(t=>t.stage).filter(name=>!retiredScheduleStage(name)&&!isFumigation(name)&&!defs.some(d=>d.name===name)))){
         if([...select.options].some(o=>o.value===name))continue;
         const option=document.createElement('option');option.value=name;option.textContent=name;select.insertBefore(option,custom);
       }
@@ -13509,6 +13539,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
       event.preventDefault();const current=order();if(!current)return;
       const stage=$('aesTaskStage').value==='__new__'?$('aesTaskNewStage').value.trim():$('aesTaskStage').value;
       const date=$('aesTaskDate').value,isLoading=stage===loadingStage;
+      if(retiredScheduleStage(stage))return window.notify?.('Etapa desativada. Utilize Data Vistoria MAPA.');
       if(isFumigation(stage)&&$('aesTaskStage').value==='__new__'){
         $('aesTaskStage').value=fumigationStage;syncTaskStage();return;
       }
@@ -13543,7 +13574,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
         record.pickupCarrier=$('aesTaskPickupCarrier').value.trim();
         $('containerPickupCarrier').value=record.pickupCarrier;
       }
-      if(stage===scheduleMapaStage){
+      if(stage===scheduleMapaInspectionStage){
         for(const [field,taskField] of scheduleCustomsFields){
           record[field]=$(taskField).value.trim();
           $(field).value=record[field];
@@ -13613,8 +13644,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    {stage:'Date Unloading / Stuffing Container',date:'containerStuffingDate',description:'containerStuffingPlace'},
    {stage:'Date of Fumigation',date:'fumigationDate',description:'fumigationCompany'},
    {stage:'Date of Conclusion',date:'fumigationConclusionDate',description:'fumigationCompany'},
-   {stage:'Data Emissão LPCO',date:'lpcoIssueDate',description:'lpcoResponsible'},
-   {stage:'Data Posicionamento MAPA',date:'mapaPositionDate',description:'mapaPositionPlace'}
+   {stage:scheduleMapaInspectionStage,date:'mapaInspectionDate',description:'mapaPositionPlace'}
  ];
  const taskKey='aes_schedule_tasks_v1';
  const getTasks=()=>{try{return window.aesOperationalCalendar.read(taskKey)||[]}catch{return []}};
@@ -13625,7 +13655,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
   {title:'3. Upcoming vessels',target:'scheduleShippingLine',fields:[['Armador / Shipping Line','scheduleShippingLine','shippingLine'],['Navio / Vessel','scheduleVessel','vessel'],['Viagem / Voyage','scheduleVoyage','voyage'],['ETD confirmado','scheduleETD','etd'],['ETA confirmada','scheduleETA','eta'],['Consulta no armador','scheduleCarrierSource','carrierSource']]},
   {title:'4. Dados da Scheduling',target:'containerStuffingDate',fields:[['Data Embarque','shipDate','date'],['Loading location','programLoadingPlace','loadingPlace'],['Data Retirada do Container','containerPickupDate','pickupDate'],['Local Depot Container Coleta','containerPickupDepot','pickupDepot'],['Transportadora de Coleta Container','containerPickupCarrier','pickupCarrier'],['Data Desembarque / Estufagem','containerStuffingDate','stuffingDate'],['Local da Estufagem','containerStuffingPlace','stuffingPlace']]},
   {title:'5. Dados Fumigation',target:'fumigationCompany',fields:[['Empresa Nomeada','fumigationCompany','fumigationCompany'],['Documento','fumigationDocumentType','fumigationDocumentType'],['Treatment','fumigationTreatment','fumigationTreatment'],['Dosage','fumigationDosage','fumigationDosage'],['Exposition Time','fumigationExposureTime','fumigationExposureTime'],['Temperature Local','fumigationTemperature','fumigationTemperature'],['Date of Fumigation','fumigationDate','fumigationDate'],['Time of Fumigation','fumigationTime','fumigationTime'],['Date of Conclusion','fumigationConclusionDate','conclusionDate'],['Time of Conclusion','fumigationConclusionTime','conclusionTime']]},
-  {title:'6. Dados MAPA e Receita Federal',target:'lpcoIssueDate',fields:[['Data Emissão LPCO','lpcoIssueDate','lpcoIssueDate'],['Responsável pela Emissão','lpcoResponsible','lpcoResponsible'],['Data Posicionamento MAPA','mapaPositionDate','mapaPositionDate'],['Local Posicionamento MAPA','mapaPositionPlace','mapaPositionPlace'],['Nome do Recinto Aduaneiro','customsFacilityName','customsFacilityName'],['Código do Recinto Aduaneiro','customsFacilityCode','customsFacilityCode']]}
+  {title:'6. Dados MAPA e Receita Federal',target:'customsFacilityName',fields:[['Data Emissão LPCO','lpcoIssueDate','lpcoIssueDate'],['Responsável pela Emissão','lpcoResponsible','lpcoResponsible'],['Data Posicionamento MAPA','mapaPositionDate','mapaPositionDate'],['Data Vistoria MAPA','mapaInspectionDate','mapaInspectionDate'],['Local MAPA','mapaPositionPlace','mapaPositionPlace'],['Nome do Recinto Aduaneiro','customsFacilityName','customsFacilityName'],['Código do Recinto Aduaneiro','customsFacilityCode','customsFacilityCode']]}
  ];
  const order=()=>typeof selectedScheduleOrder!=='undefined'?(selectedScheduleOrder?.dataset.order||''):'';
  const programs=()=>{try{return window.aesOperationalCalendar.read(KEY)||[]}catch{return []}};
@@ -13642,10 +13672,10 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
    const related=getTasks().filter(t=>t.order===current);
    for(const [label,id,key] of group.fields){
     const input=$(id);
-    if(input?.closest('#aesScheduleTaskFields'))continue;
+    if(['lpcoIssueDate','lpcoResponsible','mapaPositionDate'].includes(id)||input?.closest('#aesScheduleTaskFields'))continue;
     const stage=stageForField(id),task=stage?latestTask(related,stage.stage):null;
     const fromStage=id==='containerPickupCarrier'?latestTask(related,'Date Pick-up Container')?.pickupCarrier||'':task?(id===stage.date?task.date:id===stage.description?task.description:''):'';
-    const actualStageValue=[schedulePickupDescription,scheduleStuffingDescription,scheduleMapaDescription].includes(fromStage)?'':fromStage;
+    const actualStageValue=[schedulePickupDescription,scheduleStuffingDescription,scheduleMapaDescription,scheduleMapaInspectionDescription].includes(fromStage)?'':fromStage;
     const value=String(id==='containerPickupDepot'?(input?.value||schedulePickupDepot(saved)||actualStageValue):actualStageValue||input?.value||saved[key]||saved[id]||'').trim();
     const row=document.createElement('div');row.className='aes-summary-item';const name=document.createElement('small');name.textContent=label;const content=document.createElement('strong');content.textContent=id==='fumigationDocumentType'?({certificate:'Certificado Fitossanitário',declaration:'Declaração de Fumigação'}[value]||'Não informado'):fmt(value,input);row.append(name,content);grid.append(row)
    }
@@ -13654,8 +13684,7 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
      ['containerStuffingDate','📅 Estufagem']]:
      group.title.startsWith('5.')?[
      ['fumigationDate','📅 Fumigation'],['fumigationConclusionDate','📅 Conclusion']]:
-     group.title.startsWith('6.')?[
-     ['lpcoIssueDate','📅 LPCO'],['mapaPositionDate','📅 MAPA']]:[];
+     [];
    for(const [id,label] of calendars){const button=document.createElement('button');button.type='button';button.className='btn';button.style.marginLeft='7px';button.textContent=label;
      button.onclick=()=>{
        const panel=$(id==='shipDate'?'shippingCalendarPanel':id+'CalendarPanel');
@@ -13671,10 +13700,12 @@ const init=()=>{document.querySelectorAll('select option:not([value])').forEach(
  }
  function restore(saved){
   if(!order())return;
-  const mapa=latestTask(getTasks().filter(task=>task.order===order()),scheduleMapaStage);
-  const customs=Object.fromEntries(scheduleCustomsFields.filter(([key])=>mapa?.[key]!=null).map(([key])=>[key,mapa[key]]));
-  saved={mapaPositionDate:mapa?.date,mapaPositionPlace:mapa?.description===scheduleMapaDescription?'':mapa?.description,
-    ...customs,...saved,...window.aesFumigationTaskData?.(order(),saved)};
+  const related=getTasks().filter(task=>task.order===order());
+  const legacy=latestTask(related,scheduleMapaStage),mapa=latestTask(related,scheduleMapaInspectionStage);
+  const customs=Object.fromEntries(scheduleCustomsFields.map(([key])=>[key,mapa?.[key]??legacy?.[key]??saved?.[key]]).filter(([,value])=>value!=null));
+  const location=mapa?.description===scheduleMapaInspectionDescription?'':mapa?.description;
+  saved={mapaPositionDate:legacy?.date,mapaPositionPlace:legacy?.description===scheduleMapaDescription?'':legacy?.description,
+    ...saved,...customs,...(mapa?{mapaInspectionDate:mapa.date,...(location?{mapaPositionPlace:location}:{})}:{}),...window.aesFumigationTaskData?.(order(),saved)};
 const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:sailing.shippingLine,scheduleVessel:sailing.vessel,scheduleVoyage:sailing.voyage};for(const group of defs)for(const [,id,key] of group.fields){const input=$(id),value=shared[id]||(id==='containerPickupDepot'?schedulePickupDepot(saved):id==='containerStuffingPlace'?scheduleStuffingPlace(saved):(saved?.[key]??saved?.[id]));if(!input)continue;if(value!=null)input.value=String(value);else if(!['origin','destination','programLoadingPlace'].includes(id))input.value=''}render()}
  function persist(){if(!order())return;const all=programs(),i=all.findIndex(x=>x.order===order());if(i<0)return;for(const group of defs)for(const [,id,key] of group.fields){const input=$(id);if(input)all[i][key]=input.value}window.aesOperationalCalendar.save(KEY,all);window.dispatchEvent(new Event('aes-shipping-program-updated'))}
  window.aesRestoreScheduleFields=restore;window.aesRenderScheduleSummary=render;
@@ -13689,7 +13720,7 @@ const sailing=aesCachedOrderSailing(order());const shared={scheduleShippingLine:
   $('schedule').addEventListener('input',e=>{if(e.target.matches('input,select,textarea'))render()});  $('schedule').addEventListener('change',event=>{
     const field=event.target.id,current=order(),link=stageForField(field);
     if(current&&scheduleCustomsFields.some(([key])=>key===field)){
-      const all=getTasks(),mapa=latestTask(all.filter(task=>task.order===current),scheduleMapaStage);
+      const all=getTasks(),mapa=latestTask(all.filter(task=>task.order===current),scheduleMapaInspectionStage);
       if(mapa){
         for(const [key] of scheduleCustomsFields)mapa[key]=$(key).value.trim();
         window.aesOperationalCalendar.save(taskKey,all);
