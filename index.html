@@ -1866,8 +1866,9 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <button class="btn" type="button" id="brOrdersTab" role="tab" aria-controls="brOrdersPanel" aria-selected="true">Ordens e bookings</button>
           <button class="btn" type="button" id="brCatalogueTab" role="tab" aria-controls="brCataloguePanel" aria-selected="false" tabindex="-1">Catálogo de propostas marítimas</button>
           <button class="btn" type="button" id="brRoadTab" role="tab" aria-controls="brRoadPanel" aria-selected="false" tabindex="-1">Proposta Rodoviária</button>
+          <button class="btn" type="button" id="brBillingTab" role="tab" aria-controls="brBillingPanel" aria-selected="false" tabindex="-1" data-no-translate>Faturamento</button>
         </div>
-        <div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesOpenNewBookingQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes();renderRoadFreightQuotes()">↻ Atualizar</button></div>
+        <div class="br-hero-actions"><button class="btn primary" type="button" onclick="aesOpenNewBookingQuote()">+ Nova cotação</button><button class="btn" type="button" onclick="refreshBookingRequestOrders();renderAcceptedQuotes();renderRoadFreightQuotes();window.aesRefreshFreightBilling?.()">↻ Atualizar</button></div>
         </div>
         <div id="brOrdersPanel" role="tabpanel" aria-labelledby="brOrdersTab">
         
@@ -1897,6 +1898,54 @@ tr.aes-booking-overdue > td:first-child { box-shadow:inset 3px 0 #b91c1c; color:
           <div class="br-section-head"><div><h2>Propostas rodoviárias</h2></div></div>
           <div class="tablewrap"><table id="brRoadQuotesTable"><thead><tr><th>Número da proposta</th><th>Proposta PDF / JPG</th><th>Transportadora</th><th>Local de origem</th><th>Local de destino</th><th>Valores / Serviços</th><th>Validade</th><th>Situação</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
         </div>
+        <div id="brBillingPanel" class="card br-billing" role="tabpanel" aria-labelledby="brBillingTab" hidden data-no-translate>
+  <div class="br-billing-toolbar"><div><label for="brBillingSearch">Ordem / importador / agência / booking</label><input id="brBillingSearch" placeholder="Buscar..."></div><div><label for="brBillingStatus">Situação</label><select id="brBillingStatus"><option value="all">Todas as ordens</option><option value="pending">Sem nota de débito</option><option value="launched">Com nota de débito</option><option value="overdue">Vencimento ultrapassado</option></select></div><button class="btn" type="button" id="brBillingRefresh">↻ Atualizar</button><span class="sub" id="brBillingCount" role="status"></span></div>
+  <div id="brBillingTotals" class="br-billing-totals"></div>
+  <div id="brBillingMessage" class="sub" role="status"></div>
+  <div class="tablewrap"><table id="brBillingTable"><thead><tr><th>Ordem</th><th>Importador</th><th>Booking / CRT</th><th>Agência marítima / transportadora</th><th>Proposta de frete</th><th>USD a pagar<br>(proposta)</th><th>R$ a pagar<br>(proposta)</th><th>Nota de débito</th><th>USD nota</th><th>R$ nota</th><th>Câmbio</th><th>Total da nota em R$</th><th>Vencimento</th><th>Ação</th></tr></thead><tbody></tbody></table></div>
+  <dialog id="brBillingDialog" aria-labelledby="brBillingTitle"><form id="brBillingForm">
+    <div class="br-billing-head"><h2 id="brBillingTitle">Nota de débito</h2><button class="btn" type="button" id="brBillingClose">Fechar</button></div>
+    <div id="brBillingOrderInfo" class="sub"></div>
+    <div class="br-billing-fields">
+      <div><label for="brBillNumber">Nº nota de débito *</label><input id="brBillNumber" required maxlength="120"></div>
+      <div><label for="brBillDue">Vencimento *</label><input id="brBillDue" type="date" required></div>
+      <div class="br-billing-wide"><label for="brBillSupplier">Agência marítima / transportadora</label><input id="brBillSupplier" maxlength="200"></div>
+      <div><label for="brBillUsd">Valor em USD</label><input id="brBillUsd" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
+      <div><label for="brBillBrl">Valor em BRL</label><input id="brBillBrl" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
+      <div><label for="brBillRate">Câmbio USD/BRL (se aplicável)</label><input id="brBillRate" type="number" min="0.000001" step="0.000001" inputmode="decimal" placeholder="Ex.: 5,25"></div>
+      <div><label>Total em reais</label><output id="brBillConverted">—</output></div>
+      <div class="br-billing-wide"><label for="brBillRemark">Observação</label><textarea id="brBillRemark" rows="2" maxlength="1000"></textarea></div>
+    </div>
+    <div class="sub" id="brBillingFormError" role="alert"></div>
+    <div class="toolbar" style="justify-content:flex-end"><button class="btn" type="button" id="brBillingCancel">Cancelar</button><button class="btn primary" id="brBillingSave" type="submit">Salvar nota de débito</button></div>
+  </form></dialog>
+</div>
+<style>
+#brBillingPanel{padding:7px}
+#brBillingPanel .br-billing-toolbar{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+#brBillingSearch{width:min(320px,80vw)}
+#brBillingStatus{min-width:175px}
+#brBillingPanel label{font-size:10px;margin-bottom:2px}
+#brBillingPanel input,#brBillingPanel select{min-height:28px;padding:3px 6px;font-size:12px}
+#brBillingPanel .br-billing-totals{display:flex;gap:8px;flex-wrap:wrap;margin:5px 0}
+#brBillingPanel .br-billing-totals span{background:#eaf2fa;padding:4px 8px;border-radius:5px;font-size:12px}
+#brBillingPanel table{min-width:1400px}
+#brBillingPanel th,#brBillingPanel td{padding:4px 5px;font-size:11px;line-height:1.25;vertical-align:middle}
+#brBillingPanel td.br-bill-money{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#brBillingPanel .br-bill-warning{color:#946200}
+#brBillingPanel .br-bill-overdue{color:#ad2323;font-weight:700}
+#brBillingPanel .br-bill-sub{display:block;color:#667c92;font-size:10px;white-space:normal}
+#brBillingPanel button{min-height:24px;padding:3px 6px;font-size:11px}
+#brBillingDialog{width:min(640px,calc(100% - 24px));border:1px solid #cbd5e1;border-radius:12px;padding:16px;color:#172d46;max-height:90vh;overflow:auto}
+#brBillingDialog::backdrop{background:#172d4680}
+#brBillingDialog .br-billing-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#brBillingDialog h2{font-size:18px;margin:0}
+#brBillingDialog .br-billing-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#brBillingDialog .br-billing-wide{grid-column:1/-1}
+#brBillingDialog input,#brBillingDialog textarea{width:100%;box-sizing:border-box}
+#brBillConverted{display:block;padding:7px;font-weight:700}
+#brBillingFormError{color:#ad2323;margin:6px 0}
+</style>
         <div id="bookingRequestWorkspace" class="br-workspace" style="display:none">
           <div class="card">
             <div class="pagehead"><div><span class="br-kicker">ORDER SELECIONADA</span><h2 style="margin:0">Order <span id="brOrderTitle">—</span></h2><div class="sub" id="brContractSummary">—</div></div><div class="toolbar"><button class="btn" onclick="closeBookingRequestWorkspace()">← Voltar</button><button class="btn primary" onclick="saveBookingRequest()">Salvar</button></div></div>
@@ -10177,6 +10226,7 @@ function bookingFreightCatalogKey(road){
        throw Error(contract.road?'Informe o Nº CRT em ADD BKG / CRT.':'Informe o número do booking em ADD BKG / CRT.');
      }
      if(number)d.brBookingNo=number;
+     d.freightBillingQuote=proposal?window.aesFreightBillingSnapshot?.(proposal,proposalId)||'':'';
      if(proposal){
        const {proposalData,history,linkedOrders=[],...quote}=proposal;
        d.quotes=(d.quotes||[]).filter(item=>String(item.centralQuoteId)!==proposalId)
@@ -17857,6 +17907,7 @@ const actions=row.insertCell(),edit=document.createElement('button');edit.type='
    }
    if(id==='brCatalogueTab'&&wasHidden)window.renderAcceptedQuotes?.();
    if(id==='brRoadTab'&&wasHidden)window.renderRoadFreightQuotes?.();
+   if(id==='brBillingTab')window.aesRefreshFreightBilling?.();
  };
  window.aesOpenNewBookingQuote=()=>{
    const road=$('brRoadTab').getAttribute('aria-selected')==='true';
@@ -19654,5 +19705,169 @@ html:not([lang="en"]) .shipping-forecast-heading [lang="en"]{display:none}
 @media(min-width:1100px){#containerModal .pagehead+.grid3{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:620px){#containerModal .grid3{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), panel=$('brBillingPanel'), dialog=$('brBillingDialog');
+ if(!panel||!dialog)return;
+ const client=()=>window.aesSharedClient;
+ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}};
+ const money=(value,currency)=>value==null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency}).format(value);
+ const decimal=v=>v==null||v===''?null:Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+ const round=v=>Math.round((v+Number.EPSILON)*100)/100;
+ const totalBRL=(usd,brl,rate)=>usd>0&&!(rate>0)?null:round((usd||0)*(rate||0)+(brl||0));
+ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Cuiaba',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const dateBR=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))?d.split('-').reverse().join('/'):'—';
+ const legacy=q=>[['Ocean Freight',q.ocean,'Por Container'],['THC',q.thc,'Por Container'],['Seal',q.seal,'Por Container'],['Other / Container',q.otherCntr,'Por Container'],['BL Fee',q.blFee,'Por BL'],['Documentation Fee',q.docFee,'Por BL'],['Other / BL',q.otherBL,'Por BL']].filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(x=>({type:x[0],value:x[1],base:x[2],currency:q.currency||'USD'}));
+ function quoteTotals(q,contract,b,road,number){
+   const totals={},pending=[];
+   if(!q)return {totals,pending:['Sem proposta disponível']};
+   const services=Array.isArray(q.services)&&q.services.length?q.services:legacy(q);
+   if(!services.length)return {totals,pending:['Proposta sem valores']};
+   for(const item of services){
+     const value=decimal(item.value),currency=String(item.currency||q.currency||'').toUpperCase(),base=norm(item.base);
+     let multiplier=null;
+     if(/container|conteiner/.test(base))multiplier=decimal(b.brCntrAmount)||decimal(contract.details?.contractQtyContainer);
+     else if(/^(por bl|per bl|valor fixo|fixed amount|por ordem|per order)$/.test(base))multiplier=1;
+     else if(/ton/.test(base))multiplier=decimal(contract.quantity_mt);
+     else if(/viagem|trip/.test(base)&&road&&number)multiplier=1;
+     if(value===null||!currency||!(multiplier>0)){pending.push(item.type||'Serviço sem valor/base');continue;}
+     totals[currency]=round((totals[currency]||0)+value*multiplier);
+   }
+   return {totals,pending};
+ }
+ function selectQuote(order,cloud,local,catalog){
+   const explicit=Object.hasOwn(cloud||{},'selectedFreightQuoteId')||Object.hasOwn(local||{},'selectedFreightQuoteId');
+   const selected=String(cloud?.selectedFreightQuoteId??local?.selectedFreightQuoteId??'');
+   const snapshots=[];
+   for(const value of [cloud?.freightBillingQuote,local?.freightBillingQuote]){
+     try{const q=typeof value==='string'?JSON.parse(value):value;if(q)snapshots.push(q)}catch{}
+   }
+   const id=q=>String(q?.centralQuoteId||q?.id||'');
+   if(selected)return catalog.find(q=>id(q)===selected)||snapshots.find(q=>id(q)===selected)||(local?.quotes||[]).find(q=>id(q)===selected)||null;
+   if(explicit)return null;
+   const accepted=(local?.quotes||[]).filter(q=>q.status==='Accepted');if(accepted.length===1)return catalog.find(q=>id(q)===id(accepted[0]))||accepted[0];
+   const linked=catalog.filter(q=>Array.isArray(q.linkedOrders)&&q.linkedOrders.includes(order));return !accepted.length&&linked.length===1?linked[0]:null;
+ }
+ // Snapshot preserves the exact linked service quantities and currencies across administrators.
+ const snapshot=(q,id)=>JSON.stringify({id:String(id),proposalNo:q.proposalNo||'',company:q.company||'',line:q.line||'',currency:q.currency||'',services:(q.services?.length?q.services:legacy(q)).map(s=>({type:s.type||'',currency:s.currency||q.currency||'',value:s.value??'',base:s.base||''}))});
+ let rows=[],editing=null,loading=0,saving=false;
+ async function all(table,columns,filter){
+   const records=[];for(let offset=0;;offset+=500){let req=client().from(table).select(columns).order('id').range(offset,offset+499);if(filter)req=filter(req);const {data,error}=await req;if(error)throw error;records.push(...(data||[]));if((data||[]).length<500)return records;}
+ }
+ function textCell(tr,value,cls){const td=tr.insertCell();td.textContent=value??'—';if(cls)td.className=cls;return td}
+ function button(td,label,action){const btn=document.createElement('button');btn.type='button';btn.className='btn';btn.textContent=label;btn.onclick=action;td.append(btn);return btn}
+ function small(td,value){const note=document.createElement('small');note.className='br-bill-sub';note.textContent=value;td.append(note)}
+ function appendNoteCells(tr,note,row,first){
+   const p=note?.payload||{},usd=decimal(p.usd),brl=decimal(p.brl),rate=decimal(p.exchangeRate);
+   textCell(tr,note?p.debitNoteNumber||'—':'Pendente',note?'':'br-bill-warning');
+   textCell(tr,money(usd,'USD'),'br-bill-money');textCell(tr,money(brl,'BRL'),'br-bill-money');
+   textCell(tr,rate==null?'—':rate.toLocaleString('pt-BR',{maximumFractionDigits:6}),'br-bill-money');
+   textCell(tr,note?money(totalBRL(usd,brl,rate),'BRL'):'—','br-bill-money');
+   textCell(tr,note?dateBR(note.due_date):'—',note?.due_date&&note.due_date<today()?'br-bill-overdue':'');
+   const td=tr.insertCell();if(note)button(td,'Editar',()=>open(row,note));if(first)button(td,'+ Nota de débito',()=>open(row,null));
+ }
+ function render(){
+   const q=norm($('brBillingSearch').value),status=$('brBillingStatus').value;
+   const filtered=rows.filter(row=>(!q||norm([row.order,row.importer,row.number,row.agency,row.quote?.proposalNo,...row.notes.map(n=>n.payload?.debitNoteNumber)].join(' ')).includes(q))&&(status==='all'||(status==='pending'?!row.notes.length:status==='launched'?row.notes.length:row.notes.some(n=>n.due_date&&n.due_date<today()))));
+   const tb=$('brBillingTable').tBodies[0];tb.replaceChildren();let usd=0,brl=0,nu=0,nb=0,quoted=0;
+   for(const row of filtered){
+     const totals=row.calculation.totals;usd+=totals.USD||0;brl+=totals.BRL||0;if(row.quote)quoted++;
+     for(const note of row.notes){nu+=decimal(note.payload?.usd)||0;nb+=decimal(note.payload?.brl)||0}
+     const list=row.notes.length?row.notes:[null];for(let i=0;i<list.length;i++){
+       const tr=tb.insertRow();
+       if(i===0){
+         textCell(tr,row.order);textCell(tr,row.importer||'—');textCell(tr,row.number||'—');textCell(tr,row.agency||'—');
+         const desc=textCell(tr,row.quote?(row.quote.proposalNo||'Sem número'):'Proposta pendente',row.quote?'':'br-bill-warning');
+         const other=Object.entries(totals).filter(([c])=>!['USD','BRL'].includes(c));if(other.length)small(desc,other.map(([c,v])=>c+' '+v.toLocaleString('pt-BR')).join(' · '));
+         if(row.calculation.pending.length)small(desc,row.calculation.pending.join('; '));
+         textCell(tr,money(totals.USD,'USD'),'br-bill-money');textCell(tr,money(totals.BRL,'BRL'),'br-bill-money');
+         for(const td of Array.from(tr.cells))td.rowSpan=list.length;
+       }
+       appendNoteCells(tr,list[i],row,i===0);
+     }
+   }
+   if(!filtered.length){const td=tb.insertRow().insertCell();td.colSpan=14;td.textContent='Nenhuma ordem corresponde aos filtros.'}
+   $('brBillingCount').textContent=filtered.length+' de '+rows.length+' ordens';
+   const totals=$('brBillingTotals');totals.replaceChildren();
+   for(const label of ['Propostas USD: '+money(usd,'USD'),'Propostas BRL: '+money(brl,'BRL'),'Notas USD: '+money(nu,'USD'),'Notas BRL: '+money(nb,'BRL')]){
+     const el=document.createElement('span');el.textContent=label;totals.append(el)
+   }
+   $('brBillingMessage').textContent=quoted<filtered.length?'Ordens sem proposta disponível permanecem sem valor previsto. Valores parciais têm serviços pendentes indicados na proposta.':'Valores previstos e notas lançadas são exibidos separadamente.';
+ }
+ async function refresh(){
+   if(panel.hidden||!client())return;
+   const token=++loading;$('brBillingMessage').textContent='Carregando faturamento…';
+   try{
+     const [contracts,bookings,companies,notes]=await Promise.all([
+       all('contracts','id,order_number,importer_id,quantity_mt,status,details'),
+       all('aes_booking_requests','id,order_number,booking_number,shipping_line,payload,updated_at'),
+       all('companies','id,name'),
+       all('aes_freight_expenses','id,order_number,expense_type,supplier,amount,currency,due_date,status,payload,updated_at',q=>q.eq('expense_type','booking_debit_note'))
+     ]);
+     if(token!==loading||panel.hidden)return;
+     const cloud=new Map(bookings.map(b=>[b.order_number,b])),names=new Map(companies.map(c=>[String(c.id),c.name])),locals=read('aes_booking_request_v86',{}),catalogs=[read(bookingFreightCatalogKey(false),[]),read(bookingFreightCatalogKey(true),[])];
+     const grouped=new Map();for(const n of notes){if(!grouped.has(n.order_number))grouped.set(n.order_number,[]);grouped.get(n.order_number).push(n)}
+     const backfill=[];
+     rows=contracts.filter(c=>c.order_number&&!isCancelledExportContract(c)).map(c=>{
+       const order=c.order_number,r=cloud.get(order),local=locals[order]||{},payload=r?.payload||{},b={...local,...payload},road=resolveContractTransportation(c.details||{},'Ocean Freight')==='Road',catalog=catalogs[road?1:0];
+       const number=r?.booking_number||b.brBookingNo||b.brCrtNumber||c.details?.booking_number||'',quote=selectQuote(order,payload,local,Array.isArray(catalog)?catalog:[]);
+       if(r?.updated_at&&payload.selectedFreightQuoteId&&quote&&!payload.freightBillingQuote){
+         const id=String(payload.selectedFreightQuoteId);backfill.push({r,quote,id});
+       }
+       return {order,contract:c,importer:names.get(String(c.importer_id))||'',number,quote,agency:quote?.company||b.brAgency||b.brRoadCarrier||r?.shipping_line||'',calculation:quoteTotals(quote,c,b,road,number),notes:(grouped.get(order)||[]).sort((a,b)=>String(a.due_date||'').localeCompare(String(b.due_date||'')))};
+     }).sort((a,b)=>a.order.localeCompare(b.order,'pt-BR',{numeric:true}));
+     render();
+     // Only copy existing, explicitly linked quotes into the cloud; never change the selection or the booking itself.
+     for(const item of backfill){
+       if(token!==loading)break;
+       const {r,quote,id}=item;
+       const {error}=await client().from('aes_booking_requests').update({payload:{...r.payload,freightBillingQuote:snapshot(quote,id)}}).eq('id',r.id).eq('updated_at',r.updated_at).eq('payload',JSON.stringify(r.payload));
+       if(error)console.warn('Faturamento: não foi possível compartilhar a proposta vinculada.',error.message);
+     }
+   }catch(error){if(token===loading)$('brBillingMessage').textContent='Não foi possível carregar o faturamento: '+(error.message||String(error));}
+ }
+ function convert(){
+   const usd=decimal($('brBillUsd').value),brl=decimal($('brBillBrl').value),rate=decimal($('brBillRate').value);
+   $('brBillConverted').textContent=usd==null&&brl==null?'—':totalBRL(usd,brl,rate)==null?'Informe o câmbio':money(totalBRL(usd,brl,rate),'BRL');
+ }
+ function open(row,note){
+   editing={row,note};$('brBillingTitle').textContent=note?'Editar nota de débito':'Lançar nota de débito';
+   $('brBillingOrderInfo').textContent=row.order+' · '+(row.number||'Sem booking')+' · '+(row.importer||'');
+   const p=note?.payload||{},pre=!note&&!row.notes.length&&!row.calculation.pending.length;
+   $('brBillNumber').value=p.debitNoteNumber||'';$('brBillDue').value=note?.due_date||'';$('brBillSupplier').value=note?.supplier||row.agency||'';
+   $('brBillUsd').value=p.usd??(pre?row.calculation.totals.USD??'':'');$('brBillBrl').value=p.brl??(pre?row.calculation.totals.BRL??'':'');
+   $('brBillRate').value=p.exchangeRate??'';$('brBillRemark').value=p.remark||'';$('brBillingFormError').textContent='';convert();dialog.showModal();$('brBillNumber').focus();
+ }
+ async function save(event){
+   event.preventDefault();if(!editing||saving)return;
+   const {row,note}=editing,number=$('brBillNumber').value.trim(),due=$('brBillDue').value;
+   const usd=decimal($('brBillUsd').value),brl=decimal($('brBillBrl').value),rate=decimal($('brBillRate').value),total=totalBRL(usd,brl,rate);
+   const error=$('brBillingFormError');error.textContent='';
+   if(!number||!due||!((usd||0)>0||(brl||0)>0)){error.textContent='Informe o número, vencimento e pelo menos um valor positivo.';return}
+   saving=true;$('brBillingSave').disabled=true;
+   try{
+     const {data:existing,error:readError}=await client().from('aes_freight_expenses').select('id,payload').eq('order_number',row.order).eq('expense_type','booking_debit_note');
+     if(readError)throw readError;
+     if(existing.some(n=>String(n.id)!==String(note?.id??'')&&norm(n.payload?.debitNoteNumber)===norm(number)))throw Error('Já existe uma nota de débito com este número nesta ordem.');
+     const record={order_number:row.order,expense_type:'booking_debit_note',supplier:$('brBillSupplier').value.trim()||null,amount:total!=null?total:brl>0?null:usd,currency:total!=null?'BRL':brl>0?null:'USD',due_date:due,status:note?.status||'Pending',payload:{...note?.payload,debitNoteNumber:number,usd,brl,exchangeRate:rate,remark:$('brBillRemark').value.trim(),totalBRL:total,bookingNumber:row.number,contractId:row.contract.id},updated_at:new Date().toISOString()};
+     let result;if(note){result=await client().from('aes_freight_expenses').update(record).eq('id',note.id).eq('updated_at',note.updated_at).select('id');if(!result.error&&!result.data?.length)throw Error('A nota foi alterada. Atualize e tente novamente.')}
+     else result=await client().from('aes_freight_expenses').insert(record).select('id').single();
+     if(result.error)throw result.error;
+     dialog.close();editing=null;window.notify?.('Nota de débito salva.');await refresh();
+   }catch(e){error.textContent=e.message||String(e)}finally{saving=false;$('brBillingSave').disabled=false}
+ }
+ $('brBillingSearch').addEventListener('input',render);$('brBillingStatus').addEventListener('change',render);
+ $('brBillingRefresh').onclick=refresh;for(const id of ['brBillUsd','brBillBrl','brBillRate'])$(id).addEventListener('input',convert);
+ $('brBillingForm').addEventListener('submit',save);for(const id of ['brBillingClose','brBillingCancel'])$(id).onclick=()=>{if(!saving)dialog.close()};
+ dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
+ window.aesRefreshFreightBilling=refresh;
+ window.aesFreightBillingSnapshot=snapshot;
+ window.addEventListener('aes-contracts-updated',()=>{if(!panel.hidden)refresh()});
+ window.addEventListener('aes-freight-proposal-updated',()=>{if(!panel.hidden)refresh()});
+ window.addEventListener('aes-booking-document-saved',()=>{if(!panel.hidden)refresh()});
+})();
+</script>
 </body>
 </html>
